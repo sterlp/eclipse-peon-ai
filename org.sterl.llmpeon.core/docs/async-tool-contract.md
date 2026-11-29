@@ -203,7 +203,7 @@ das fertige Ergebnis auf dem Weg zum Loop.
 * **Die ID ist sichtbar und sprechend:** `shell-7`, `agent-8` — Präfix der Tool-Familie plus
   laufende Nummer aus **einer** gemeinsamen Folge. Das Modell liest sie im Ergebnis wieder und kann
   Jobs zuordnen; eine nackte Zahl verriete nicht, wem sie gehört.
-* **Das Shell-Tool zieht seine ID schon heute**, bevor es echt async ist. Die ID steht in der
+* **Das Shell-Tool zieht seine ID noch nicht** — sie wird mit dieser Regel eingeführt. Ziel ist die
   Kopfzeile des Ergebnisses neben dem `cwd`; Body, Kürzung (R1) und das Stats-Suffix
   ([R-TD-2](tool-time-disclosure.md)) bleiben unverändert — die ID ist Metadatum, kein Teil des
   Zeichenbudgets und steht nie hinter dem Stats-Suffix.

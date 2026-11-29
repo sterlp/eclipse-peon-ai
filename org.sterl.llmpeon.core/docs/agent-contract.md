@@ -15,11 +15,9 @@ idPrefix: ACT
 kann. Das Interface ist der Vertrag, den jeder Agent einhält — nicht die Sammelstelle für alles, was
 die heutige Implementierung zufällig kann.
 
-**IST (gemessen 2026-11-26):** 45 Methoden, davon rund 30 `default`. Die zwei **werfenden** Defaults
-(`call(UserInput, …)`, `queueMessage(UserInput)`) sind mit R-ACT-2 gefallen. Rund sechzehn weitere
-sind **stille** Defaults (leerer Rumpf, `List.of()`, `false`, `null`) — ein neuer Implementierer
-verliert damit unbemerkt Queue-Einträge, Turn-Kontext oder seine Schreibgrenze. Das ist der
-verbleibende Defekt und Gegenstand von R-ACT-3.
+**IST:** Neben den Pflichtmethoden trägt der Vertrag eine Reihe **stiller** Defaults (leerer Rumpf,
+`List.of()`, `false`, `null`) — ein neuer Implementierer verliert damit unbemerkt Queue-Einträge,
+Turn-Kontext oder seine Schreibgrenze. Das ist der verbleibende Defekt und Gegenstand von R-ACT-3.
 
 ## Business Rules
 
@@ -74,7 +72,7 @@ Then entspricht das Ergebnis dem typisierten Aufruf mit demselben Text ohne Anh�
 
 Ein Default im Vertrag ist nur erlaubt, wo sein Wert für **jeden** Implementierer fachlich richtig
 ist. Alles, dessen Default Daten still verschluckt, gehört nicht als Default in den Vertrag.
-Betroffen sind nach der Messung von 2026-11-26 insbesondere: Turn-/Static-Kontext, die gesamte
+Betroffen sind insbesondere: Turn-/Static-Kontext, die gesamte
 Warteschlangen-Familie (einreihen, dringend einreihen, entnehmen, bestätigen, Anzahl, leeren) sowie
 die Schreibgrenze (`getWriteValidator` mit Default „darf überallhin schreiben").
 
@@ -88,25 +86,11 @@ Pfad wird samt **allen** Aufrufern in einem Zug umgestellt, jedes Inkrement baut
 bewusster Bruch für externe Implementierer und darf nicht als verträgliches Wartungs-Release
 erscheinen.
 
-## Gemessener Bestand (2026-11-26, Dev)
-
-Belege für die Entscheidungen oben — keine Regel, sondern der Befund, auf dem sie fußen:
-
-* Genau **eine** Klasse implementiert `AiAgent` direkt: `AbstractAgent`. Alle Produktionsagenten
-  (Dev, Plan, Po, Review, Custom) erben von ihr; `AiScaffoldAgent` überschreibt den typisierten
-  Aufruf bereits selbst.
-* **Sechs anonyme Implementierungen** leben ausschließlich in Tests
-  (`CompactSessionToolTest` ×4, `CompactRosterStatusTest`, `HeaderRosterStructureTest`) — keine
-  davon implementiert heute die zwei werfenden Defaults, alle verlassen sich auf sie.
-* Eine `getDescription()` existiert heute **nirgends** — weder im Interface, noch an `AbstractAgent`,
-  noch an `CustomAgent`. R-ACT-1 ist also durchgehend neu zu bauen, auch für Custom Agents aus der
-  `AGENT.md`.
-
 ## Offene Punkte
 
 | Punkt | Status |
 |---|---|
 | Form des Schnitts: eigene Interfaces je Fähigkeit (Queue, Sitzung, Werkzeug-Einsicht, Modell-Bindung) gegen „bleibt auf der Basisklasse". Empfehlung: Fähigkeiten explizit beim Verdrahten übergeben, keine Suche per `instanceof` | ❓ |
 | Beschreibung für Custom Agents: Pflichtfeld im Kopf der `AGENT.md`. Bestandsdateien ohne Feld werden abgelehnt — das ist ein bewusster Bruch | ❓ |
-| `isTool()` hat heute **keinen** Aufrufer (gemessen) — vor der Nutzung in R-AT-4 bewusst aktivieren statt stillschweigend voraussetzen | ❓ |
+| `isTool()` hat heute **keinen** Aufrufer — vor der Nutzung in R-AT-4 bewusst aktivieren statt stillschweigend voraussetzen | ❓ |
 | `takeAllMessages()` hat heute keinen Aufrufer und wirft in einer Spielart undokumentiert; entfernen oder dokumentieren | ❓ |

@@ -13,13 +13,16 @@
   sagen, Command-Allowlist folgt im nächsten Zyklus. Smoke-Test gemessen: `!` und normale Nachricht
   kommen beide erst an der Turn-Grenze an, nichts verloren → **Regel 14b ✅ geschlossen**,
   Rundenlimits ausdrücklich kein SOLL (`resolved-points.md`).
-- **Noch offen für Release:** Changelog-Zeilen Jon-Shell + Prompt · `homepage/`-Abschnitt Jon-Shell ·
-  Docs-Cleanup vor dem Release (Paul: Jons Aufgabe) · Reparatur-Layer H3 (`async-tool-contract.md`
-  R-ASY-6 behauptet eine Job-ID, die es nicht gibt), L1 (ADR-Bereich 0001–0079), L2
-  (`ShellTool.resultWithSuffix` misst live, `stop()` fehlt → zwei Dauern möglich), M4 (Evidenz aus
-  `agent-contract.md` + Register raus).
-- **Uncommitted gehalten:** ADR-0080-Löschung + `adr/index.md` + `resolved-points.md`-Teil — wartet auf
-  Pauls Entscheidung.
+- **Erledigt im Zyklus:** Changelog (Jon-Shell + Delegations-Regel) · `homepage/src/setup/peon-po.md`
+  „Jon runs his own shell" inkl. Bestätigungs-Tabelle · ADR-0080 ** zurückgeholt** (Löschung war
+  unbeabsichtigt), Register auf `0001–0080` · Docs-Cleanup: falsche „Job-ID existiert schon heute"-
+  Aussage in `async-tool-contract.md` R-ASY-6 korrigiert, Mess-Belege aus `agent-contract.md` und dem
+  Core-Register raus, `agent-contract-proposals.md` im Register.
+- **Offen (Code, braucht Pauls Go):** L2 `ShellTool.resultWithSuffix` ruft `stats.suffix()` mehrfach
+  ohne `stop()` → Dauer live, Chat-Zeile und Modell-Antwort können differieren · H1 `CallStats` ohne
+  Seam (vier Tests mit `mockStatic`) · M1 UC-TF-5 prüft Registrierung, nicht Sichtbarkeit unter dem
+  Agent-Filter · M5 `po-agent-jon.md` „kein compact" gegen `BuildPoAgentComponent.java:126` ·
+  P2 `AgentsTool.java`/`AsyncMonitor.java` mit „don't commit"-Kommentar in main.
 - **Frage offen:** `po-agent-jon.md` sagt „kein compact für Jon", Code gibt ihm `CompactSessionTool`
   (`BuildPoAgentComponent.java:126`) — Doc folgt dem Code oder Code dem Doc?
 
