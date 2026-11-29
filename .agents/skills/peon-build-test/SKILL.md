@@ -79,10 +79,18 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   test project, which is already approved.
 - **`usePluginTest` is a real boolean (hit 2026-10-25):** `eclipseRunJavaTests` rejects the string
   `"True"` with "is not convertable to java.lang.Boolean" — pass `true`.
-- **A single-class PDE run of an ALREADY-approved class is trust-free (hit 2026-10-25):**
-  `testClassName=<existing class>` finishes in ~6 s and is enough to prove a red/green cycle; the
-  manual workspace approval above applies only to a NEW test class — so adding a test method to an
-  existing class is how to get a fast red test without waiting for the user.
+- **`eclipseRunJavaTests` alone is NOT evidence (corrects the 2026-10-25 "trust-free single-class"
+  claim):** it counts `started`, never `tests`, prints `Tests: 0` for a class it did run
+  (`ShellToolTest`) and ran **one method instead of the class** with `testClassName` (2×
+  `PoDelegateToolTest` → 1 of 21, 2026-11-29). So no class or package count comes from the
+  tool: run the **full suite**, then read the JUnit history XML
+  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** — the
+  name holds only the session start, a later run writes into the older file, and the file is
+  written only at **session end** (the next launch), so right after a run it does not exist yet —
+  that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
+  `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
+- **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
+  counting run (see above)**; the manual workspace approval applies only to a NEW test class.
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
   cause `ClassNotFoundException` / unresolved-compilation failures, and stale Surefire reports under
   `target/` mislead result reading.
@@ -112,6 +120,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - Verify merge content via tree-diff (`git merge-tree` / `git diff --cached HEAD`), never by commit
   counts — squash PRs make counts meaningless (2026-09-19: 25 + 7 commits, zero content delta).
+- **`git rebase --continue` fails on a dirty working tree** with the misleading "You must edit all merge
+  conflicts and then mark them as resolved using git add" — check the index first (`git status
+  --porcelain`: any unmerged `UU`?), and if the tree is merely dirty, finish manually (commit →
+  `update-ref` → `rebase --quit` → `symbolic-ref`) instead of stashing someone's WIP.
 
 ## Stale artifacts
 
@@ -141,6 +153,11 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 ## Dependencies
 
+- **Missing `lib/` = 100+ phantom markers in the plugin module:** `The file "lib/<x>.jar" does not exist
+  in the workspace` for every jar, plus `bin.includes value(s) […] do not match any files` and
+  `'source.lib/x.jar' build entry is missing`, means `lib/` is simply gone (`mvn clean` deletes it; only
+  a Maven build of the plugin module repopulates it). Diagnose with `ls org.sterl.llmpeon/lib` — do NOT
+  read code or blame the change under test.
 - External JARs land in `lib/` via `maven-dependency-plugin`; `MANIFEST.MF` `Bundle-ClassPath`,
   `build.properties` `bin.includes` and `.classpath` must list the **same** JARs.
 - Whitelist only the needed groupIds via `includeGroupIds`. Platform-provided JARs (jakarta, osgi,

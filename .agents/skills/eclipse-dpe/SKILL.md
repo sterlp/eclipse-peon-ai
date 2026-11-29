@@ -15,8 +15,14 @@ First working SWT-display test of the project: `org.sterl.llmpeon.test/ModelComb
 2. **PDE runs test methods on a NON-UI thread** (`NonUIThreadTestApplication`) — every SWT
    call (create widgets, read state, notifyListeners) must run on the UI thread. Use
    `EclipseUtil.runInUiThread(Supplier)` (asyncExec + CompletableFuture) and `.get(timeout)`
-   from the test thread. No deadlock: the workbench UI thread keeps running its own event loop,
-   so asyncExec applies (e.g. `applyModelList`) are processed without pumping.
+   from the test thread. **Whether you have to pump the event loop yourself depends on which
+   thread your body runs on** (measured 2026-11-20): on a NON-UI thread the workbench keeps
+   dispatching, so asyncExec applies (e.g. `applyModelList`) land without pumping; on the UI
+   thread they never run while you block — `future.get()`/`sleep` there waits on work only your
+   own loop could dispatch, and the measurement silently reads `items=[]`. Decide by
+   `display.getThread() == Thread.currentThread()`; on the UI thread pump
+   (`while (display.readAndDispatch()) {}` + short sleeps) — pattern:
+   `ChatModelComboWidgetTest.waitUntil`. An invalid full measurement run cost one cycle here.
 3. **Wait on observable state, not on jobs**: poll a UI-thread condition (combo items, text)
    with a bounded deadline (5 s → `fail`). For non-observable transitions (e.g. a failed refresh
    re-applying the same list) use a bounded settle sleep (2 s) — make the failure observable by

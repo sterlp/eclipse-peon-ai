@@ -105,6 +105,12 @@ state, and a path that bypasses it loses it.
   caller. The chat model combo lists its refresh paths in
   `org.sterl.llmpeon/docs/model-loading.md` but not the per-path flush decision — exactly the gap
   this section is about.
+- **Check reachability before hardening a path.** In Eclipse the Preferences dialog is **modal for
+  the workbench**: opening it takes focus out of the control (FocusOut commits first) and the view
+  is blocked while it is open — so "uncommitted input in a view widget **and** a settings write" is
+  not a state any gesture can produce. Hardening and per-path tests for such a path are ceremony,
+  and a harness that manufactures the state proves nothing (`ADR-0080`, measured 2026-11-20:
+  `Display.getFocusControl()` is `null` in PDE tests, so focus order is manual-smoke only).
 - **Validation test:** type text → trigger **each** refresh path → assert the typed value was
   committed before the list was replaced. One test per path; a test for the flush alone
   (`ChatModelComboWidgetTest.commitPendingFlushesTypedTextOnce`) says nothing about its callers.

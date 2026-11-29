@@ -16,11 +16,12 @@ lifting. A question he cannot answer from the docs he **escalates to the user** 
 This story is the design; rules are marked **✅** where built, **❌** where still backlog.
 
 **100 % additive.** Jon only *adds* — a new agent, the `poagent` delegate tools, the slave-side
-completion signals (`planComplete` / `planImplemented`) and the write-allowlist decorator. It changes
+completion signals (`planComplete` / `planImplemented`) and the write-path validator. It changes
 **nothing** in the standalone Plan / Dev /
 Scaffold agents or in today's button handoff. Jon lives in the **`core`** module and is therefore
 **fully testable in core** with the headless disk tools; the Eclipse plugin only **injects the
-Eclipse-workspace tools** (behind the same write wrapper). Jon **never gets a shell** — in any layer.
+Eclipse-workspace tools** (behind the same write wrapper). Jon **does get a shell** since 2026-11-28
+— the shared `ShellTool` instance, see [agent-tool-filter.md](agent-tool-filter.md) R-TF-5.
 
 **Status legend — every rule carries exactly one marker** (mirrored in Jon's system prompt):
 **🚧 in design** (being discussed, not yet fully specified) · **❌ specified** (agreed and written
@@ -104,8 +105,8 @@ to the prompt file instead of a BDD. Full 12-file inventory + loader mechanics:
 | File | Loaded by | When | Why it exists |
 |---|---|---|---|
 | `default.md` | `PromptLoader` (static base) | always — prepended via `loadWithDefault` | shared base behaviour for all built-in agents (and custom-agent bodies) |
-| `doc-method.md` ❌ | `AiPoAgent` + Paco (static) | always — right after Jon's/Paco's own prompt (`default` + `po`/`paco` + `doc-method`, both say "Doc-Methode unten"); `${docs}` resolved like `po.md` | the shared docs-first method (SOLL/IST/WEIL, GIVEN/WHEN/THEN, symbols/status markers, conflict check, one-question interviews) — one source so Jon and Paco never drift ([aifactory R-PC-7](../../aifactory/docs/paco.md)) |
-| `po.md` | `AiPoAgent` (static) | always — Jon's system prompt | Jon's `## Charakter` + build role (IDs/`nextIds`, ADRs, architecture docs, status flips, team) |
+| `doc-method.md` ❌ | `AiPoAgent` + Paco (static) | always — right after Jon's/Paco's own prompt (`default` + `po`/`paco` + `doc-method`, both say "Doc-Methode unten"); `${docs}` resolved like `po.md` | the shared docs-first method (SOLL/IST/WEIL, GIVEN/WHEN/THEN, symbols/status markers, conflict check, one-question interviews) — one source so Jon and Paco never drift (aifactory-parent: R-PC-7, `docs/paco.md`). Since 2026-11-29 it also holds the **three doc types** (feature doc, architecture doc, ADR) and the `// UC-…` test-marker rule, both previously partly in `po.md` |
+| `po.md` | `AiPoAgent` (static) | always — Jon's system prompt | Jon's `## Charakter` + build role (IDs/`nextIds`, status flips, team, ownership of the docs) — doc **formats** live in `doc-method.md`, not here |
 | `po-delegation.md` | `AiPoAgent` (static) | always — appended after the path-white-list line | the delegation playbook (plan → sign-off → build → one review → retro, cycle/branch discipline) — split out so the identity stays clean and the playbook evolves on its own |
 | `po-tutorial.md` | plugin `PeonAiService` | first activation in a session (R4) | onboarding message, like Scaffold |
 | `plan-write-loop.md` | `PoDelegateTool.planWithPlanAgent` | one-shot standing order per plan dispatch | plan-writing discipline — only when Plan actually writes the plan, not on `talkPlan` |
@@ -370,52 +371,50 @@ Historische Namen `jonCreateDevPlan`/`jonAskQuestion`/`jonAskDev` → heute
 - `SearchAgentTool` — one-shot, **stateless** discovery (unchanged). Complements `jonAskQuestion`,
   which reuses Plan's **warm** project context instead of starting cold.
 - **Injected** file tools — Jon gets **no bespoke docs tools**: the **disk** read/write tools in core
-  (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool is wrapped
-  in the **write-path-allowlist decorator** (R3); reads pass through.
+  (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool vets the
+  target path through **Jons write validator** (R3); reads pass through.
 
-No plan* tools, no compact tool on Jon himself, and **no shell in any layer**; writing is bounded by
-the allowlist, not by a custom tool.
+No plan* tools on Jon himself — `compactSession` **is** available to him, because a PO cycle that steers
+several builds runs long; writing is bounded by the allowlist, not by a custom tool.
+**The shell is the one exception** — Jon holds the shared `ShellTool` instance
+([agent-tool-filter.md](agent-tool-filter.md) R-TF-5), and it does **not** pass the write allowlist.
 
 **BDD:**
 ```
 GIVEN the user switches to Jon
-THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools wrapped in the write-allowlist decorator
-AND no plan*, shell or compact tools are available
+THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools, their target paths vetted by Jons write validator
+AND shellRunCommand is available from the shared tool service
+AND no plan* tools are available
 ```
 
-### R3: Docs ownership via a write-path allowlist ✅
-Jon writes **only** where a configurable allowlist permits — his docs are his single source of truth,
+### R3: Docs ownership via the write-path validator ✅
+Jon writes **only** where his write validator permits — his docs are his single source of truth,
 kept coherent and always expressing the SOLL vs. the IST. He treats plan/task artefacts as delegated
 work he does not own. **Reading is not gated** — he must see the IST (code included) to keep the docs
 honest.
 
-**Write-allowlist decorator + config** (see [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md)):
-the existing Eclipse-workspace and disk write tools are wrapped in a decorator that matches every
-target path against a **comma-separated glob list** from config. The list is a **user-editable config
-field** (visible and changeable in the settings UI), **preloaded with `*/docs/*`**. Patterns combine as
-OR; a write matching none is rejected. The underlying write tool still auto-creates missing sub-paths,
-so `docs/` appears on the first write. Semantics:
+**Mechanism, patterns and their tests are [write-path-validator.md](write-path-validator.md)** (R1–R7,
+scope R8 with UC-WPV-3 and UC-WPV-4): the validator is `WriteValidator.DOCS`, enforced inside the shared
+disk and Eclipse write tools, and the scope line in Jon's prompt comes from that same validator. This doc
+does **not** restate the globs — they grew twice since the original "decorator + editable config field"
+design of [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md), and a second copy of them is
+where drift starts.
 
-- `*/docs/*` (default) — a `docs/` folder at **any depth**. In Eclipse the glob is matched against the
-  **project-root-relative** path (`<project-name>/docs/...`, the workspace VFS), not a filesystem root;
-  for disk tools against the working-dir / given path.
-- `docs/*` — only a `docs/` folder **at the (project) root**; the leading position is the sole
-  difference from `*/docs/*`.
-- `*.md` — any Markdown file, anywhere.
+**The shell is not covered.** `ShellTool` never calls `validateWrite`, so a command can write
+anywhere ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5). The validator is role guidance, not a
+security boundary — it never stopped Jon from delegating to Dev, who has an unfiltered shell. What the
+shell may do anyway is ruled in [shell-tool.md](shell-tool.md) R6: work with it, never past the file
+tools' limits.
 
 **BDD:**
 ```
-GIVEN the default allowlist */docs/* and a project without a docs/ directory
-WHEN Jon writes his first story
+GIVEN Jon in a project without a docs/ directory
+WHEN he writes his first story to docs/feature.md
 THEN the write is allowed and docs/ is created with the file inside it
 
-GIVEN the allowlist */docs/*
-WHEN Jon attempts to write a path outside any docs/ folder
-THEN the decorator rejects the write
-
-GIVEN the allowlist docs/* (root-only)
-WHEN Jon attempts to write <project>/sub/docs/x.md
-THEN the decorator rejects it, because docs/ is not at the project root
+GIVEN Jon's scope
+WHEN he attempts to write src/main/java/Foo.java
+THEN the validator rejects the write and the file stays unchanged
 ```
 
 ### R16: Compact-Guard — < 3 Messages → Skip, kein LLM-Call ✅ done (2026-09-15; 2026-09-05, User; SOLL-Korrektur 2026-09-13: Skip statt Reset)
@@ -622,7 +621,8 @@ fully-wired `ToolService`. In **core** it is built with the headless disk tools;
 plugin** Plan and Dev must receive the **Eclipse-workspace tools**, which are assembled only in the
 plugin (`PeonAiService`, `sharedToolService = new ToolService()` + `EclipseWorkspaceWriteFileTool` …).
 
-**Shell-Tool-Regel:** Jon und Plan bekommen **keine Shell-Tools**.
+**Shell-Tool-Regel:** Plan bekommt **keine Shell-Tools**. Jon bekommt sie seit 2026-11-28 aus der
+geteilten Instanz ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5).
 Dev **bekommt Shell-Tools** — er ist der Builder, vergleichbar mit standalone Dev.
 Die Shell-Bestätigungs-Konfiguration (`PREF_SHELL_CONFIRMATION_ENABLED`) hat drei Modi: `always`,
 `never`, `not-autonomous`. **Dev gilt als autonom** (er arbeitet im Hintergrund für Jon, kein
@@ -820,7 +820,7 @@ GIVEN a slave returns plain text (a clarifying question), not an exception
 THEN it is a normal tool result (R8), not treated as an error
 ```
 
-### R15: Build-Zyklus auf Git-Branch — Commit + Push je Iteration, Squash-Merge als Default ✅ (Commit 2026-08-28; Push/Message/Merge + nur im Jon-Modus 2026-10-28; prompt-basiert, kein BDD)
+### R15: Build-Zyklus auf Git-Branch — Commit + Push je Iteration, Merge immer als Squash ✅ (Commit 2026-08-28; Push/Message/Merge + nur im Jon-Modus 2026-10-28; Squash ohne Jon-Ausnahme 2026-11-29 Paul; prompt-basiert, kein BDD)
 Ein Build-Zyklus (ein Plan/Feature) läuft auf einem **dedizierten Git-Branch** — nur wenn Git
 im Workspace verfügbar und wir tatsächlich auf einem Branch (sonst: **kein** Auto-Commit,
 Jon fragt den User). **Zu Zyklus-Start** prüft Jon den aktuellen Branch und ist bei
@@ -844,15 +844,16 @@ jederzeit anders entscheiden, und Jon denkt mit, wann ein Default nicht passt:
 - **Push direkt nach jedem Commit** (auch nach dem Archiv-Commit), nicht erst nach Jons Abnahme — der
   Push sichert, freigegeben wird mit dem Merge. Kein Remote / Push schlägt fehl ⇒ Dev meldet es, der
   Zyklus läuft weiter, Jon gibt es an den User weiter.
-- **Merge auf main nur im Auftrag des Users** (meist über Jon). **Default Squash-Merge**; sein Text ist
-  allein aus den Commit-Messages des Branches ableitbar — niemand muss dafür Diffs lesen. **Kein Squash**,
-  wenn Commits einzeln gebraucht werden (Cherry-Picks, mehrere Branches): dann normaler Merge und Branch
-  gleich löschen. Nach einem Squash fragt Jon, ob der Branch gelöscht wird, wenn der User nichts gesagt
-  hat — mit eigener Empfehlung.
+- **Merge auf main nur im Auftrag des Users** (meist über Jon). **Immer Squash-Merge — außer der User
+  definiert es anders** (Paul 2026-11-29; ersetzt die alte Ausnahme, die Jon aus eigener Einschätzung
+  brach): sein Text ist allein aus den Commit-Messages des Branches ableitbar — niemand muss dafür Diffs
+  lesen. Braucht Jon die Commits einzeln (Cherry-Picks, mehrere Branches), **fragt** er statt still
+  normal zu mergen. Nach dem Merge fragt Jon mit eigener Empfehlung, ob der Branch gelöscht wird —
+  entscheidet der User.
 - `CHANGELOG.md` ist nur das Release-Log für den User, keine Zweitschrift der Commits.
 
 **WEIL** auf einem frischen Fabrik-Node alles Ungepushte weg ist
-([aifactory R-CR-8](../../aifactory/docs/config-repo.md)) und die History ohne Diffs lesbar sein soll.
+(aifactory-parent: R-CR-8, `docs/config-repo.md`) und die History ohne Diffs lesbar sein soll.
 
 **Kein Prompt-BDD:** operativ in `dev-build-loop.md` + `developer.md` (Dev: Commit/Push) und
 `po-delegation.md` (Jon: Branch, Merge) — gleicher Text für Plugin und Fabrik.
@@ -944,7 +945,8 @@ shared **und** po:
    Allowlist heißt „alle" und `getToolNameFilter` deckt MCP-Namen ab.
 2. **disk-Gate:** `updateActiveDiskTools` togglet die disk-Familie an **beiden** Registries
    (gleiche Konfiguration `diskToolsEnabled`, Clean Break, kein zweiter Schalter). Jon's
-   Write-Validator (R3, `*/docs/*` + `*.md`) gilt am Choke-Point unverändert — auch für disk-Writes.
+   Write-Validator (R3, scope: [write-path-validator.md](write-path-validator.md) R8) gilt am
+   Choke-Point unverändert — auch für disk-Writes.
 
 **WEIL:** Ein Agent, dessen Registry die User-Konfiguration (MCP-Server, disk-Gate) still ignoriert,
 handelt auf der Überzeugung „Tool existiert nicht" — dieselbe teuerste Fehlerklasse wie ein
@@ -961,7 +963,7 @@ GIVEN diskToolsEnabled = false
 WHEN Jons toolSpecifications gebaut werden
 THEN keine disk*-Tools
 AND WHEN diskToolsEnabled = true gesetzt wird, THEN enthält Jons Set die disk*-Familie
-AND ein disk-Write außerhalb von */docs/* + *.md wird weiterhin vom Write-Validator rejected
+AND ein disk-Write außerhalb von Jons Scope (write-path-validator.md R8) wird weiterhin vom Write-Validator rejected
 ```
 → Tests je Richtung (Connect/Disconnect, Toggle on/off) gegen die po-Registry.
 
@@ -995,9 +997,9 @@ AND ein disk-Write außerhalb von */docs/* + *.md wird weiterhin vom Write-Valid
   poagent delegate tools with `planComplete` / `planImplemented` completion signals (vs. the one-shot button handoff).
 - [ADR-0021](../../docs/adr/0021-po-slave-lifecycle-jit-compaction.md) — team member lifecycle (eager persistent
   singletons) & just-in-time compaction with standing-order survival.
-- [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md) — no bespoke Jon tools; the existing write
-  tools are wrapped in a write-path-allowlist decorator driven by a comma-separated glob config
-  (default `*/docs/*`).
+- [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md) — no bespoke Jon tools: the existing
+  write tools enforce an **agent-provided validator**. First form was a decorator with a glob config;
+  that part is superseded by [write-path-validator.md](write-path-validator.md).
 
 Related: [Plan & Dev Agent](plan-dev-agent-design.md) — the standalone plan→dev handoff Jon builds on;
 [Scaffold Agent](scaffold-agent.md) — the built-in-agent-with-own-ToolService pattern Jon reuses.

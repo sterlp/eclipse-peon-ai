@@ -216,12 +216,12 @@ public class SharedToolsComponentTest {
         // the same DiskFileWriteTool instance the po registry now carries
         var writeTool = po.getTool(DiskFileWriteTool.class).orElseThrow();
         writeTool.withToolRequest(docsRequest());
-        Path rejected = writeTool.getWorkingDir().resolve("outside/notes.txt");
+        Path rejected = writeTool.getWorkingDir().resolve("outside/Foo.java");
 
         try {
             // WHEN / THEN: a write outside docs is rejected by the validator — no model call
             var e = assertThrows(IllegalArgumentException.class,
-                    () -> writeTool.diskWriteFile("outside/notes.txt", "nope"));
+                    () -> writeTool.diskWriteFile("outside/Foo.java", "nope"));
             assertTrue("expected 'Write denied' in message:\n" + e.getMessage(),
                     e.getMessage().contains("Write denied"));
 

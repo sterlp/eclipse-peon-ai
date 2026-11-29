@@ -97,4 +97,6 @@ Stop remains the abort path ([ADR-0018](0018-abort-path-parity.md)) and drains t
 - Keeps the standalone plan→dev flow untouched — Jon is a **100 % additive** orchestration layer.
 - Jon lives in **core** and is fully testable there (headless disk tools); the Eclipse plugin only
   **injects the Eclipse-workspace tools** (behind the write wrapper, [ADR-0022](0022-write-path-allowlist-decorator.md)).
-  Jon never gets a shell in any layer.
+  Jon's shell: he **has** one since 2026-11-28 (shared `ShellTool` instance) — see
+  [agent-tool-filter.md](../../org.sterl.llmpeon.core/docs/agent-tool-filter.md) R-TF-5. The earlier
+  "no shell in any layer" was context economy, not protection.

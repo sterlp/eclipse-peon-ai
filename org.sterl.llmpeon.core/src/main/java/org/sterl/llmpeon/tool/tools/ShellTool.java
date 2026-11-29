@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -36,6 +37,7 @@ public class ShellTool extends AbstractTool {
 
     private ShellConfirmationProvider confirmationProvider = null;
     private Supplier<Path> defaultWorkingDir = null; // set at construction, before first use (same as confirmationProvider)
+    private Clock clock = Clock.systemDefaultZone(); // test seam — CallStats takes the injected clock, no static mocking needed
 
     @Override
     public boolean isEditTool() { return true; }
@@ -50,6 +52,11 @@ public class ShellTool extends AbstractTool {
         this.defaultWorkingDir = defaultWorkingDir;
     }
 
+    /** Test seam: the clock the call measurement runs on (R-TD-5); production keeps the system clock. */
+    public void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
     @Tool(name = OPERATION_SYSTEM_INFORMATION, value = "Read OS and environment info: name, Java version, user home, PATH, temp dir.")
     public String readOperationSystemInformation() {
         return "java.version: " + System.getProperty("java.version")
@@ -62,8 +69,10 @@ public class ShellTool extends AbstractTool {
             + "\ntmpdir: " + System.getProperty("java.io.tmpdir");
     }
 
-    @SuppressWarnings("null")
-    @Tool(name = SHELL_RUN_COMMAND, value = "Run a shell command — only for build, test and git. Reading or searching files → use the Read/Grep tools. Output is trimmed beyond maxChars (default "
+    @Tool(name = SHELL_RUN_COMMAND, value =
+            "Run a shell command (build, test, git, search/measure like grep or wc). "
+            + "Read and write files with the file tools, never bypass their limits via shell. "
+            + "Output is trimmed beyond maxChars (default "
             + OutputTrim.DEFAULT_MAX_CHARS + " chars, head + tail excerpt; lines over " + OutputTrim.MAX_LINE_CHARS + " chars cut).")
     public String shellRunCommand(
             @P(description = "shell command", name = "command") 
@@ -78,6 +87,7 @@ public class ShellTool extends AbstractTool {
             String filter) {
 
         ArgsUtil.requireNonBlank(command, "command");
+        var stats = new CallStats(clock);
         if (timeout == null) timeout = DEFAULT_TIMEOUT_S;
         Path defaultDir = defaultWorkingDir != null ? defaultWorkingDir.get() : null;
         if (workDir == null) {
@@ -89,12 +99,12 @@ public class ShellTool extends AbstractTool {
         // the filter runs at read time, before the trim window, so it sees the whole stream
         SearchQuery query = (filter == null || filter.isBlank()) ? null : SearchQuery.of(filter);
 
-
         if (confirmationProvider != null) {
             String updatedCommand = confirmationProvider.confirm(command, workDir);
 
             if ("No".equalsIgnoreCase(updatedCommand)) {
-                return "Shell command execution denied!";
+                String body = "Shell command execution denied!";
+                return resultWithSuffix(body, stats, null);
             }
             if (!"Yes".equalsIgnoreCase(updatedCommand)) {
                 command = updatedCommand;
@@ -108,6 +118,33 @@ public class ShellTool extends AbstractTool {
         }
         // R3: disclose the effective (absolute + normalized) working dir — first line of every run result
         String cwdPrefix = "cwd=" + effectiveDir + System.lineSeparator();
+
+        var outcome = runCommand(command, effectiveDir, timeout, maxChars, query, cwdPrefix, stats);
+        return resultWithSuffix(outcome.body, stats, outcome.terminalLine);
+    }
+
+    /** The one exit that appends the stats suffix and emits the optional terminal line (R-TD-6). */
+    private String resultWithSuffix(String body, CallStats stats, String terminalLine) {
+        // freeze first: the model answer and the terminal line must show the same measurement
+        stats.stop();
+        String result;
+        if (body.endsWith(System.lineSeparator())) {
+            result = body + stats.suffix();
+        } else {
+            result = body + System.lineSeparator() + stats.suffix();
+        }
+        if (terminalLine != null) {
+            onTool(terminalLine + " " + stats.suffix() + " " + StringUtil.charsSuffix(result));
+        }
+        return result;
+    }
+
+    /** suffix-free body plus optional terminal monitor line; never the complete model answer (R-TD-6). */
+    private record ShellOutcome(String body, String terminalLine) {}
+
+    private ShellOutcome runCommand(
+            String command, Path effectiveDir, int timeout,
+            int maxChars, SearchQuery query, String cwdPrefix, CallStats stats) {
 
         String[] shellCommand;
         String os = System.getProperty("os.name").toLowerCase();
@@ -124,7 +161,6 @@ public class ShellTool extends AbstractTool {
         // Writer = reader thread; the window caps every line before buffering (bounded memory).
         OutputTrim.Window window = OutputTrim.window(maxChars);
         int[] totalLines = new int[1];
-        var stats = CallStats.start();
         try {
             onTool("Running: `" + command + "` in " + effectiveDir);
 
@@ -152,11 +188,12 @@ public class ShellTool extends AbstractTool {
             reader.setDaemon(true);
             reader.start();
 
+            long executionStartedAt = stats.durationMs();
             boolean completed = process.waitFor(timeout, TimeUnit.SECONDS);
             if (!completed) {
                 // R4 (shell-tool.md): freeze the measured time until the timeout fired — the
                 // cleanup below must not inflate it; the total (incl. cleanup) stays in the suffix
-                String timedOutAfter = stats.duration();
+                String timedOutAfter = StringUtil.humanElapsed(stats.durationMs() - executionStartedAt);
                 // R4: snapshot the tree BEFORE the kill — afterwards the children are reparented
                 // out of the subtree and a surviving writer holds the pipe end open
                 var descendants = process.descendants().toList();
@@ -171,11 +208,10 @@ public class ShellTool extends AbstractTool {
                 } else {
                     partial = buildOutput(window, query, totalLines[0]).text();
                 }
-                String result = cwdPrefix + "Command timed out after " + timedOutAfter
-                    + ". Partial output:\n" + partial + System.lineSeparator() + stats.suffix();
-                onTool("Command timed out (exit killed) - " + (totalLines[0] == 0 ? "no output" : totalLines[0] + " lines captured")
-                    + " " + stats.suffix() + " " + StringUtil.charsSuffix(result));
-                return result;
+                String body = cwdPrefix + "Command timed out after " + timedOutAfter
+                    + ". Partial output:\n" + partial;
+                String terminalLine = "Command timed out (exit killed) - " + (totalLines[0] == 0 ? "no output" : totalLines[0] + " lines captured");
+                return new ShellOutcome(body, terminalLine);
             }
 
             reader.join(2000);
@@ -186,25 +222,29 @@ public class ShellTool extends AbstractTool {
             if (exitCode != 0) {
                 resultStr += System.lineSeparator() + "Exit code: " + exitCode;
             }
-            String result = resultStr.isEmpty()
-                    ? cwdPrefix + stats.suffix()
-                    : cwdPrefix + resultStr + System.lineSeparator() + stats.suffix();
-            onTool("Command finished (exit " + exitCode + ") reading " 
-                    + output.shownLines() + " lines ..." + " " + stats.suffix() + " " + StringUtil.charsSuffix(result));
-            return result;
+            String body;
+            String terminalLine;
+            if (resultStr.isEmpty()) {
+                body = cwdPrefix;
+            } else {
+                body = cwdPrefix + resultStr;
+            }
+            terminalLine = "Command finished (exit " + exitCode + ") reading " 
+                    + output.shownLines() + " lines ...";
+            return new ShellOutcome(body, terminalLine);
 
         } catch (IOException e) {
             onProblem("Failed to run: " + command + " " + e.getMessage());
-            return cwdPrefix + "Error executing command: " + e.getMessage()
+            String body = cwdPrefix + "Error executing command: " + e.getMessage()
                 + System.lineSeparator() + "Output so far:" + System.lineSeparator()
                 + buildOutput(window, query, totalLines[0]).text();
+            return new ShellOutcome(body, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            String result = cwdPrefix + "Command interrupted: " + e.getMessage()
+            String body = cwdPrefix + "Command interrupted: " + e.getMessage()
                 + System.lineSeparator() + "Output so far:" + System.lineSeparator()
                 + buildOutput(window, query, totalLines[0]).text();
-            onTool("Stopped " + command + " " + stats.suffix() + " " + StringUtil.charsSuffix(result));
-            return result;
+            return new ShellOutcome(body, "Stopped " + command);
         }
     }
 

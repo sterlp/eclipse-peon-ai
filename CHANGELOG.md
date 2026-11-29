@@ -5,6 +5,83 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [Unreleased]
+
+### Changed
+
+- **The delegation contract moved to the tools.** What `planWithPlanAgent`, `askDev`, `buildWithDev`
+  and `reviewPlanAgent` are allowed to write, and what a review verdict means, now reads out of the
+  tool descriptions themselves — the rule sits with the tool, so whoever is handed that tool holds
+  it, not only the PO prompt. Jon's playbook keeps what is his alone: releasing a plan or a build,
+  answering questions from the docs, and reading a plan before approving it. 20 lines fewer across
+  his three prompt files, one place less to keep in step.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/system-prompts.md](org.sterl.llmpeon.core/docs/system-prompts.md))
+- **One way to call an agent.** `AiAgent.call(UserInput, …)` and `queueMessage(UserInput)` are the
+  contract; the `String` variants delegate to them via `UserInput.of(…)`. The two defaults that threw
+  `UnsupportedOperationException` are gone — an implementation can no longer compile and then fail at
+  runtime, and nobody has to guess which of the two entry points is the real one. Anyone implementing
+  `AiAgent` outside the core now implements the two `UserInput` methods. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/agent-contract.md](org.sterl.llmpeon.core/docs/agent-contract.md) R-ACT-2)
+- **Jon runs his own shell now.** Measuring is his own job: `git show --stat`, `git log`, a `grep -c`,
+  one test count. A command that answers the question in one call needs no detour through the team —
+  the detour would add an interpretation layer and cost the context his conversation with you lives
+  in. Everything broad (many files, a build, a project-wide search) still goes to Dev, Review and the
+  search agent. Jon holds the *shared* `ShellTool` instance, so the confirmation setting counts for
+  him the same way as for everyone: `Not Required` and `Except in Jon / autonomous mode` let him run
+  without asking, `Always Required` asks him too.
+  (`llmpeon`, [org.sterl.llmpeon.core/docs/agent-tool-filter.md](org.sterl.llmpeon.core/docs/agent-tool-filter.md)
+  R-TF-5, [homepage/src/setup/peon-po.md](homepage/src/setup/peon-po.md))
+- **Jon writes his docs *and* his settings.** His write scope was a `docs/` folder plus `*.md`; now every
+  `*.md`, `*.mdx` and `*.txt` is prose he owns, and so are the places settings live — `.peon/`,
+  `.agents/` and the GitHub workflows (`.yml` / `.yaml`). A one-line change in a config file no longer
+  needs a trip through the team. Build and bundle files stay off-limits (`build.properties`,
+  `OSGI-INF/l10n/*.properties`, `releng/`): a silently rewritten build file is the expensive mistake, and
+  Jon was never the one writing it. His system prompt names exactly this scope — same source as the list
+  that enforces it, and a test goes red if the two ever part.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/write-path-validator.md](org.sterl.llmpeon.core/docs/write-path-validator.md)
+  R8)
+- **Jon's delegation rule is now context arithmetic.** A single call he can answer himself is his
+  own; anything that reads, searches, builds or rewrites across many files is delegated — the team
+  carries its own context, and his stays free for the goal and the conversation.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/po-agent-jon.md](org.sterl.llmpeon.core/docs/po-agent-jon.md))
+- **Jon's prompt says each thing once.** The three doc types (feature doc, architecture doc, ADR) were
+  described twice — once in his role prompt, once in the shared doc method — and had already started to
+  drift apart. They now live in the doc method alone, which the second product's PO loads as well; his role
+  prompt keeps what is his: who decides, who flips a status, which ID he draws next. The same pass merged a
+  duplicated increment-sizing rule and a duplicated compaction ritual, and dropped the demand to mark tests
+  with a rule ID — the linter checks use-case IDs only, so `// R-…` was weight without proof. The review
+  criterion now asks for a test per **use case**; a rule without one is checked against whatever proof it
+  itself demands (a test, a measurement, or the PO's own sign-off), which is what the doc method already
+  allowed for prompts, wording and looks.
+  (`llmpeon-core` prompts `po.md`, `doc-method.md`, `po-delegation.md`,
+  [org.sterl.llmpeon.core/docs/system-prompts.md](org.sterl.llmpeon.core/docs/system-prompts.md),
+  [org.sterl.llmpeon.core/docs/po-agent-jon.md](org.sterl.llmpeon.core/docs/po-agent-jon.md))
+- **The shell may work, it may not smuggle.** `grep`, `sed`, `wc`, `tee` and `git` are ordinary shell
+  work — no agent needs a special tool for every measurement. Reading and writing files stays with the
+  file tools, and the shell is no way around their limits: what an agent may not write, it also may not
+  redirect into place. A behavioural rule, not a filter — the hard version would be the command
+  allowlist, still its own deferred feature. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/shell-tool.md](org.sterl.llmpeon.core/docs/shell-tool.md) R6)
+
+### Fixed
+
+- **The shell tells you how long it ran — on every exit.** A denied confirmation, an I/O error and an
+  interrupted command now carry the `(duration, time)` suffix just like success and timeout did; on
+  the interrupt the duration used to reach the log line only, not the answer the model reads. The
+  suffix is appended at a single exit, so a new return path cannot silently drop it again. The
+  measurement starts before the confirmation prompt, while `Command timed out after Ns` keeps
+  counting from the start of the execution — waiting for a confirmation never inflates the stated
+  timeout. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/tool-time-disclosure.md](org.sterl.llmpeon.core/docs/tool-time-disclosure.md) R-TD-6)
+- **A path without a root is the same path.** `docs/modell.yml` and `llmpeon-parent/docs/modell.yml`
+  describe one file, but only the second matched Jon's write patterns — those are anchored at a root, so
+  a rootless input reached none of them and an allowed file was refused. Settings under `.peon/`,
+  `.agents/` and `.github/` were hit the same way. Traversal stays denied: putting a root in front
+  resolves no `..`. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/write-path-validator.md](org.sterl.llmpeon.core/docs/write-path-validator.md)
+  R8, UC-WPV-4)
+
+
 ## [2.17.3] - 16.11.2026
 
 ### Changed

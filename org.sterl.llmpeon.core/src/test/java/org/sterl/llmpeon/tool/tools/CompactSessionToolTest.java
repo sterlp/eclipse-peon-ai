@@ -8,12 +8,12 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.sterl.llmpeon.CoreTestFixtures;
 import org.sterl.llmpeon.StreamMock;
+import org.sterl.llmpeon.TestAiAgent;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -25,14 +25,10 @@ import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.tool.LoopOwner;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
 import org.sterl.llmpeon.tool.ToolService;
-import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 import org.sterl.llmpeon.tool.model.SimpleMessage;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.TextContent;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
@@ -60,21 +56,11 @@ class CompactSessionToolTest {
         var configuredModel = new ConfiguredChatModel(config, cm);
 
         AtomicBoolean compressCalled = new AtomicBoolean(false);
-        AiAgent mockAgent = new AiAgent() {
-            @Override public String getName() { return "test-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+        var mockAgent = new TestAiAgent("test-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) {
                 compressCalled.set(true);
                 return CoreTestFixtures.compactedResult();
             }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            // never called in this test context
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
 
         var toolRequest = ToolLoopRequest.builder()
@@ -124,60 +110,6 @@ class CompactSessionToolTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("owning agent");
         assertThat(memory.getCopy()).hasSize(2);
-    }
-
-    private static AiAgent compactStub(ThreadSafeMemory memory) {
-        return agentReturning(memory, CoreTestFixtures.compactedResult());
-    }
-
-    private static AiAgent agentReturning(ThreadSafeMemory memory, CompactResult result) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
-            @Override public CompactResult compact(AiMonitor monitor) {
-                var summary = AiMessage.aiMessage("SUMMARY-X");
-                memory.add(summary);
-                return result;
-            }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            // never called in this test context
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
-        };
-    }
-
-    /** Raw text of any message type — UserMessage (single or joined contents), AiMessage, ToolExecutionResult. */
-    private static String textOf(ChatMessage m) {
-        if (m instanceof UserMessage um) {
-            if (um.hasSingleText()) return um.singleText();
-            return um.contents().stream()
-                    .filter(c -> c instanceof TextContent)
-                    .map(c -> ((TextContent) c).text())
-                    .collect(Collectors.joining());
-        }
-        if (m instanceof AiMessage ai) return ai.text() == null ? "" : ai.text();
-        if (m instanceof ToolExecutionResultMessage tr) return tr.text() == null ? "" : tr.text();
-        return "";
-    }
-
-    // Paul 07.11.2026: this is dump
-    @Deprecated
-    private static CompactSessionTool compactSessionTool(ThreadSafeMemory memory, AiAgent agent) {
-        var config = LlmConfig.builder().model("test").build();
-        var cm = new StreamMock().buildMock(r -> ChatResponse.builder()
-                .aiMessage(AiMessage.aiMessage("unused"))
-                .build());
-        var subject = new CompactSessionTool();
-        subject.withToolRequest(ToolLoopRequest.builder()
-                .chatModel(new ConfiguredChatModel(config, cm))
-                .memory(memory)
-                .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig))
-                .build());
-        return subject;
     }
 
     @Test
@@ -293,37 +225,19 @@ class CompactSessionToolTest {
     }
 
     /** An agent whose compact() returns SKIPPED_SMALL without touching the memory (the diagnosis is read after). */
-    private static AiAgent skipStub(ThreadSafeMemory memory) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+    private static TestAiAgent skipStub(ThreadSafeMemory memory) {
+        return new TestAiAgent("stub-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) { return CompactResult.skippedSmall(); }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
     }
 
     /** An agent whose compact() returns FAILED_EMPTY without touching the memory. */
-    private static AiAgent failStub(ThreadSafeMemory memory) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+    private static TestAiAgent failStub(ThreadSafeMemory memory) {
+        return new TestAiAgent("stub-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) {
                 return CompactResult.failedEmpty(new CompactResult.Stats(0, 0, 0, CompactResult.Stage.NONE, 0, 0,
                         "compact-model", 0, null, true), "empty summary");
             }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
     }
 

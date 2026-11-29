@@ -27,6 +27,7 @@ import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 import org.sterl.llmpeon.tool.tools.CompactSessionTool;
 import org.sterl.llmpeon.tool.tools.SearchAgentTool;
+import org.sterl.llmpeon.tool.tools.ShellTool;
 import org.sterl.llmpeon.tool.tools.SkillTool;
 
 public class BuildPoAgentComponent {
@@ -50,7 +51,8 @@ public class BuildPoAgentComponent {
     }
 
     public AiPoAgent build() {
-        // Jon: own curated tool set — docs read/write/grep only (no shell/build/test/plan).
+        // Jon: own curated tool set (see build registrations below).
+        // He carries no Eclipse build/test tools — shell and search are his own.
         // Reuses the shared Eclipse tool instances so project updates + the per-request write validator
         // (WriteValidator.DOCS from AiPoAgent) apply automatically.
         var poToolService = new ToolService(false);
@@ -116,6 +118,11 @@ public class BuildPoAgentComponent {
         poToolService.addTool(jonDelegateTool);
         // Jon's own throw-away research sub-agent (Search) — searches with his read/grep tool
         poToolService.addTool(sharedToolService.getTool(SearchAgentTool.class).get());
+        // R-TF-5: ShellTool from the shared service — the confirmation provider
+        // (ShellApprovalService) is wired to exactly that instance; a second ShellTool
+        // would bypass every confirmation. Jon measures himself (git log, grep -c, …)
+        // instead of delegating every single measurement to Dev.
+        poToolService.addTool(sharedToolService.getTool(ShellTool.class).get());
         poToolService.addTool(new CompactSessionTool());
         // ADR-0048: Jon also gets the read-only docs facades — full linter + ID allocation.
         poToolService.addTool(sharedTools.docsLinterTool());

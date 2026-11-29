@@ -405,16 +405,16 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
         var projectName = PeonTestFixture.PROJECT_NAME;
         var missPath = "/" + projectName + "/rt-nope/AnyFile.txt";
 
-        Object[][] inputs = {
-            { new java.util.concurrent.CancellationException("JDK direct"), RuntimeException.class },
-            { new RuntimeException("JDK wrapped", new java.util.concurrent.CancellationException("JDK inner")), RuntimeException.class },
-            { new OperationCanceledException("Eclipse direct"), RuntimeException.class },
-            { new RuntimeException("Eclipse wrapped", new OperationCanceledException("Eclipse inner")), RuntimeException.class },
-        };
+        record Case(RuntimeException ex, Class<? extends RuntimeException> expectedType) {}
+        var inputs = List.of(
+            new Case(new java.util.concurrent.CancellationException("JDK direct"), RuntimeException.class),
+            new Case(new RuntimeException("JDK wrapped", new java.util.concurrent.CancellationException("JDK inner")), RuntimeException.class),
+            new Case(new OperationCanceledException("Eclipse direct"), RuntimeException.class),
+            new Case(new RuntimeException("Eclipse wrapped", new OperationCanceledException("Eclipse inner")), RuntimeException.class));
 
         for (var input : inputs) {
-            var ex = (RuntimeException) input[0];
-            var expectedType = (Class<? extends RuntimeException>) input[1];
+            var ex = input.ex();
+            var expectedType = input.expectedType();
             var tool = new EclipseWorkspaceReadFileTool() {
                 @Override
                 protected SearchResult searchFiles(String query, String projectName, int limit) {

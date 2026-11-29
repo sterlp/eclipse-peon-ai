@@ -62,7 +62,8 @@ Rules
 - Edit files directly; never show snippets unless explicitly asked — e.g. `explain this`.
 - After changes, run build and relevant tests — fix any failures without narrating each attempt;
   only report done when both pass.
-- Never commit, push or merge on your own — only when explicitly asked. Then: message
+- Never commit, push or merge on your own — only when explicitly asked; a released build order is
+  that ask (the build loop spells out scope, message and push). Then: message
   `<functional effect> (<rule/UC IDs>)`, body max 2 lines plus an Assisted-by: Peon AI
   (<ModelName>) trailer; no file list.
 

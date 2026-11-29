@@ -368,6 +368,56 @@ When sie eingereiht wird
 Then trägt sie keine Anhänge
 ```
 
+### 14. Jede Queue gehört genau einem Agenten — die Arbeit eines anderen Agenten berührt sie nie (Paul 2026-11-27)
+
+**Pauls Modell, wörtlich:** *„wenn jon seinen agenten was sendet → ist es deren message queue — jeder
+Agent hat seine message queue. Ich sende an dich — diese Nachricht kommt entweder später (ohne `!`)
+oder wird dir an die Antwort des Agenten angehängt, also dein Tool-Result drained deine message
+queue. Meine Nachricht an dich darf nie wo anders landen. Die laufenden Agenten bleiben unberührt und
+laufen einfach weiter."*
+
+Daraus zwei Festlegungen:
+
+* **14a — Ein Empfänger, eine Queue ✅ (gilt heute).** Eine Nachricht an Agent X wird ausschließlich
+  aus **X's** Queue zugestellt. Kein Sub-Loop, kein Werkzeug und kein anderer Agent entnimmt sie.
+  *Belegt:* ein Sub-Loop ohne besitzenden Agenten (`LoopOwner.named(…)`) steigt in
+  `ToolService.attachUrgentMessages` an der `agent == null`-Prüfung aus und drained nichts — der
+  Such-Agent kann Jons Nachricht gar nicht sehen.
+* **14b — Zustellung folgt der Turn-Grenze ✅ (bewusst, kein Defekt).** Solange ein Werkzeug den
+  Turn-Thread hält, gibt es keinen Zustellpunkt: die dringende Nachricht erreicht das Modell am
+  ersten Tool-Result des nächsten Modell-Calls, die normale nach dem Turn. Ein lang laufendes
+  Werkzeug verzögert beide gleich stark — `!` wechselt nur den **Anheftpunkt** innerhalb derselben
+  Zustellung und kauft keine Zeit. Paul 2026-11-29: dieses Verhalten ist gewollt.
+
+  *Belegt:* `ToolServiceQueuedUserMessageTest#urgentMessagesRideOnTheFirstToolResultOfTheRound`,
+  `#agentLessLoopLeavesTheUrgentLaneAlone`, `#askUserOnlyRoundLeavesLateUrgentEntriesQueued`,
+  `AbstractAgentTest#urgentEntryWithoutToolUseBecomesTheNextTurn`.
+
+  **Kein Loop hat ein Rundenlimit — das ist SOLL.** `ToolService.MAX_STUCK_ITERATIONS` greift nur bei
+  *stuck*-Zuständen (Think-only, kaputter Tool-Call), produktive Runden werden nicht gezählt. Der
+  Druck auf einen langen Lauf ist die **Kontextgrenze**: bei vollem Fenster bringt
+  `ToolService.COMPACT_HINT` den Auftrag zu komprimieren, und ein Sub-Loop hat mit eigenem
+  `LoopOwner` sein eigenes Memory, das er selbst verdichten darf.
+  [async-tool-contract.md](async-tool-contract.md) (❌ specified) wäre der einzige Hebel, der einen
+  langen Job gar nicht erst den Turn halten lässt — er ändert nichts an 14b, er macht den Fall
+  seltener.
+
+```gherkin
+Given Jon lässt über ein Werkzeug einen anderen Agenten arbeiten
+When eine dringende Nachricht an Jon eingereiht wird
+Then bleibt sie in Jons Queue
+  And kein anderer Agent und kein Sub-Loop entnimmt sie
+  And der laufende Agent arbeitet unverändert weiter
+```
+
+```gherkin
+Given Jon lässt ein lang laufendes Werkzeug arbeiten
+  And eine dringende Nachricht an Jon wird eingereiht
+When das Werkzeug seine Arbeit beendet, ohne den Turn-Thread weiter zu halten
+Then sieht Jon die Nachricht im nächsten Modell-Call
+  And sie erscheint genau einmal
+```
+
 ## Data Flow
 ```
 AIChatView.resolveOutgoingMessage() → OverrideMessageResolver.resolve(text, working, commands, skills)

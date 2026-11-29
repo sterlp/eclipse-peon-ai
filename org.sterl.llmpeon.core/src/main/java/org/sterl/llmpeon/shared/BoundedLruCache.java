@@ -20,11 +20,11 @@ import java.util.function.Function;
  */
 public final class BoundedLruCache<K, V> {
 
-    private final int maxEntries;
     private final Map<K, V> map;
 
     public BoundedLruCache(int maxEntries) {
-        this.maxEntries = maxEntries;
+        // removeEldestEntry reads the constructor parameter (effectively final) — the bound is
+        // fixed at construction and never re-read.
         this.map = new LinkedHashMap<>(16, 0.75f, /* accessOrder = */ true) {
             private static final long serialVersionUID = 1L;
 

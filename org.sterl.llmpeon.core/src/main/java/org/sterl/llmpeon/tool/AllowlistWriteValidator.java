@@ -22,6 +22,9 @@ public class AllowlistWriteValidator implements WriteValidator {
     public void validate(String path) {
         if (path == null) throw new IllegalArgumentException("path must not be null");
         String normalized = FileUtils.normalizeSegments(path);
+        // R8: the globs are written root-anchored, so a rootless model input needs a root first —
+        // otherwise docs/modell.yml never matches */docs/* (write-path-validator.md R8).
+        if (!normalized.startsWith("/")) normalized = "/" + normalized;
         for (String glob : globs) {
             if (RegexUtils.globToPattern(glob).matcher(normalized).matches()) return;
         }
@@ -30,10 +33,15 @@ public class AllowlistWriteValidator implements WriteValidator {
                 + ". You may only write to " + globs + ".");
     }
 
+    /** The pattern list as given — the measure the prompt text is checked against (R6 drift test). */
+    public List<String> globs() {
+        return globs;
+    }
+
     /**
-     * Word-for-word the scope Jon's prompt has always carried ({@code DOCS} is this class's only
-     * construction site in the repo), so his prompt stays byte-identical while the wording now comes
-     * from the enforcer rather than a constant the agent quotes.
+     * R6 (org.sterl.llmpeon.core/docs/write-path-validator.md): whoever enforces the scope also words
+     * it. The text has to name every area of {@link #globs()} — the drift test in
+     * {@code WriteValidatorPathScopePromptTest} holds both sides together.
      */
     @Override
     public String pathScopePrompt() {

@@ -9,10 +9,10 @@
 
 | Prompt | Agent | Rolle | Wann / Warum |
 |---|---|---|---|
-| [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. |
-| [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird in `po.md` injiziert (`${plan}`/`${docs}`-Platzhalter). Operative Delegation an Plan/Dev/Review, Themenwechsel-Ritual. |
-| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift ([R-PC-7](../../aifactory/docs/paco.md)). |
-| [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals ([R-PC-7](../../aifactory/docs/paco.md)). |
+| [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. Nur Rolle und Steuerung — die Doc-Formate selbst stehen in `doc-method.md`. |
+| [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird dem Jon-Prompt angehängt (`${plan}`/`${docs}`-Platzhalter werden aufgelöst). Operative Delegation an Plan/Dev/Review. Der **Werkzeugvertrag** steht seit 2026-11-29 in den `@Tool`-Descriptions von `PoDelegateTool` — bewusst getrennt, weil ein Tool-Text jeden Empfänger trifft, der das Tool bekommt; im Playbook bleibt nur Jons Rolle. |
+| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift (aifactory-parent: R-PC-7, `docs/paco.md`). Seit 2026-11-29 auch **die drei Doc-Arten** (Feature-, Architektur-Doc, ADR) und die Marker-Regel `// UC-…` — vorher teilweise in `po.md`, jetzt einmal; gilt damit auch für Paco. |
+| [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals (aifactory-parent: R-PC-7, `docs/paco.md`). |
 | [`planner.md`](../src/main/resources/org/sterl/llmpeon/prompts/planner.md) | **Plan** | Plan-Mode, read-only | Vor jedem Build: Ziel → Architektur → Plan. Kein Schreibzugriff. |
 | [`developer.md`](../src/main/resources/org/sterl/llmpeon/prompts/developer.md) | **Dev** | Dev-Mode, macht Änderungen | Implementierung nach Plan. Build+Tests, Test-Honesty, Skill-Footer. |
 | [`review-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/review-agent.md) | **Review** | Review-Mode, read-only | Review jedes Inkrements gegen den Plan. Meldet Skill-Evolution-Outcome + Evidence. |
@@ -34,3 +34,17 @@
 | [`scaffold-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/scaffold-agent.md) | Scaffold-Agent | Code-Generierung | Erstellt automatisch neue Skills/Prompts/Docs-Struktur (noch ausstehend für Jon-Skills). |
 | [`scaffold-tutorial.md`](../src/main/resources/org/sterl/llmpeon/prompts/scaffold-tutorial.md) | Scaffold-Agent | Tutorial-Mode | Geführt durch das Scaffold-Feature (Struktur-Anleitung). |
 | [`search-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/search-agent.md) | Search-Agent | Recherche | Wegwerf-Recherche-Agent für mehrschrittige Nachschlagen (rein lesend, kein Edit). |
+
+## Was ein Prompt-Test prüfen darf (Paul 2026-11-29)
+
+Kein Test prüft den **Wortlaut** eines Prompts. Der Prompt entsteht gemeinsam mit dem User und wird
+fortlaufend umformuliert; ein Satz-Pin beweist nur, dass ein Satz dasteht, und macht jede Umformung
+rot — ohne jedes Verhalten. Geprüft wird allein die Nahtstelle:
+
+1. **Eingesetzt** — der Prompt steht tatsächlich im System-Prompt des Agenten, verglichen mit der
+   Ressource selbst, nicht mit einem abgeschriebenen Satz.
+2. **Kein offener Platzhalter** — im ausgelieferten Prompt steht kein `${…}` mehr.
+
+Assembly und Byte-Parität hält
+[`AiPoAgentPromptParityTest`](../src/test/java/org/sterl/llmpeon/poagent/AiPoAgentPromptParityTest.java);
+er vergleicht gegen die geladenen Ressourcen und bleibt bei jeder Umformung grün.

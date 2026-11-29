@@ -159,3 +159,13 @@ der Block wurde bei der Referenz-Hygiene (INC-3/4) entfernt.
 (archiviert pro Zyklus) + `docs/memory.md` (Session-Zwischenstand). Kein Context-Item nötig.
 **Begründung:** Der Mechanismus, den der BETA-Block vorantreiben wollte, ist durch den
 Plan-Archiv-Fluss (planImplemented) und memory.md seit 2026-10 realisiert.
+
+## `!`-Zustellung und Rundenlimits — geschlossen (Paul 2026-11-29, Live-Smoke)
+
+**Punkt:** Bleibt eine `!`-Nachricht liegen, während ein anderes Werkzeug läuft, und braucht ein Loop
+eine Obergrenze an produktiven Runden?
+**Entscheidung:** beides ist SOLL, kein Defekt. Zustellung gibt es nur an der Turn-Grenze
+(`queued-user-messages.md` 14b ✅), und **kein** Agent und kein Loop hat ein Rundenlimit — der Druck
+auf einen langen Lauf ist die Kontextgrenze über `ToolService.COMPACT_HINT`. Das von Paul beobachtete
+Dev-Timeout war das Backend, nicht unser Code. Wiederaufmachen würde async-Werkzeuge brauchen
+(`async-tool-contract.md` ❌) und ändert damit nichts an dieser Festlegung.

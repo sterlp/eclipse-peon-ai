@@ -20,6 +20,10 @@ import org.sterl.llmpeon.tool.WriteValidator;
  * Byte-parity is pinned for {@code DOCS} (plugin agents must stay untouched) and, sharply, for a
  * {@link DynamicRootsWriteValidator} carrier — the constant could never name two roots, so only that
  * second test fails when the prompt keeps quoting the constant.
+ * {@link #pluginPromptIsByteIdentical()} is also the single proof that po.md, doc-method.md and
+ * po-delegation.md actually land in Jon's system prompt — the prompt wording itself is deliberately
+ * untested (Paul 2026-11-29, org.sterl.llmpeon.core/docs/system-prompts.md, Abschnitt „Was ein
+ * Prompt-Test prüfen darf").
  */
 class AiPoAgentPromptParityTest {
 

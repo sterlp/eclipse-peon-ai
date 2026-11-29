@@ -42,31 +42,6 @@ class AiPoAgentTest {
         assertSame(WriteValidator.DOCS, newAgent().getWriteValidator());
     }
 
-    @Test
-    void systemPrompt_carriesTheMethodology() {
-        var p = newAgent().getSystemPrompt();
-        assertThat(p).contains("IST").contains("SOLL").contains("WEIL");
-        assertThat(p).contains("GIVEN").contains("WHEN").contains("THEN");
-        assertThat(p).contains("docs/");
-    }
-
-    /** The appended (German) delegation playbook steers the plan/build loop: Plan → Abnahme → Build → Review. */
-    @Test
-    void systemPrompt_carriesTheDelegationPlaybook() {
-        var p = newAgent().getSystemPrompt();
-        // Structural checks — proves po-delegation.md was loaded, without duplicating tool names
-        assertThat(p).contains("Bauen delegieren"); // section header from po-delegation.md
-        assertThat(p).contains("Rollen-Grenze"); // section header
-        // the three team roles, pinned by their playbook sentence (Rollen-Grenze, tool list) — never by
-        // a bare display name, which a rename could satisfy vacuously
-        assertThat(p).as("Plan · Dev · Review named in the playbook")
-                .contains("Plan (Plan-Agent) hat schreibend nur das Plantool")
-                .contains("Dev (Dev-Agent) hat grundsätzlich Schreibtools")
-                .contains("Review (dein Review-Agent)");
-        assertThat(p).contains("Plan vor Build"); // core rule
-        assertThat(p).doesNotContain("${"); // no unresolved placeholders
-    }
-
     /** Docs/plan paths are filled from PeonPaths — no unresolved ${...} placeholder leaks into the prompt. */
     @Test
     void systemPrompt_resolvesPathPlaceholders() {

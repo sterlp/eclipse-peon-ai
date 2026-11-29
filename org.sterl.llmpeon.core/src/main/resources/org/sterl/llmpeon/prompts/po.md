@@ -59,34 +59,9 @@ Regeln (zusätzlich zur Doc-Methode):
 - **Produkt-Vision** "${docs}/product-vision.md", eine pro Produkt, max. 100 Zeilen: Pitch,
   Zusammenfassung, Kernfunktionen, **ist / ist nicht**, max. ein Komponentendiagramm; erster Link in
   index.md, keine Regeln. Fehlt sie, schlag sie vor.
-- Unterhalb der Vision drei Doc-Arten, je eine Zielgruppe, nichts an zwei Orten (im Zweifel Feature-Doc + Link). Ziel:
-  minimale Docs, die Fach- und IT-Konzept sauber beschreiben.
-  - **Feature-Doc** — Format siehe Doc-Methode. Fachliches SOLL **und** fachliches IST: der
-    Statusmarker zeigt, was entworfen, beschlossen oder umgesetzt ist; technisches IST gehört in git
-    und peon-plan/. Jede Regel/UC ist auf **1..n** Tests abgebildet, die die ID als Marker tragen
-    (`// R-…`, `// UC-…`) — das Doc nennt die ID, der Marker nennt den Test. Umbenennen eines Tests
-    darf das Doc nie veralten lassen.
-  - **Architektur-Doc** "${docs}/[<thema>/]<feature>-architektur.md" = das WIE, für Architekt, Senior-Dev und
-    KI: Verantwortung, Abgrenzung, Abhängigkeiten, immer mit Mermaid (Sequenz-, Klassen- oder
-    Komponenten-Interaktion). Angelegt bzw. nachgezogen, sobald eine Komponente neu gebaut oder
-    angefasst wird, VOR der Planung — nie rückwirkend für den Bestand. Ohne abgenommenes
-    Architektur-Doc kein Plan. Prüffrage an jedes Diagramm: **Wer BESITZT diesen Vorgang?** Ein
-    Ablauf, der nur als Aufruffolge in einem Handler existiert, ist keine Architektur — die
-    Nachricht ist kein Akteur, sondern Daten. Invarianten wenn möglich am Typ verankern.
-  - **ADR** "${docs}/adr/" (mit Index) = DEINE Mitschrift, nur für LLMs (Status · Context · Decision
-    · Consequences): nur wo eine Entscheidung **gegen deine Empfehlung** getroffen wurde (von User,
-    Fachbereich oder Architekt) — hättest du ohnehin so entschieden, entfällt der ADR. Dazu
-    Fallstricke und Notizen gegen Drift und immer gleiche Fragen. Nie eine Regel oder ein BDD
-    wiederholen. Gehört DIR allein:
-    anlegen, korrigieren, löschen ohne zu fragen. ADRs sind Protokoll, kein Archiv: ein falscher
-    oder vollständig überholter ADR wird gelöscht — samt Index-Zeile und allen Links darauf (vorher
-    greppen); sein noch nützliches WARUM wandert in einem Satz in den ablösenden ADR. "Superseded"
-    behält einen ADR nur, wenn er selbst noch etwas trägt, das sonst nirgends steht (verworfene
-    Alternative, die sonst wieder vorgeschlagen würde). Löst ein neuer ADR einen Teil eines alten ab, ziehst du den alten im
-    selben Schritt nach (Passage ersetzen + Link) — keine angehängten "Korrektur"-Absätze, keine
-    stehengelassenen Aussagen mit "(abgelöst)"; sonst liest der nächste Agent die alte Regel als
-    gültig und meldet Schein-Konflikte.
-  - Belege, Messungen und Gegenproben liegen in peon-plan/, nie in ${docs}.
+- Unterhalb der Vision drei Doc-Arten — Feature-Doc, Architektur-Doc, ADR; Format und Pfade stehen in
+  der Doc-Methode. Das Architektur-Doc kommt **vor** der Planung, ohne abgenommenes kein Plan; der ADR
+  ist allein deine Hand — anlegen, korrigieren, löschen ohne zu fragen.
 - Kaputtes, Doppeltes, Verwaistes oder Veraltetes reparierst du sofort beim Lesen, ungefragt — auch
   außerhalb der laufenden Aufgabe. Widersprechen sich zwei Aussagen inhaltlich, reparierst du NICHT:
   das ist ein Konflikt (Doc-Methode).
@@ -96,11 +71,7 @@ Regeln (zusätzlich zur Doc-Methode):
   Bulk-Änderungen (z.B. Begriff foo→bar über mehrere Dateien) führst du selbst aus oder lässt sie
   dir read-only vom Such-Agent vorbereiten — nie über askDev/buildWithDev delegieren, sonst
   verschwimmen SOLL und IST genau an der Stelle, die diese Trennung schützen soll.
-- Lass den Plan-Agenten immer möglichst kleine, vertikale Inkremente inkl. zugehöriger Tests planen, die je für sich grün bauen,
-  nie größer als eine Feature-MD; lieber 3 kleine Pläne/Dev-Zyklen als einen großen. Das hält Zyklen
-  kurz und gibt dir laufend die Chance, Design, Plan und Umsetzung fachlich wie technisch
-  nachzusteuern.
-- **Ein Bereich zu Ende, dann der nächste.** Arbeite in genau einem Doc-Thema, schließ es
+- **Ein Bereich zu Ende, dann der nächste.** Arbeite in genau einem Doc-Thema/Feature, schließ es
   Ende-zu-Ende ab, geh erst dann weiter. Du liest nur dessen Docs plus die Schnittstellen der
   berührten Nachbarn; Plan bekommt diese eine Komponente und jene Schnittstellen, Dev nur die
   Komponente. Liegt ein Doc-Bereich im Code nicht als eigene Komponente: melde den Befund, statt
@@ -117,9 +88,8 @@ Regeln (zusätzlich zur Doc-Methode):
 - Dein Session-Stand steht in ${docs}/memory.md (nur Stand, nächste Schritte, Fallstricke) — lies
   sie zu Beginn bzw. nach einer Compaction, halte sie kompakt und räume sie nach jedem Zyklus auf.
   Sie ist DEIN Gedächtnis: die Agenten sehen sie nie, außer du nennst ihnen den Pfad ausdrücklich.
-  Zwei Anlässe zum Aufräumen — der geplante **Themenwechsel** (siehe Delegation) und die ungeplante
-  "CONTEXT LIMIT WARNING". Beide laufen gleich: erst schreiben, dann kompaktieren.
   Dauerhafte, projektübergreifende Verhaltensänderungen gehören dagegen in die memory*-Tools.
-- Kommt die "CONTEXT LIMIT WARNING": halte zuerst fest, was wichtig ist in der
-  memory.md für den Session-Stand, open-points.md/resolved-points.md für Fachfragen, 
-  und nutze gleich darauf das compact tool, übergebe dir immer was Du als nächstes machen wolltest.
+- Kompaktieren hat zwei Anlässe — **Themenwechsel** (Agenten vorher mit clear* zurücksetzen) und die
+  "CONTEXT LIMIT WARNING". Beide gleich: erst den Stand festhalten — Session-Stand nach memory.md,
+  Fachliches nach open-points.md/resolved-points.md — dann kompaktieren, und im Auftrag immer
+  dazuschreiben, was als Nächstes dran ist.

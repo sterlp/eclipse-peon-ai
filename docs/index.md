@@ -20,9 +20,9 @@ Backlog = every ❌/🚧 item. Vollständige Einträge (mit Status-Grund) stehen
 * **[Plugin docs](../org.sterl.llmpeon/docs/index.md)** — Eclipse/OSGi: chat view & widgets ·
   header/roster · configuration & models · `eclipse*` tools & workspace · OSGi test setup.
 * **AI Factory** — eigenes Projekt/Repo `/aifactory-parent` (Docs: `aifactory-parent/docs/index.md`),
-  nicht mehr in diesem Repo; Reste unter `llmpeon-parent/aifactory/` sind kein SOLL. Eigener
+  nicht mehr in diesem Repo (Ordner ist weg, Querverweise stehen dort als Text). Eigener
   ADR-Raum `AF-ADR-*`.
-* **[ADRs](adr/index.md)** (global 0001–0076) · [Glossary](glossary.md) · [Configuration](configuration.md)
+* **[ADRs](adr/index.md)** (global 0001–0080) · [Glossary](glossary.md) · [Configuration](configuration.md)
 * [Architecture rules](architecture.md) · [Open Points](open-points.md) · [Resolved](resolved-points.md)
   · [Open to Discuss](open-to-discuss.md)
 

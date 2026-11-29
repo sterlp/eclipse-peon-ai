@@ -36,6 +36,21 @@ User: "Add MCP support for web search"
 Jon is opt-in. Dev remains the default agent for quick, ad-hoc tasks.
 :::
 
+## Jon runs his own shell
+
+Jon measures before he decides, and a measurement is often one command: `git show --stat`, `git log --oneline`, a `grep -c`, a single test count. He runs those himself — routing them through the team would put an interpretation layer between him and the fact, and the detour costs the context your conversation and the design live in. Anything broad — reading many files, a build, a project-wide search — still goes to Dev, Review or the search agent, who bring their own context.
+
+Whether a command asks you first is the **Shell Command Confirmation** setting in the Peon AI preferences, and it applies to Jon exactly as it does to his team:
+
+| Setting | Jon | Dev · Plan · Review |
+|---|---|---|
+| **Not Required** (default) | runs, no question | runs, no question |
+| **Except in Jon / autonomous mode** | runs, no question | asks you |
+| **Always Required** | asks you | asks you |
+
+Every command Jon runs shows up in the chat as a tool line with its duration, so you can follow what he actually did. One honest caveat: the shell is not bound by the docs-only write boundary that keeps Jon's file tools in `docs/` — a command can write anywhere your own user can. If you want to approve each of his commands, choose **Always Required**.
+
+
 ## Status indicators
 
 When Jon is active, the header shows the status of his team members:

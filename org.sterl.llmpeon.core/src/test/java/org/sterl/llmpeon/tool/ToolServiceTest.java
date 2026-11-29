@@ -431,7 +431,6 @@ class ToolServiceTest {
         assertThat(round.get()).isEqualTo(1);
     }
 
-    @SuppressWarnings("null")
     public StreamingChatModel mockWithHandler(Function<ChatRequest, ChatResponse> fn) {
         var cm = mock(StreamingChatModel.class);
         doAnswer(inv -> {

@@ -10,7 +10,6 @@ import static org.sterl.llmpeon.agent.QueuedInputFixtures.picA;
 import static org.sterl.llmpeon.agent.QueuedInputFixtures.steppingMinutes;
 import static org.sterl.llmpeon.agent.QueuedInputFixtures.userMessages;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -33,7 +32,6 @@ import org.sterl.llmpeon.tool.model.SimpleMessage;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
-import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;

@@ -61,5 +61,9 @@ Base: `AGENTS.md`. System prompt: `developer.md`.
   <n> Findings = Baseline`) — kein Surefire gefahren → Surefire-Zeile weglassen, nie angerechnet.
   Docs und ADRs tragen KEINE Test-/Mess-Zahlen — historische Werte sind stale und irreführen;
   Evidenz lebt im Commit und ggf. in den memory-Tools, nie in `docs/**`.
+- **Commit: kein `Co-Authored-By` und kein KI-Autor** (Paul 2026-11-29, dieses Repo). Enthält ein
+  Commit Dateien außerhalb der freigegebenen Pfadliste, wird das **im selben Lauf** gemeldet — nicht
+  auf Nachfrage nach einem HEAD, den der PO nicht kennt; History-Rewrite statt Folgte-Commit nur auf
+  Ansage.
 - Elegant, expressive modern Java (records, pattern matching, switch expressions, Lombok).
 - Skill-Footer beantworten; falschen Skill im selben Turn fixen.

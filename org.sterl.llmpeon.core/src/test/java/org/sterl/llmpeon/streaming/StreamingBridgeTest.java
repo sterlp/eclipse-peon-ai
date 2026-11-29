@@ -27,8 +27,6 @@ import org.sterl.llmpeon.exception.ExceptionUtil;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.shared.OnPartialAiResponse;
-import org.sterl.llmpeon.streaming.ApiRetry;
-import org.sterl.llmpeon.streaming.StreamingBridge;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
 import org.sterl.llmpeon.tool.model.SimpleMessage;
 
@@ -332,6 +330,7 @@ class StreamingBridgeTest {
             case TOOL -> h.onPartialToolCall(
                     PartialToolCall.builder().name("s").partialArguments("{\"t\":\"" + text + "\"}").build(),
                     new PartialToolCallContext(handle));
+            case START, END -> throw new IllegalStateException("fireChunk covers partial chunk types only, got " + type);
         }
     }
 
@@ -343,7 +342,6 @@ class StreamingBridgeTest {
     @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void fractionalTimeoutRoundsUp() {
         // Verify rounding directly: 1.5 ms → 2 ms
-        var bridge = new StreamingBridge(Duration.ofNanos(1_500_000));
         // timeoutMillis is private — tested via behaviour
 
         var clock = new MutableClock();

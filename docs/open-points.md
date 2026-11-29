@@ -3,6 +3,16 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-11-29 — Prompt-Runde: Werkzeugvertrag in die Tool-Texte
+
+- 🔒 **Wortzahl-Budget mit Ausnahme** (Paul 2026-11-29 bestätigt): das SOLL in
+  `org.sterl.llmpeon.core/docs/tool-descriptions-inventory.md` („1 Zeile, imperativ, 10-25 Wörter")
+  gilt für Blatt-Werkzeuge; die `PoDelegateTool`-Familie trägt dort den Delegationsvertrag und darf
+  30-50 Wörter haben. Regel samt Begründung steht in diesem Doc.
+- ❓ **Der Vertrag wirkt heute nur bei Jon** — `PoDelegateTool` ist allein an ihn verdrahtet
+  (`BuildPoAgentComponent.java:109`). Der Schritt „jeder Empfänger des Tools kennt die Regel" fällt
+  erst mit Custom Agents / „eigener Jon" (R-LSR-7, 🚧).
+
 ## 2026-11-16 — Befunde aus Pauls erstem Test auf main
 
 - ❓ **Statuszeile `waiting for AI...` verschwindet manchmal bei einem File-Read-Tool** (Paul,
@@ -77,7 +87,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `peon-plan/`, nie in `${docs}`") **bleibt** — es trägt keinen Mehrwert im Fachdoc.
 - **Was bleibt:** fachliches SOLL **und** fachliches IST je Regel — genau ein Statusmarker
   (🚧 / ❌ / ✅). Der Anker ist die **ID**, nie der Testname: 1 BDD → 1..n Tests, der Test trägt
-  `// R-…` / `// UC-…`. **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
+  `// UC-…` (seit 2026-11-29 nur noch die UC-ID — der Linter prüft keine R-IDs). **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
   Vorfall-Erzählungen, Beleg-Tabellen **und Testnamen im Fließtext** (sie brechen bei jedem Rename).
 - **Stand 2026-10-23 (Docs-Slim-Zyklus):** Hashes, Surefire-/Test-Zahlen, Messwerte und
   Beleg-Tabellen sind aus allen drei Docs-Bäumen entfernt (Review: Hash-Grep 0 Treffer).
@@ -140,6 +150,9 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   maschinelles ✅-Gate — Review ist die einzige Absicherung. Optionen: (a) R-Form als
   Definition zulassen (Überschriften `#### R-<F>-<n>`, wie bei UC), (b) solche Docs zusätzlich mit
   UC-Use-Cases ausstatten. Ohne Entscheidung bleibt der Linter blind für einen Großteil der Docs.
+  **Nachtrag 2026-11-29:** der Prompt verlangte `// R-…`-Marker an Tests — die Doc-Methode nennt jetzt
+  nur noch `// UC-…` (`prompts/doc-method.md`, Marker-Regel). Marker-Müll ist vom Tisch; offen bleibt
+  ausschließlich die Gate-Frage für R-only-Docs.
   *(Nebenbefund 2026-10-18: `codegraph.md` hat `idPrefix: CG` bereits, `mcp.md` keins — beides
   ändert an diesem Problem nichts, weil R-Definitionen im Linter grundsätzlich übersprungen werden;
   `idPrefix` allein ist also kein Fix.)*

@@ -163,7 +163,7 @@ public class TextInputWidget extends Composite {
                         eventType = UndoRedoStack.INSERT;
                     }
 
-                    if ((oldText != null && !oldText.isEmpty()) || (eventStartPostition == event.length)) {
+                    if (!oldText.isEmpty() || (eventStartPostition == event.length)) {
                         UndoRedoStack urs =
                             new UndoRedoStack(eventStartPostition, newText, oldText, eventLength, eventType);
 
