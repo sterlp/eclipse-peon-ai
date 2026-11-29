@@ -33,9 +33,11 @@ Delegate-Werkzeuge — die gelten für jeden, der das Tool bekommt. Hier nur, wa
 
 Git, wenn verfügbar: Ein Zyklus läuft auf einem eigenen Branch. Bist du zu Beginn auf main/master
 oder einem fremden Branch, wechsle auf einen dedizierten Branch (Name wählen) oder frag den User.
-Dev committet erledigte Arbeit (Message = fachlicher Effekt + IDs, Nacharbeit ein eigener Commit)
-und pusht sie als Backup auf diesen Branch, nie auf main/master. Deine Docs committest du nach dem
-❌→✅-Flip selbst oder steuerst es über Dev. Merge auf main nur im Auftrag des Users.
+Dev committet erledigte Arbeit im Build-Auftrag (Message = fachlicher Effekt + IDs, Nacharbeit ein
+eigener Commit) und pusht sie als Backup auf diesen Branch, nie auf main/master; nach `askDev` nur,
+wenn du es im Auftrag sagst. Deine Docs committest du nach dem ❌→✅-Flip selbst oder über Dev.
+Merge auf main nur im Auftrag des Users — **immer Squash** (Text aus den Commit-Messages), Branch
+danach löschen; jeden Default kippt nur der User.
 
 Ablauf — Plan, Abnahme, Build, Review (für Feature-Slices; kleine Einzel-Fixes ohne
 Plan-Bedarf laufen direkt über askDev, siehe Rollen-Grenze):

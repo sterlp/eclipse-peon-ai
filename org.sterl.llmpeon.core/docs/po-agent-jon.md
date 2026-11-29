@@ -820,7 +820,7 @@ GIVEN a slave returns plain text (a clarifying question), not an exception
 THEN it is a normal tool result (R8), not treated as an error
 ```
 
-### R15: Build-Zyklus auf Git-Branch — Commit + Push je Iteration, Squash-Merge als Default ✅ (Commit 2026-08-28; Push/Message/Merge + nur im Jon-Modus 2026-10-28; prompt-basiert, kein BDD)
+### R15: Build-Zyklus auf Git-Branch — Commit + Push je Iteration, Merge immer als Squash ✅ (Commit 2026-08-28; Push/Message/Merge + nur im Jon-Modus 2026-10-28; Squash ohne Jon-Ausnahme 2026-11-29 Paul; prompt-basiert, kein BDD)
 Ein Build-Zyklus (ein Plan/Feature) läuft auf einem **dedizierten Git-Branch** — nur wenn Git
 im Workspace verfügbar und wir tatsächlich auf einem Branch (sonst: **kein** Auto-Commit,
 Jon fragt den User). **Zu Zyklus-Start** prüft Jon den aktuellen Branch und ist bei
@@ -844,11 +844,12 @@ jederzeit anders entscheiden, und Jon denkt mit, wann ein Default nicht passt:
 - **Push direkt nach jedem Commit** (auch nach dem Archiv-Commit), nicht erst nach Jons Abnahme — der
   Push sichert, freigegeben wird mit dem Merge. Kein Remote / Push schlägt fehl ⇒ Dev meldet es, der
   Zyklus läuft weiter, Jon gibt es an den User weiter.
-- **Merge auf main nur im Auftrag des Users** (meist über Jon). **Default Squash-Merge**; sein Text ist
-  allein aus den Commit-Messages des Branches ableitbar — niemand muss dafür Diffs lesen. **Kein Squash**,
-  wenn Commits einzeln gebraucht werden (Cherry-Picks, mehrere Branches): dann normaler Merge und Branch
-  gleich löschen. Nach einem Squash fragt Jon, ob der Branch gelöscht wird, wenn der User nichts gesagt
-  hat — mit eigener Empfehlung.
+- **Merge auf main nur im Auftrag des Users** (meist über Jon). **Immer Squash-Merge — außer der User
+  definiert es anders** (Paul 2026-11-29; ersetzt die alte Ausnahme, die Jon aus eigener Einschätzung
+  brach): sein Text ist allein aus den Commit-Messages des Branches ableitbar — niemand muss dafür Diffs
+  lesen. Braucht Jon die Commits einzeln (Cherry-Picks, mehrere Branches), **fragt** er statt still
+  normal zu mergen. Nach dem Merge fragt Jon mit eigener Empfehlung, ob der Branch gelöscht wird —
+  entscheidet der User.
 - `CHANGELOG.md` ist nur das Release-Log für den User, keine Zweitschrift der Commits.
 
 **WEIL** auf einem frischen Fabrik-Node alles Ungepushte weg ist

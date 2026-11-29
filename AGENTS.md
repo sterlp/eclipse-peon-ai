@@ -61,9 +61,11 @@ Module guides (read when working in one):
   only the code stays WIP. Likewise the skill-impact ledger (`.agents/skills/wiki/skill-impact.md`)
   rides with its cycle. (Hit 2026-10-16, symbol-rollout close.)
 - **Re-read after every line-based edit.** `eclipseReplaceLines`/`diskReplaceLines` have repeatedly
-  behaved as *insert* instead of *replace*, and a partial `editFile` deletion leaves an orphan
-  fragment — no error either way. Read the changed range back (plus a `grep -c` duplicate check);
-  for larger rewrites prefer writing the whole file.
+  behaved as *insert* instead of *replace*, a partial `editFile` deletion leaves an orphan
+  fragment, and `editFile` has swallowed the whole `newString` while reporting
+  *"deleted 1 occurrence(s)"* (hit 2026-11-29 on `po-delegation.md`) — no error either way. Read the
+  changed range back (plus a `grep -c` duplicate check); for larger rewrites prefer writing the
+  whole file.
 - Shell is for read-only diagnosis (`xxd`, `file`, `wc`), never for file I/O.
 - **`eclipse*` tools take workspace paths (`/project/…`), never a disk path.** An absolute
   `/Users/…` passed to `eclipseWriteFile` reports *success* and creates a phantom `Users/…` folder

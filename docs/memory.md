@@ -93,9 +93,14 @@
    startet von der gemergten `main` (Branch-Hygiene), nicht von diesem Branch.
 3. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
    `shell-command-allowlist.md` 🚧. Harte Grenze gegen „Shell schreibt überall" gibt es erst damit.
-4. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
-   commit" — Datei ist committet), `AsyncMonitor.java`, `ShellTool.java` (seine `@Tool`-Fassung), fünf
-   Core-Dateien mit je `-@SuppressWarnings("null")`.
+4. **Release-Smoke-Test 2026-11-29 20:42 (Jon, HEAD `5a0da446`, Branch clean):** Gates neu gemessen —
+   Surefire Core **1627 / 0 / 0**, `BUILD SUCCESS` (seit `60ff307a` änderten nur Docs, kein Code);
+   `lintDocsAndTests` UC-only **33 = Basis**, kein `VERWAIST`/`UNBELEGT_ERLEDIGT`; Jon-Prompt kommt
+   dreiteilig an (`po.md` + `doc-method.md` + `po-delegation.md`, `${docs}`/`${plan}` aufgelöst,
+   `AiPoAgentPromptParityTest` 3 grün); `lib/llmpeon-core.jar` 20:32 gebaut, **keine** Quelle jünger →
+   Live-PDE-Lauf zeigt die neuen Prompts. Verloren über `2.17.7`→HEAD: **nichts Fachliches** (siehe ❓ unten).
+   Pauls gemerkter WIP (`AgentsTool`/`AsyncMonitor`/`ShellTool`-`@Tool`/`@SuppressWarnings`) ist
+   **nicht mehr offen** — Tree clean; committet oder verworfen, nicht ermittelt.
 
 ### Offen aus der Prompt-Runde (Core, Paul entscheidet)
 
@@ -114,6 +119,15 @@
    überschrieben (gleicher Dateikopf, kein Build-Signal), geheilt in `a5de911d`. **Kein Test** (Paul);
    Schutz bleibt der gemeinsame Blick auf die Diff — offene Frage, ob `docs/system-prompts.md` je Datei
    ihre Rolle festschreibt, damit ein Reviewer den Kopf vergleichen kann.
+6. ✅ **Merge-Stil zurück (Paul 2026-11-29: „immer Squash, außer der User definiert anders"):**
+   `po-delegation.md` (Jon) und R15 in `po-agent-jon.md` nachgezogen — Jons eigene Cherry-Pick-Ausnahme
+   ist weg, braucht er Commits einzeln, **fragt** er. Auto-Commit bleibt wie R15 :832-836 entschieden:
+   im `buildWithDev`-Zyklus automatisch, nach `askDev` nur auf Ansage, im Direktbetrieb nie — das ist
+   bereits Jon-Steuerung, kein neuer Mechanismus nötig. **Rest ❓:** welche Agenten man kompaktiert
+   („groß oder heiß") + kurze Meldung an den User — beim nächsten Prompt-Zyklus entscheiden.
+7. ✅ **Dev sah zwei Commit-Regeln zugleich:** `developer.md` jetzt „… a released build order is that
+   ask (the build loop spells out scope, message and push)" — Basisregel gilt für Direktbetrieb/`askDev`,
+   der Loop für den freigegebenen Build. Kein neues Verhalten, nur der Text-Widerspruch ist weg.
 
 ## Offen für Paul (je eine Frage / Bestätigung)
 
