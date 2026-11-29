@@ -24,12 +24,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedConstruction;
-import org.mockito.MockedStatic;
 import org.sterl.llmpeon.ai.AiProvider;
 import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.shared.AiMonitor;
-import org.sterl.llmpeon.shared.CallStats;
 import org.sterl.llmpeon.tool.model.SimpleMessage;
 import org.sterl.llmpeon.tool.tools.ShellTool;
 
@@ -37,7 +35,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -99,8 +96,36 @@ class ShellToolTest {
         public Instant instant() { return startInstant.plusMillis(offsetMillis.get()); }
     }
 
-    private static CallStats mutableFakeStats(Instant start, ZoneId zone, AtomicLong offset) {
-        return new CallStats(new MutableClock(start, zone, offset));
+    /**
+     * A Clock that moves a fixed step on every read — so a measurement taken twice without being
+     * frozen yields two different values (the R-TD-6 regression guard). Start at a full minute:
+     * the few reads of one call never cross it, so the wall time stays stable.
+     */
+    private static final class TickingClock extends Clock {
+        private final Instant start;
+        private final ZoneId zone;
+        private final long stepMillis;
+        private final AtomicLong reads = new AtomicLong();
+
+        TickingClock(Instant start, ZoneId zone, long stepMillis) {
+            this.start = start;
+            this.zone = zone;
+            this.stepMillis = stepMillis;
+        }
+
+        @Override
+        public ZoneId getZone() { return zone; }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new TickingClock(start, zone, stepMillis);
+        }
+
+        @Override
+        public long millis() { return start.toEpochMilli() + reads.getAndIncrement() * stepMillis; }
+
+        @Override
+        public Instant instant() { return Instant.ofEpochMilli(millis()); }
     }
 
     private static ToolLoopRequest requestWith(AiMonitor monitor) {
@@ -421,28 +446,24 @@ class ShellToolTest {
     @Test
     void shellRunCommand_denied_endsWithStats() {
         var offset = new AtomicLong(0);
-        var fakeStats = mutableFakeStats(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset);
+        tool.setClock(new MutableClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset));
         boolean[] confirmed = {false};
-        try (MockedStatic<CallStats> callStatsMock = mockStatic(CallStats.class)) {
-            callStatsMock.when(CallStats::start).thenReturn(fakeStats);
+        tool.setConfirmationProvider((cmd, wd) -> {
+            confirmed[0] = true;
+            offset.set(2400);
+            return "No";
+        });
 
-            tool.setConfirmationProvider((cmd, wd) -> {
-                confirmed[0] = true;
-                offset.set(2400);
-                return "No";
-            });
-
-            try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class)) {
-                String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
-                assertTrue(pbMock.constructed().isEmpty(), "no ProcessBuilder must be constructed");
-                assertTrue(confirmed[0], "confirmation provider must have been called");
-                var lines = linesOf(result);
-                assertEquals(2, lines.size(), "result must have exactly 2 lines (body + suffix)");
-                assertEquals("Shell command execution denied!", lines.get(0),
-                        "body must be unchanged denied text: " + result);
-                assertEquals("(2s, 13:32)", lines.get(1),
-                        "last line must be stats suffix with measured duration, got: " + lines.get(1));
-            }
+        try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class)) {
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            assertTrue(pbMock.constructed().isEmpty(), "no ProcessBuilder must be constructed");
+            assertTrue(confirmed[0], "confirmation provider must have been called");
+            var lines = linesOf(result);
+            assertEquals(2, lines.size(), "result must have exactly 2 lines (body + suffix)");
+            assertEquals("Shell command execution denied!", lines.get(0),
+                    "body must be unchanged denied text: " + result);
+            assertEquals("(2s, 13:32)", lines.get(1),
+                    "last line must be stats suffix with measured duration, got: " + lines.get(1));
         }
     }
 
@@ -450,31 +471,28 @@ class ShellToolTest {
     @Test
     void shellRunCommand_ioException_endsWithStats() throws IOException {
         var offset = new AtomicLong(0);
-        var fakeStats = mutableFakeStats(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset);
-        try (MockedStatic<CallStats> callStatsMock = mockStatic(CallStats.class)) {
-            callStatsMock.when(CallStats::start).thenReturn(fakeStats);
+        tool.setClock(new MutableClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset));
 
-            try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
-                    (mock, ctx) -> {
-                        when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
-                        when(mock.start()).thenAnswer(inv -> {
-                            offset.set(2400);
-                            throw new IOException("injected start failure");
-                        });
-                    })) {
+        try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
+                (mock, ctx) -> {
+                    when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
+                    when(mock.start()).thenAnswer(inv -> {
+                        offset.set(2400);
+                        throw new IOException("injected start failure");
+                    });
+                })) {
 
-                String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
-                assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
-                var built = pbMock.constructed().get(0);
-                verify(built).start();
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
+            var built = pbMock.constructed().get(0);
+            verify(built).start();
 
-                var lines = linesOf(result);
-                assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
-                assertTrue(result.contains("Error executing command: injected start failure"),
-                        "body must contain the error message, got: " + result);
-                assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
-                        "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
-            }
+            var lines = linesOf(result);
+            assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
+            assertTrue(result.contains("Error executing command: injected start failure"),
+                    "body must contain the error message, got: " + result);
+            assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
+                    "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
         }
     }
 
@@ -482,42 +500,39 @@ class ShellToolTest {
     @Test
     void shellRunCommand_interrupted_endsWithStats() throws Exception {
         var offset = new AtomicLong(0);
-        var fakeStats = mutableFakeStats(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset);
-        try (MockedStatic<CallStats> callStatsMock = mockStatic(CallStats.class)) {
-            callStatsMock.when(CallStats::start).thenReturn(fakeStats);
+        tool.setClock(new MutableClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset));
 
-            assertFalse(Thread.interrupted(), "interrupt flag must be clear before test");
-            try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
-                    (mock, ctx) -> {
-                        when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
-                        Process processMock = mock(Process.class);
-                        when(mock.start()).thenReturn(processMock);
-                        when(processMock.getInputStream()).thenReturn(InputStream.nullInputStream());
-                        when(processMock.waitFor(anyLong(), eq(TimeUnit.SECONDS)))
-                                .thenAnswer(inv -> {
-                                    offset.set(2400);
-                                    throw new InterruptedException("injected wait interruption");
-                                });
-                    })) {
+        assertFalse(Thread.interrupted(), "interrupt flag must be clear before test");
+        try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
+                (mock, ctx) -> {
+                    when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
+                    Process processMock = mock(Process.class);
+                    when(mock.start()).thenReturn(processMock);
+                    when(processMock.getInputStream()).thenReturn(InputStream.nullInputStream());
+                    when(processMock.waitFor(anyLong(), eq(TimeUnit.SECONDS)))
+                            .thenAnswer(inv -> {
+                                offset.set(2400);
+                                throw new InterruptedException("injected wait interruption");
+                            });
+                })) {
 
-                String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
-                assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
-                var built = pbMock.constructed().get(0);
-                verify(built).start();
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
+            var built = pbMock.constructed().get(0);
+            verify(built).start();
 
-                var lines = linesOf(result);
-                assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
-                assertTrue(result.contains("Command interrupted: injected wait interruption"),
-                        "body must contain the interrupt message, got: " + result);
-                assertTrue(result.contains("Output so far:"),
-                        "body must contain the output so far section, got: " + result);
-                assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
-                        "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
+            var lines = linesOf(result);
+            assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
+            assertTrue(result.contains("Command interrupted: injected wait interruption"),
+                    "body must contain the interrupt message, got: " + result);
+            assertTrue(result.contains("Output so far:"),
+                    "body must contain the output so far section, got: " + result);
+            assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
+                    "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
 
-                assertTrue(Thread.interrupted(), "interrupt flag must be set after the call");
-            } finally {
-                Thread.interrupted(); // clear flag to avoid contaminating other tests
-            }
+            assertTrue(Thread.interrupted(), "interrupt flag must be set after the call");
+        } finally {
+            Thread.interrupted(); // clear flag to avoid contaminating other tests
         }
     }
 
@@ -525,46 +540,45 @@ class ShellToolTest {
     @Test
     void shellRunCommand_timeout_pinsBothMeasuringPoints() {
         var offset = new AtomicLong(0);
-        var fakeStats = mutableFakeStats(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset);
-        try (MockedStatic<CallStats> callStatsMock = mockStatic(CallStats.class)) {
-            callStatsMock.when(CallStats::start).thenReturn(fakeStats);
+        tool.setClock(new MutableClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), offset));
 
-            // confirmation: delay by 30s, then accept
-            tool.setConfirmationProvider((cmd, wd) -> {
-                offset.addAndGet(30_000);
-                return "Yes";
-            });
+        // confirmation: delay by 30s, then accept
+        tool.setConfirmationProvider((cmd, wd) -> {
+            offset.addAndGet(30_000);
+            return "Yes";
+        });
 
-            try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
-                    (mock, ctx) -> {
-                        when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
-                        Process processMock = mock(Process.class);
-                        when(mock.start()).thenReturn(processMock);
-                        when(processMock.getInputStream()).thenReturn(InputStream.nullInputStream());
-                        // timeout after 2s of execution (32s total elapsed)
-                        when(processMock.waitFor(anyLong(), eq(TimeUnit.SECONDS)))
-                                .thenAnswer(inv -> {
-                                    offset.addAndGet(2_000);
-                                    return false;
-                                });
-                    })) {
+        try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class,
+                (mock, ctx) -> {
+                    when(mock.environment()).thenReturn(new HashMap<>(System.getenv()));
+                    Process processMock = mock(Process.class);
+                    when(mock.start()).thenReturn(processMock);
+                    when(processMock.getInputStream()).thenReturn(InputStream.nullInputStream());
+                    // timeout after 2s of execution (32s total elapsed)
+                    when(processMock.waitFor(anyLong(), eq(TimeUnit.SECONDS)))
+                            .thenAnswer(inv -> {
+                                offset.addAndGet(2_000);
+                                return false;
+                            });
+                })) {
 
-                String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 1, null, null);
-                var lines = linesOf(result);
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 1, null, null);
+            var lines = linesOf(result);
 
-                // the timeout line must only count time AFTER execution start (2s), not confirmation (30s)
-                assertTrue(result.contains("Command timed out after 2s"),
-                        "timeout must measure only execution time (2s), not confirmation delay (30s), got: " + result);
-                // the stats suffix must measure the FULL duration (30s confirmation + 2s execution)
-                assertEquals("(32s, 13:32)", lines.get(lines.size() - 1),
-                        "last line must be stats suffix with total duration (32s), got: " + lines.get(lines.size() - 1));
-            }
+            // the timeout line must only count time AFTER execution start (2s), not confirmation (30s)
+            assertTrue(result.contains("Command timed out after 2s"),
+                    "timeout must measure only execution time (2s), not confirmation delay (30s), got: " + result);
+            // the stats suffix must measure the FULL duration (30s confirmation + 2s execution)
+            assertEquals("(32s, 13:32)", lines.get(lines.size() - 1),
+                    "last line must be stats suffix with total duration (32s), got: " + lines.get(lines.size() - 1));
         }
     }
 
     // R-TD-5
     @Test
     void shellRunCommand_emptyOutput_emitsTerminalLine() {
+        // a clock that moves on every read: unfrozen, the two surfaces would show different durations
+        tool.setClock(new TickingClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), 1_500));
         var monitor = new CapturingMonitor();
         tool.withToolRequest(requestWith(monitor));
         String result = tool.shellRunCommand("true", tempDir.toString(), null, null, null);
@@ -580,5 +594,8 @@ class ShellToolTest {
         assertTrue(terminalLine.matches(
                 "Command finished \\(exit 0\\) reading 0 lines \\.\\.\\. \\(\\d+s, \\d{2}:\\d{2}\\) \\(\\d+ chars\\)"),
                 "terminal line must carry stats + chars suffix, got: " + terminalLine);
+        // R-TD-6: one measurement per call — the chat line repeats exactly the models suffix
+        assertTrue(terminalLine.contains(last),
+                "terminal line must carry the suffix of the model answer " + last + ", got: " + terminalLine);
     }
 }

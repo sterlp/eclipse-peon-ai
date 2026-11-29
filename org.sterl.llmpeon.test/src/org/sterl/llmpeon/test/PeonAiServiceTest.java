@@ -808,6 +808,11 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                 .map(ToolSpecification::name).toList();
         assertTrue("Jon needs shellRunCommand", names.contains(ShellTool.SHELL_RUN_COMMAND));
         assertTrue("Jon needs readOperationSystemInformation", names.contains(ShellTool.OPERATION_SYSTEM_INFORMATION));
+
+        // registration is not visibility: only the agent tool filter decides what the model is offered
+        var shellExecutor = po.getToolService().getExecutor(ShellTool.SHELL_RUN_COMMAND);
+        assertNotNull("shellRunCommand executor expected", shellExecutor);
+        assertTrue("shellRunCommand must pass Jons agent tool filter", po.isToolActive(shellExecutor));
     }
 
     /**

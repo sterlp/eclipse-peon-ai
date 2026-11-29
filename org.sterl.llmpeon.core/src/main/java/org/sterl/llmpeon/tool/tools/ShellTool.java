@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -36,6 +37,7 @@ public class ShellTool extends AbstractTool {
 
     private ShellConfirmationProvider confirmationProvider = null;
     private Supplier<Path> defaultWorkingDir = null; // set at construction, before first use (same as confirmationProvider)
+    private Clock clock = Clock.systemDefaultZone(); // test seam — CallStats takes the injected clock, no static mocking needed
 
     @Override
     public boolean isEditTool() { return true; }
@@ -50,6 +52,11 @@ public class ShellTool extends AbstractTool {
         this.defaultWorkingDir = defaultWorkingDir;
     }
 
+    /** Test seam: the clock the call measurement runs on (R-TD-5); production keeps the system clock. */
+    public void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
     @Tool(name = OPERATION_SYSTEM_INFORMATION, value = "Read OS and environment info: name, Java version, user home, PATH, temp dir.")
     public String readOperationSystemInformation() {
         return "java.version: " + System.getProperty("java.version")
@@ -62,7 +69,6 @@ public class ShellTool extends AbstractTool {
             + "\ntmpdir: " + System.getProperty("java.io.tmpdir");
     }
 
-    @SuppressWarnings("null")
     @Tool(name = SHELL_RUN_COMMAND, value = "Run a shell command — only for build, test and git. Reading or searching files → use the Read/Grep tools. Output is trimmed beyond maxChars (default "
             + OutputTrim.DEFAULT_MAX_CHARS + " chars, head + tail excerpt; lines over " + OutputTrim.MAX_LINE_CHARS + " chars cut).")
     public String shellRunCommand(
@@ -78,7 +84,7 @@ public class ShellTool extends AbstractTool {
             String filter) {
 
         ArgsUtil.requireNonBlank(command, "command");
-        var stats = CallStats.start();
+        var stats = new CallStats(clock);
         if (timeout == null) timeout = DEFAULT_TIMEOUT_S;
         Path defaultDir = defaultWorkingDir != null ? defaultWorkingDir.get() : null;
         if (workDir == null) {
@@ -116,6 +122,8 @@ public class ShellTool extends AbstractTool {
 
     /** The one exit that appends the stats suffix and emits the optional terminal line (R-TD-6). */
     private String resultWithSuffix(String body, CallStats stats, String terminalLine) {
+        // freeze first: the model answer and the terminal line must show the same measurement
+        stats.stop();
         String result;
         if (body.endsWith(System.lineSeparator())) {
             result = body + stats.suffix();

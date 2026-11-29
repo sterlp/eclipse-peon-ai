@@ -374,8 +374,9 @@ Historische Namen `jonCreateDevPlan`/`jonAskQuestion`/`jonAskDev` → heute
   (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool is wrapped
   in the **write-path-allowlist decorator** (R3); reads pass through.
 
-No plan* tools and no compact tool on Jon himself; writing is bounded by the allowlist, not by a
-custom tool. **The shell is the one exception** — Jon holds the shared `ShellTool` instance
+No plan* tools on Jon himself — `compactSession` **is** available to him, because a PO cycle that steers
+several builds runs long; writing is bounded by the allowlist, not by a custom tool.
+**The shell is the one exception** — Jon holds the shared `ShellTool` instance
 ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5), and it does **not** pass the write allowlist.
 
 **BDD:**
@@ -383,7 +384,7 @@ custom tool. **The shell is the one exception** — Jon holds the shared `ShellT
 GIVEN the user switches to Jon
 THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools wrapped in the write-allowlist decorator
 AND shellRunCommand is available from the shared tool service
-AND no plan* or compact tools are available
+AND no plan* tools are available
 ```
 
 ### R3: Docs ownership via a write-path allowlist ✅
