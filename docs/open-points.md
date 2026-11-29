@@ -3,22 +3,53 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
-## 2026-11-21 — Befunde: Modell-Combo (Chat) + Delegation
+## 2026-11-27 — ❓ BUG: eine `!`-Nachricht bleibt liegen, während der Search-Agent läuft (Paul gemeldet, Jon gemessen)
 
-- ❓ **Eingabe verschwindet, wenn die Liste aufpoppt** (Paul, Live-Befund, Geste bisher nicht
-  gezielt reproduzierbar). Der geteilte Loader hält den Feldtext nach `setItems`
-  (`ModelComboWidget.java:154`/`158`) und Reload-Button wie Wegklicken verlieren nichts — der
-  Rest ist natives Popup-Verhalten oder eine noch unbekannte Geste. **Nur mit reproduzierbarer
-  Geste** wird daraus eine Story (Widget-Test auf der Geste, nicht im Harness erraten). Der
-  abgeschlossene Teil steht in `docs/adr/0080-chat-model-select-vs-settings-modal.md`.
-- ❓ **Zwei `askDev`-Aufrufe liefen 2026-11-21 in `AI stream idle for 180 s (timeout)`** — beide auf
-  Mini-Aufträge (Datei löschen + Build, danach `git status` lesen); beim ersten hatte Dev real
-  gearbeitet und die Datei gelöscht, nur die Antwort fiel aus. Kette:
-  `StreamingBridge.checkStopOrTimeout:209` ← `ApiRetry.call:65` ← `PoDelegateTool.dispatch:227` —
-  R-AEM-4 (Stream-Deadline) tut also genau das Richtige. Offen ist, **warum ein Sklaven-Stream
-  zweimal kurz hintereinander komplett nichts liefert** (Modell/Provider des Sklaven, Prompt-Größe
-  nach dem langen Tag, oder Cancel-Klassifikation in `ApiRetry`). Erst messen (Rohschnitt des
-  Sklaven-Streams), dann SOLL. Verwandt: Backlog-Punkt „ApiRetry-Fehlerklassen".
+**Pauls Befund:** „wenn dev arbeitet und ich sende dir mit `!` eine nachricht kommt es zu einem
+hänger — oft sogar einem timeout bei dev … ah war der such agent den dev gestartet hat."
+
+**Gemessen (Core, `org.sterl.llmpeon.core`), zwei Sperrpunkte:**
+
+1. **Der Sub-Loop des Search-Agenten drained die Urgent-Lane nie.** `SearchAgentTool.java:95-110`
+   baut seinen Request mit `LoopOwner.named(LOOP_NAME, …)`, und `LoopOwner.java:44` setzt dabei
+   `agent = null`. `ToolService.attachUrgentMessages()` (`:280`, gerufen aus `runAllTools` `:265`)
+   steigt bei `agent == null` aus — die `!`-Nachricht wird im gesamten Sub-Loop **kein einziges Mal**
+   abgeholt. Der Sub-Loop hat zudem **kein eigenes Timeout**; er läuft, bis das Suchmodell fertig ist.
+2. **Der äußere Turn-Loop kommt währenddessen nicht an die Lane.** `AbstractAgent.call():314` pollt
+   zwischen den Runden nur die **normale** Lane (`delivery.pollNext`), nie die Urgent-Lane; beide
+   zusammen drained erst `QueuedMessageDelivery.prependToAnswer():34` (`takeAllInputs`) **nach** dem
+   Turn. Solange `SearchAgentTool.searchAgent()` den Aufruferthread blockiert
+   (`toolService.executeLoop`, `:110`), erreicht der äußere Loop diese Stelle nicht.
+
+**Folge:** Die Prio-Nachricht ist nicht verloren, aber sie wird erst nach dem *kompletten* Tool-Loop
+sichtbar. Für Paul sieht das aus wie ein Hänger — und das von ihm beobachtete Dev-Timeout ist
+plausibel dieselbe Ursache (der Aufrufer wartet auf einen Sub-Loop ohne Frist).
+
+**Nachgemessen 2026-11-27, Punkt 1 oben ist entwarnt:** Dass der Sub-Loop nichts drained, ist
+**richtig so** — eine Nachricht an Jon darf nie beim Suchmodell landen (Pauls Modell, jetzt als
+[Regel 14a](../org.sterl.llmpeon.core/docs/queued-user-messages.md) festgeschrieben). Der echte
+Defekt ist Punkt 2 in zwei Teilen:
+
+* **Zustellzeitpunkt:** `ToolService.runAllTools` drained die Urgent-Lane erst **nach** der Schleife
+  über *alle* Tool-Requests der Runde. Ein einziges lang laufendes Werkzeug hält damit die Zustellung
+  an Jon auf, obwohl Jons Queue mit der Arbeit dieses Werkzeugs nichts zu tun hat (Regel 14b).
+**Paul 2026-11-27: Bugfix, darf direkt gebaut werden.** Das SOLL steht als
+[Regel 14a/14b](../org.sterl.llmpeon.core/docs/queued-user-messages.md) in `queued-user-messages.md`.
+
+### ❓ Nebenbefund, zurückgestellt: ein Sub-Loop kann unbegrenzt viele Runden drehen
+
+Beim Messen von oben mitgefunden, **nicht** Teil des Bugfixes: `ToolService.executeLoop` zählt seine
+`iterations`, prüft sie aber gegen **kein** Maximum (`MAX_STUCK_ITERATIONS = 10` greift nur bei
+*stuck*-Zuständen — Think-only oder kaputter Tool-Call —, nicht bei produktiven Runden). Die einzige
+Grenze ist der **Idle**-Timeout je Modell-Call (`llm.timeout`, Default 180 s,
+`StreamingBridge.DEFAULT_TIMEOUT`) — und der setzt sich bei jedem empfangenen Chunk neu. Ein Modell,
+das munter weiter Tool-Calls produziert, läuft deshalb beliebig lange; im geschachtelten Fall
+(Such-Agent) wartet der äußere Agent die ganze Zeit mit.
+
+Praktische Folge für Paul: das ist der plausible Grund für das von ihm beobachtete Dev-Timeout.
+Eine Reparatur braucht eine **Zahl** (Obergrenze an produktiven Runden, danach Abbruch mit
+Teilergebnis und Hinweis) — Paul 2026-11-27 hat den Punkt nicht entschieden („14c verstehe ich nicht
+mal"), deshalb hier geparkt statt geraten. Gilt für **jeden** Loop, nicht nur Search.
 
 
 ## 2026-11-16 — Befunde aus Pauls erstem Test auf main
@@ -366,6 +397,3 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   bewusst nur ein **Hotfix**. Pauls Idee (2026-11-09): „später erweitern wir die Tools, Skill-Writes
   gehen an den Scaffold, das Refresh kommt ins Tool" — Proper fix = eigenes Tool-Extension-Inkrement
   (Refresh ins Tool / Skill-Writes an den Scaffold). Kein Core-Bug-Fix jetzt.
-
-
-

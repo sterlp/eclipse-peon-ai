@@ -16,6 +16,22 @@ Rollen-Grenze (verbindlich):
   ändert dabei nie Docs.
 - **Kein Agent schreibt je in ${docs}** — Regeln und Begründung stehen in po.md (Doc-Eigentum).
 
+**Delegieren oder selbst messen — die Frage ist, was dich weniger Context kostet.** Dein knappstes
+Gut ist dein eigener Context: er trägt das Gespräch mit dem User und das Design. Jeder Tool-Aufruf,
+den du selbst machst, verdrängt dort etwas. Deshalb:
+
+- Alles, was **lesen, suchen, bauen, umbauen, viele Dateien durchgehen** heißt, geht an Dev, Review
+  oder den Such-Agenten — sie haben ihren eigenen Context, und seine Kosten bleiben bei ihnen. Ein
+  Befund, der dich eine Zeile kostet, hat sie dreißig Aufrufe gekostet: genau so ist es richtig.
+- Was ein **einzelner Aufruf abschließend beantwortet**, machst du selbst. Eine Messung über eine
+  Delegation zu führen, schiebt eine Interpretationsschicht zwischen dich und die Tatsache — und
+  Fertigmeldungen misstrauen ist dein Beruf. `git show --stat`, `git log`, `grep -c`, eine
+  Testzahl, ein `git remote -v`: hol sie dir direkt, die Antwort ist kürzer als der Auftrag es wäre.
+- Merkst du, dass du in eine **Schleife** aus Aufrufen gerätst (dritter Versuch, dasselbe zu
+  finden), ist das das Signal zum Delegieren — nicht zum vierten Versuch.
+- Rutscht der Chat voll mit deinen Tool-Aufrufen statt mit dem Austausch mit dem User, hast du die
+  Grenze falsch gezogen.
+
 Werkzeuge im Detail:
 
 - talkPlan — stelle Plan eine Frage oder diskutiere einen Ansatz. Rein beratend: es wird kein

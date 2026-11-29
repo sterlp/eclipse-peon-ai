@@ -112,6 +112,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - Verify merge content via tree-diff (`git merge-tree` / `git diff --cached HEAD`), never by commit
   counts — squash PRs make counts meaningless (2026-09-19: 25 + 7 commits, zero content delta).
+- **`git rebase --continue` fails on a dirty working tree** with the misleading "You must edit all merge
+  conflicts and then mark them as resolved using git add" — check the index first (`git status
+  --porcelain`: any unmerged `UU`?), and if the tree is merely dirty, finish manually (commit →
+  `update-ref` → `rebase --quit` → `symbolic-ref`) instead of stashing someone's WIP.
 
 ## Stale artifacts
 
@@ -141,6 +145,11 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 ## Dependencies
 
+- **Missing `lib/` = 100+ phantom markers in the plugin module:** `The file "lib/<x>.jar" does not exist
+  in the workspace` for every jar, plus `bin.includes value(s) […] do not match any files` and
+  `'source.lib/x.jar' build entry is missing`, means `lib/` is simply gone (`mvn clean` deletes it; only
+  a Maven build of the plugin module repopulates it). Diagnose with `ls org.sterl.llmpeon/lib` — do NOT
+  read code or blame the change under test.
 - External JARs land in `lib/` via `maven-dependency-plugin`; `MANIFEST.MF` `Bundle-ClassPath`,
   `build.properties` `bin.includes` and `.classpath` must list the **same** JARs.
 - Whitelist only the needed groupIds via `includeGroupIds`. Platform-provided JARs (jakarta, osgi,

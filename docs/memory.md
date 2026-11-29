@@ -3,14 +3,16 @@
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
 > Arbeit läuft auf **main** (== `origin/main` + lokaler `clean commit`); Paul committet und released selbst.
 
-## Laufend 2026-11-29 — WIP-Sichtung
+## Laufend 2026-11-29 — WIP-Sichtung, wartet auf Paul
 
-- `git pull --rebase`-Konflikt betraf nur `docs/memory.md` — von Jon gelöst, Rebase abgeschlossen.
-- Ungestaged WIP (Paul, 11-16…11-29): `AiAgent`-Vertrag (typed `call`/`queueMessage` werden Pflicht),
-  `ShellTool` ein Ausgang für alle Pfade inkl. Suffix, Jons `ShellTool` aus der geteilten Instanz,
-  neue Core-Docs (`agent-contract`, `async-tool-contract`, `shell-command-allowlist`).
-- Auftrag an Jon: Konflikt lösen + Tests laufen lassen + Sichtung → `peon-plan/change-list-2026-11-29.md`.
-  **Über Konfliktlösung und Testlauf hinaus nichts ändern, nichts committen** (Paul-Vorgabe).
+- `git pull --rebase` war abgestürzt (Konflikt `docs/memory.md` + dirty tree) → von Jon gelöst und
+  manuell fertiggestellt: **HEAD `798ff56d`** auf main, ahead 1; Sicherung `backup/pre-rebase-main-2026-11-29`.
+- Gates grün: Core 1647/0 (Surefire 1628), Plugin 501/0/67 skipped, Lint ohne neue Finding.
+  Achtung: `eclipseRunJavaTests` meldete beim Plugin „239/0" bei `tests=501` — History-XML gegenprüfen.
+- Sichtung + Freigabeliste: **`peon-plan/change-list-2026-11-29.md`** (Review-Fulltext: `peon-plan/overview.md`,
+  Verdict CONCERNS, kein BUG). Nichts am WIP geändert, kein Commit, kein Push.
+- Offen (Paul): Jon-Shell freigeben inkl. `homepage/`? · H4-Widerspruch `!`-Bug ·
+  Nachzieh-Runde (H3/L1/L2/M2/M4/M5) in einem Auftrag · Backup-Ref löschen?
 
 Befund zur Kürzungs-Ökonomie: Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen
 geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.

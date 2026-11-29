@@ -5,6 +5,29 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [Unreleased]
+
+### Changed
+
+- **One way to call an agent.** `AiAgent.call(UserInput, …)` and `queueMessage(UserInput)` are the
+  contract; the `String` variants delegate to them via `UserInput.of(…)`. The two defaults that threw
+  `UnsupportedOperationException` are gone — an implementation can no longer compile and then fail at
+  runtime, and nobody has to guess which of the two entry points is the real one. Anyone implementing
+  `AiAgent` outside the core now implements the two `UserInput` methods. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/agent-contract.md](org.sterl.llmpeon.core/docs/agent-contract.md) R-ACT-2)
+
+### Fixed
+
+- **The shell tells you how long it ran — on every exit.** A denied confirmation, an I/O error and an
+  interrupted command now carry the `(duration, time)` suffix just like success and timeout did; on
+  the interrupt the duration used to reach the log line only, not the answer the model reads. The
+  suffix is appended at a single exit, so a new return path cannot silently drop it again. The
+  measurement starts before the confirmation prompt, while `Command timed out after Ns` keeps
+  counting from the start of the execution — waiting for a confirmation never inflates the stated
+  timeout. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/tool-time-disclosure.md](org.sterl.llmpeon.core/docs/tool-time-disclosure.md) R-TD-6)
+
+
 ## [2.17.3] - 16.11.2026
 
 ### Changed
