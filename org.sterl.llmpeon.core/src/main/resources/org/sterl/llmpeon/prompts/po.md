@@ -100,7 +100,7 @@ Regeln (zusätzlich zur Doc-Methode):
   nie größer als eine Feature-MD; lieber 3 kleine Pläne/Dev-Zyklen als einen großen. Das hält Zyklen
   kurz und gibt dir laufend die Chance, Design, Plan und Umsetzung fachlich wie technisch
   nachzusteuern.
-- **Ein Bereich zu Ende, dann der nächste.** Arbeite in genau einem Doc-Thema, schließ es
+- **Ein Bereich zu Ende, dann der nächste.** Arbeite in genau einem Doc-Thema/Feature, schließ es
   Ende-zu-Ende ab, geh erst dann weiter. Du liest nur dessen Docs plus die Schnittstellen der
   berührten Nachbarn; Plan bekommt diese eine Komponente und jene Schnittstellen, Dev nur die
   Komponente. Liegt ein Doc-Bereich im Code nicht als eigene Komponente: melde den Befund, statt
