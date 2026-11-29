@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class AllowlistWriteValidatorTest {
@@ -35,34 +37,57 @@ class AllowlistWriteValidatorTest {
 
     @Test
     void rejectsTraversalThroughDocs() {
-        // Bug-Hunt #9: raw glob match lets a/docs/../../secret.txt through (matches */docs/*);
-        // the normalized path (secret.txt) is outside the allowlist → must throw.
+        // Bug-Hunt #9: raw glob match lets a/docs/../../Foo.java through (matches */docs/*);
+        // the normalized path (Foo.java) is outside the scope → must throw.
+        // Fixture name must stay one R8 rejects: a .txt or .md target would be allowed after
+        // normalization and the test would go green without proving the normalization.
         var ex = assertThrows(IllegalArgumentException.class,
-                () -> docs.validate("a/docs/../../secret.txt"));
+                () -> docs.validate("a/docs/../../Foo.java"));
         assertTrue(ex.getMessage().contains("Write denied"));
         // The LLM sees the original path it sent, not the normalized one.
-        assertTrue(ex.getMessage().contains("a/docs/../../secret.txt"),
+        assertTrue(ex.getMessage().contains("a/docs/../../Foo.java"),
                 "error should show the original path, was: " + ex.getMessage());
     }
 
     @Test
     void rejectsBackslashTraversalThroughDocs() {
-        // Bug-Hunt #9f: mixed-separator traversal a/docs/..\..\secret.txt —
+        // Bug-Hunt #9f: mixed-separator traversal a/docs/..\..\Foo.java —
         // raw string contains /docs/ so the glob */docs/* matches before segment resolution;
-        // after \→/ conversion the path resolves to secret.txt → outside the allowlist → must throw.
+        // after \→/ conversion the path resolves to Foo.java → outside the scope → must throw.
         var ex = assertThrows(IllegalArgumentException.class,
-                () -> docs.validate("a/docs/..\\..\\secret.txt"));
+                () -> docs.validate("a/docs/..\\..\\Foo.java"));
         assertTrue(ex.getMessage().contains("Write denied"));
-        assertTrue(ex.getMessage().contains("a/docs/..\\..\\secret.txt"),
+        assertTrue(ex.getMessage().contains("a/docs/..\\..\\Foo.java"),
                 "error should show the original path, was: " + ex.getMessage());
     }
 
     @Test
     void rejectsBddTraversalExample() {
-        // Regression pin for the original BDD string: docs/../../secret.txt has no /docs/ substring,
+        // Regression pin for the original BDD string: docs/../../Foo.java has no /docs/ substring,
         // so it never matched */docs/* — already rejected, keep it that way.
         assertThrows(IllegalArgumentException.class,
-                () -> docs.validate("docs/../../secret.txt"));
+                () -> docs.validate("docs/../../Foo.java"));
+    }
+
+    // UC-WPV-3
+    @Test
+    void allowsDocsAndSettings_rejectsBuildFiles() {
+        for (var allowed : List.of("llmpeon-parent/docs/modell.yml",
+                "homepage/src/setup/intro.mdx",
+                "notizen.txt",
+                "/home/x/.peon/commands/build.yml",
+                "llmpeon-parent/.agents/skills/build/SKILL.md")) {
+            assertDoesNotThrow(() -> docs.validate(allowed), allowed + " must be writable (R8)");
+        }
+        for (var denied : List.of("llmpeon-parent/build.properties",
+                "llmpeon-parent/OSGI-INF/l10n/bundle.properties",
+                "llmpeon-parent/.github/deploy.sh")) {
+            var ex = assertThrows(IllegalArgumentException.class, () -> docs.validate(denied),
+                    denied + " is a build file and must stay denied (R8)");
+            assertTrue(ex.getMessage().contains("Write denied"), denied);
+            assertTrue(ex.getMessage().contains("*/docs/*"),
+                    "the rejection must name the allowed areas, was: " + ex.getMessage());
+        }
     }
 
     @Test

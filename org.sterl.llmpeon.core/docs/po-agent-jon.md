@@ -387,44 +387,32 @@ AND shellRunCommand is available from the shared tool service
 AND no plan* tools are available
 ```
 
-### R3: Docs ownership via a write-path allowlist ✅
-Jon writes **only** where a configurable allowlist permits — his docs are his single source of truth,
+### R3: Docs ownership via the write-path validator ✅
+Jon writes **only** where his write validator permits — his docs are his single source of truth,
 kept coherent and always expressing the SOLL vs. the IST. He treats plan/task artefacts as delegated
 work he does not own. **Reading is not gated** — he must see the IST (code included) to keep the docs
 honest.
 
-**Write-allowlist decorator + config** (see [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md)):
-the existing Eclipse-workspace and disk write tools are wrapped in a decorator that matches every
-target path against a **comma-separated glob list** from config. The list is a **user-editable config
-field** (visible and changeable in the settings UI), **preloaded with `*/docs/*`**. Patterns combine as
-OR; a write matching none is rejected. The underlying write tool still auto-creates missing sub-paths,
-so `docs/` appears on the first write. Semantics:
-
-- `*/docs/*` (default) — a `docs/` folder at **any depth**. In Eclipse the glob is matched against the
-  **project-root-relative** path (`<project-name>/docs/...`, the workspace VFS), not a filesystem root;
-  for disk tools against the working-dir / given path.
-- `docs/*` — only a `docs/` folder **at the (project) root**; the leading position is the sole
-  difference from `*/docs/*`.
-- `*.md` — any Markdown file, anywhere.
+**Mechanism, patterns and their tests are [write-path-validator.md](write-path-validator.md)** (R1–R7,
+scope R8 with UC-WPV-3): the validator is `WriteValidator.DOCS`, enforced inside the shared disk and
+Eclipse write tools, and the scope line in Jon's prompt comes from that same validator. This doc does
+**not** restate the globs — they grew twice since the original "decorator + editable config field"
+design of [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md), and a second copy of them is
+where drift starts.
 
 **The shell is not covered.** `ShellTool` never calls `validateWrite`, so a command can write
-anywhere ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5). The decorator is role guidance, not a
-security boundary — it keeps Jon in `docs/` while he works normally; it never stopped him from
-delegating to Dev, who has an unfiltered shell.
+anywhere ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5). The validator is role guidance, not a
+security boundary — it never stopped Jon from delegating to Dev, who has an unfiltered shell.
 
 **BDD:**
 ```
-GIVEN the default allowlist */docs/* and a project without a docs/ directory
-WHEN Jon writes his first story
+GIVEN Jon in a project without a docs/ directory
+WHEN he writes his first story to docs/feature.md
 THEN the write is allowed and docs/ is created with the file inside it
 
-GIVEN the allowlist */docs/*
-WHEN Jon attempts to write a path outside any docs/ folder
-THEN the decorator rejects the write
-
-GIVEN the allowlist docs/* (root-only)
-WHEN Jon attempts to write <project>/sub/docs/x.md
-THEN the decorator rejects it, because docs/ is not at the project root
+GIVEN Jon's scope
+WHEN he attempts to write src/main/java/Foo.java
+THEN the validator rejects the write and the file stays unchanged
 ```
 
 ### R16: Compact-Guard — < 3 Messages → Skip, kein LLM-Call ✅ done (2026-09-15; 2026-09-05, User; SOLL-Korrektur 2026-09-13: Skip statt Reset)

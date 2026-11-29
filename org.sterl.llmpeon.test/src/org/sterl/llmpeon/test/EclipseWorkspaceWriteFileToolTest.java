@@ -484,7 +484,7 @@ public class EclipseWorkspaceWriteFileToolTest extends AbstractIntegrationTest {
         // guards every SwtUi.ui call below — headless CI has no workbench (see SwtUi.assumeUiAvailable)
         SwtUi.assumeUiAvailable();
         // GIVEN a workspace file, open and ACTIVE in the editor; the tool is restricted to docs paths
-        var name = "updateDenied_" + System.nanoTime() + ".txt";
+        var name = "updateDenied_" + System.nanoTime() + ".java";
         var fileName = "/test_project/" + name;
         eclipseWriteFile(fileName, "alpha\nbeta");
         var file = project.getFile(name);

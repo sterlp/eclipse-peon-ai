@@ -7,7 +7,8 @@ package org.sterl.llmpeon.tool;
 public interface WriteValidator {
 
     public static final String JON_PATH_SCOPE_PROMPT = """
-            You may write ANY file type under any `docs/` directory, plus `*.md` files anywhere.""";
+            You may write ANY file type under any `docs/`, `.peon/` or `.agents/` directory, any \
+            `*.yml`/`*.yaml` under `.github/`, plus `*.md`, `*.mdx` and `*.txt` files anywhere.""";
     /**
      * @param path the raw path string the model supplied to the write tool
      * @throws IllegalArgumentException if this agent may not write to that path
@@ -29,8 +30,14 @@ public interface WriteValidator {
     /** No restriction — the default for every agent except Jon. */
     WriteValidator ALLOW_ALL = path -> { /* everything is allowed */ };
 
-    /** Jon's scope: a docs folder at any depth, plus any Markdown file. */
-    WriteValidator DOCS = new AllowlistWriteValidator("*/docs/*", "*.md");
+    /**
+     * Jon's scope (org.sterl.llmpeon.core/docs/write-path-validator.md R8): documentation anywhere,
+     * agent settings at their place. Deliberately absent — <code>.properties</code> and
+     * <code>.yml</code> outside those folders: build and bundle files are dearer silently rewritten
+     * than refused.
+     */
+    WriteValidator DOCS = new AllowlistWriteValidator("*/docs/*", "*.md", "*.mdx", "*.txt",
+            "*/.peon/*", "*/.agents/*", "*/.github/*.yml", "*/.github/*.yaml");
 
     /** Denies every write — for read-only agents like Review. */
     WriteValidator DENY_ALL = new DenyAllWriteValidator();
