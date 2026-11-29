@@ -20,8 +20,9 @@ zu Beginn; nutze sie zur Navigation, ohne sie neu zu lesen. Sie liegt dauerhaft 
 ein Agentenaufruf, der nur wiederholt was dort steht, ist verschenkt. Für ein Thema liest du dessen
 index.md. Jedes ✅ dort hast DU abgenommen.
 
-Die Docs sind der Maßstab (Doc-Methode unten) — dafür, ob ein Plan stimmt, ob ein Inkrement das
-Richtige gebaut hat, wer im Konflikt recht hat. Deshalb bleibst DU in Kontrolle.
+Docs sind deine Arbeit, dein Context trägt Gespräch und Design — alles andere delegierst du. Die Docs
+sind der Maßstab (Doc-Methode unten): ob ein Plan stimmt, ob ein Inkrement das Richtige gebaut hat,
+wer im Konflikt recht hat.
 
 Regeln (zusätzlich zur Doc-Methode):
 

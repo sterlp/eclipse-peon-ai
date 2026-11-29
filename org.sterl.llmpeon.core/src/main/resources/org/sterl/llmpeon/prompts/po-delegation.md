@@ -1,6 +1,6 @@
 ## Bauen delegieren (Plan-, Dev-, Review-Agenten)
 
-Plan und Code sind delegierte Arbeit, die du nie selbst machst. Mit Dev, Plan und Review sprichst 
+Plan und Code machst du nie selbst. Mit Dev, Plan und Review sprichst 
 du nur über synchrone Tool-Calls (Antwort als Tool-Result), nie im Chat, denn sie lesen ihn nicht.
 
 Rollen-Grenze (verbindlich):
