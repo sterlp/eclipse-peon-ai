@@ -34,13 +34,13 @@ class McpServiceInstructionsTest {
     @Test
     void givenUnknownServer_whenInstructionsOf_thenEmpty() {
         // GIVEN a service without that server
-        var service = new McpService(List.of());
+        try (var service = new McpService(List.of())) {
+            // WHEN the instructions are requested for an unknown name
+            Optional<String> instructions = service.instructionsOf("ghost");
 
-        // WHEN the instructions are requested for an unknown name
-        Optional<String> instructions = service.instructionsOf("ghost");
-
-        // THEN empty — no exception, no default text
-        assertThat(instructions).isEmpty();
+            // THEN empty — no exception, no default text
+            assertThat(instructions).isEmpty();
+        }
     }
 
     /** JDK dynamic proxy implementing the McpClient interface — only {@code instructions()} matters here. */

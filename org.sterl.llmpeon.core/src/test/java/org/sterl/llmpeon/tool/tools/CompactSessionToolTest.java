@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,9 +29,6 @@ import org.sterl.llmpeon.tool.model.SimpleMessage;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.TextContent;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
@@ -114,50 +110,6 @@ class CompactSessionToolTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("owning agent");
         assertThat(memory.getCopy()).hasSize(2);
-    }
-
-    private static TestAiAgent compactStub(ThreadSafeMemory memory) {
-        return agentReturning(memory, CoreTestFixtures.compactedResult());
-    }
-
-    private static TestAiAgent agentReturning(ThreadSafeMemory memory, CompactResult result) {
-        return new TestAiAgent("stub-agent", memory) {
-            @Override public CompactResult compact(AiMonitor monitor) {
-                var summary = AiMessage.aiMessage("SUMMARY-X");
-                memory.add(summary);
-                return result;
-            }
-        };
-    }
-
-    /** Raw text of any message type — UserMessage (single or joined contents), AiMessage, ToolExecutionResult. */
-    private static String textOf(ChatMessage m) {
-        if (m instanceof UserMessage um) {
-            if (um.hasSingleText()) return um.singleText();
-            return um.contents().stream()
-                    .filter(c -> c instanceof TextContent)
-                    .map(c -> ((TextContent) c).text())
-                    .collect(Collectors.joining());
-        }
-        if (m instanceof AiMessage ai) return ai.text() == null ? "" : ai.text();
-        if (m instanceof ToolExecutionResultMessage tr) return tr.text() == null ? "" : tr.text();
-        return "";
-    }
-
-    // Paul 07.11.2026: this is dump
-    @Deprecated
-    private static CompactSessionTool compactSessionTool(ThreadSafeMemory memory, AiAgent agent) {
-        var config = LlmConfig.builder().model("test").build();
-        var cm = new StreamMock().buildMock(r -> ChatResponse.builder()
-                .aiMessage(AiMessage.aiMessage("unused"))
-                .build());
-        var subject = new CompactSessionTool();
-        subject.withToolRequest(ToolLoopRequest.builder()
-                .chatModel(new ConfiguredChatModel(config, cm))
-                .memory(memory)
-                .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig))
-                .build());
-        return subject;
     }
 
     @Test

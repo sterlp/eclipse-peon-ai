@@ -96,6 +96,10 @@ class ToolServiceGroupsTest {
         // service is NOT closed by the registry (ADR-0069 re-adopt)
         assertThat(service.mcpToolNames()).containsExactly("user_tool1", "user_tool2");
         assertThat(oldFake.disconnectCalls).isZero();
+        // adoption never connects or closes — the owner connects before handing the service over
+        // and remains its only closer (ADR-0069)
+        assertThat(oldFake.connectCalls).isZero();
+        assertThat(newFake.connectCalls).isZero();
     }
 
     @Test

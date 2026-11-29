@@ -161,7 +161,7 @@ public class ContextTrimComponent {
 
     private static String renderBlocks(Entry e, int thinkCap, int toolCap, ChatMessage lastRealUser) {
         var m = e.message();
-        if (m instanceof UserMessage um) {
+        if (m instanceof UserMessage) {
             // The last real user message stays full; earlier user messages are state-only
             // (file blocks and picture placeholders — R-CIB-4.1).
             return m == lastRealUser ? e.uncapped() : renderStateOnly(e.blocks());

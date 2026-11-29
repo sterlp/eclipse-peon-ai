@@ -2,7 +2,6 @@ package org.sterl.llmpeon.shared;
 
 import java.time.Clock;
 import java.time.LocalTime;
-import java.util.function.Function;
 
 import lombok.Getter;
 

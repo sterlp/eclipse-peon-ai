@@ -20,26 +20,26 @@ class McpServiceStdioWireTest {
     void givenWorkingDirectorySet_whenBuildStdioMcp_thenTransportCarriesDirectory() {
         // GIVEN a STDIO server with a working directory
         var server = stdioServer("/tmp/codegraph-proj");
-        var service = new McpService(List.of(server));
+        try (var service = new McpService(List.of(server))) {
+            // WHEN the transport is built
+            var transport = service.buildStdioMcp(server);
 
-        // WHEN the transport is built
-        var transport = service.buildStdioMcp(server);
-
-        // THEN the transport carries the directory (subprocess starts there)
-        assertThat(workingDirectoryOf(transport)).isEqualTo(Path.of("/tmp/codegraph-proj"));
+            // THEN the transport carries the directory (subprocess starts there)
+            assertThat(workingDirectoryOf(transport)).isEqualTo(Path.of("/tmp/codegraph-proj"));
+        }
     }
 
     @Test
     void givenBlankWorkingDirectory_whenBuildStdioMcp_thenTransportDirectoryUnset() {
         // GIVEN a STDIO server without a working directory (empty = unset)
         var server = stdioServer("");
-        var service = new McpService(List.of(server));
+        try (var service = new McpService(List.of(server))) {
+            // WHEN the transport is built
+            var transport = service.buildStdioMcp(server);
 
-        // WHEN the transport is built
-        var transport = service.buildStdioMcp(server);
-
-        // THEN the transport field stays null — the subprocess inherits the cwd (no silent default)
-        assertThat(workingDirectoryOf(transport)).isNull();
+            // THEN the transport field stays null — the subprocess inherits the cwd (no silent default)
+            assertThat(workingDirectoryOf(transport)).isNull();
+        }
     }
 
     private static McpServerConfig stdioServer(String workDir) {
