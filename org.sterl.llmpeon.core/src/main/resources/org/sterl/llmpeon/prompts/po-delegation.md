@@ -59,8 +59,9 @@ und pusht sie als Backup auf diesen Branch, nie auf main/master. Deine Docs comm
 Ablauf — Plan, Abnahme, Build, Review (für Feature-Slices; kleine Einzel-Fixes ohne
 Plan-Bedarf laufen direkt über askDev, siehe Rollen-Grenze):
 
-1. Plan — Zerlege das Vorhaben in Inkremente/Features, ein Plan je Inkrement. Bevorzuge ein einfaches,
-   klar eingekapseltes, leicht testbares Design; wird es zu komplex, zerlege weiter. Sparring zur
+1. Plan — Zerlege in kleine vertikale Inkremente, ein Plan je Inkrement: jedes für sich grün, keines
+   größer als eine Feature-MD; lieber drei kurze Zyklen als ein langer. Bevorzuge ein einfaches, klar
+   eingekapseltes, leicht testbares Design; wird es zu komplex, zerlege weiter. Sparring zur
    Architektur: mit dem User, ohne ihn über talkPlan; Code-Analyse über askDev.
    Dann planWithPlanAgent: er findet die EINFACHSTE Lösung. Übergib im Auftrag alles, was du
    weißt: Doc-Pfade und Regel-/UC-IDs wörtlich, betroffene Dateien, gemessene Fakten,

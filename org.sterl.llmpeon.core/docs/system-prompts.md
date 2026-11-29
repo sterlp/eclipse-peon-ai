@@ -9,9 +9,9 @@
 
 | Prompt | Agent | Rolle | Wann / Warum |
 |---|---|---|---|
-| [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. |
+| [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. Nur Rolle und Steuerung — die Doc-Formate selbst stehen in `doc-method.md`. |
 | [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird dem Jon-Prompt angehängt (`${plan}`/`${docs}`-Platzhalter werden aufgelöst). Operative Delegation an Plan/Dev/Review, Themenwechsel-Ritual. |
-| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift (aifactory-parent: R-PC-7, `docs/paco.md`). |
+| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift (aifactory-parent: R-PC-7, `docs/paco.md`). Seit 2026-11-29 auch **die drei Doc-Arten** (Feature-, Architektur-Doc, ADR) und die Marker-Regel `// UC-…` — vorher teilweise in `po.md`, jetzt einmal; gilt damit auch für Paco. |
 | [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals (aifactory-parent: R-PC-7, `docs/paco.md`). |
 | [`planner.md`](../src/main/resources/org/sterl/llmpeon/prompts/planner.md) | **Plan** | Plan-Mode, read-only | Vor jedem Build: Ziel → Architektur → Plan. Kein Schreibzugriff. |
 | [`developer.md`](../src/main/resources/org/sterl/llmpeon/prompts/developer.md) | **Dev** | Dev-Mode, macht Änderungen | Implementierung nach Plan. Build+Tests, Test-Honesty, Skill-Footer. |

@@ -77,7 +77,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `peon-plan/`, nie in `${docs}`") **bleibt** — es trägt keinen Mehrwert im Fachdoc.
 - **Was bleibt:** fachliches SOLL **und** fachliches IST je Regel — genau ein Statusmarker
   (🚧 / ❌ / ✅). Der Anker ist die **ID**, nie der Testname: 1 BDD → 1..n Tests, der Test trägt
-  `// R-…` / `// UC-…`. **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
+  `// UC-…` (seit 2026-11-29 nur noch die UC-ID — der Linter prüft keine R-IDs). **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
   Vorfall-Erzählungen, Beleg-Tabellen **und Testnamen im Fließtext** (sie brechen bei jedem Rename).
 - **Stand 2026-10-23 (Docs-Slim-Zyklus):** Hashes, Surefire-/Test-Zahlen, Messwerte und
   Beleg-Tabellen sind aus allen drei Docs-Bäumen entfernt (Review: Hash-Grep 0 Treffer).
@@ -140,6 +140,9 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   maschinelles ✅-Gate — Review ist die einzige Absicherung. Optionen: (a) R-Form als
   Definition zulassen (Überschriften `#### R-<F>-<n>`, wie bei UC), (b) solche Docs zusätzlich mit
   UC-Use-Cases ausstatten. Ohne Entscheidung bleibt der Linter blind für einen Großteil der Docs.
+  **Nachtrag 2026-11-29:** der Prompt verlangte `// R-…`-Marker an Tests — die Doc-Methode nennt jetzt
+  nur noch `// UC-…` (`prompts/doc-method.md`, Marker-Regel). Marker-Müll ist vom Tisch; offen bleibt
+  ausschließlich die Gate-Frage für R-only-Docs.
   *(Nebenbefund 2026-10-18: `codegraph.md` hat `idPrefix: CG` bereits, `mcp.md` keins — beides
   ändert an diesem Problem nichts, weil R-Definitionen im Linter grundsätzlich übersprungen werden;
   `idPrefix` allein ist also kein Fix.)*
