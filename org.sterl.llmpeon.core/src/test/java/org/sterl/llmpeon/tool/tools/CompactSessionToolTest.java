@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.sterl.llmpeon.CoreTestFixtures;
 import org.sterl.llmpeon.StreamMock;
+import org.sterl.llmpeon.TestAiAgent;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -25,7 +26,6 @@ import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.tool.LoopOwner;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
 import org.sterl.llmpeon.tool.ToolService;
-import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 import org.sterl.llmpeon.tool.model.SimpleMessage;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -60,21 +60,11 @@ class CompactSessionToolTest {
         var configuredModel = new ConfiguredChatModel(config, cm);
 
         AtomicBoolean compressCalled = new AtomicBoolean(false);
-        AiAgent mockAgent = new AiAgent() {
-            @Override public String getName() { return "test-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+        var mockAgent = new TestAiAgent("test-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) {
                 compressCalled.set(true);
                 return CoreTestFixtures.compactedResult();
             }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            // never called in this test context
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
 
         var toolRequest = ToolLoopRequest.builder()
@@ -126,27 +116,17 @@ class CompactSessionToolTest {
         assertThat(memory.getCopy()).hasSize(2);
     }
 
-    private static AiAgent compactStub(ThreadSafeMemory memory) {
+    private static TestAiAgent compactStub(ThreadSafeMemory memory) {
         return agentReturning(memory, CoreTestFixtures.compactedResult());
     }
 
-    private static AiAgent agentReturning(ThreadSafeMemory memory, CompactResult result) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+    private static TestAiAgent agentReturning(ThreadSafeMemory memory, CompactResult result) {
+        return new TestAiAgent("stub-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) {
                 var summary = AiMessage.aiMessage("SUMMARY-X");
                 memory.add(summary);
                 return result;
             }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            // never called in this test context
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
     }
 
@@ -293,37 +273,19 @@ class CompactSessionToolTest {
     }
 
     /** An agent whose compact() returns SKIPPED_SMALL without touching the memory (the diagnosis is read after). */
-    private static AiAgent skipStub(ThreadSafeMemory memory) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+    private static TestAiAgent skipStub(ThreadSafeMemory memory) {
+        return new TestAiAgent("stub-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) { return CompactResult.skippedSmall(); }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
     }
 
     /** An agent whose compact() returns FAILED_EMPTY without touching the memory. */
-    private static AiAgent failStub(ThreadSafeMemory memory) {
-        return new AiAgent() {
-            @Override public String getName() { return "stub-agent"; }
-            @Override public String getSystemPrompt() { return "system"; }
-            @Override public ChatResponse call(String message, AiMonitor monitor) { return null; }
+    private static TestAiAgent failStub(ThreadSafeMemory memory) {
+        return new TestAiAgent("stub-agent", memory) {
             @Override public CompactResult compact(AiMonitor monitor) {
                 return CompactResult.failedEmpty(new CompactResult.Stats(0, 0, 0, CompactResult.Stage.NONE, 0, 0,
                         "compact-model", 0, null, true), "empty summary");
             }
-            @Override public ThreadSafeMemory getMemory() { return memory; }
-            @Override public void clear() {}
-            @Override public boolean isToolActive(SmartToolExecutor exec) { return true; }
-            @Override public boolean isMcpToolActive(String toolName) { return true; }
-            @Override public int tokenContextUsedInPercent() { return 0; }
-            @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
         };
     }
 

@@ -22,17 +22,18 @@ public interface AiAgent {
     String getName();
     String getSystemPrompt();
 
-    @Nullable
-    ChatResponse call(String message, AiMonitor monitor);
-
     /**
-     * The typed entrance: text and attachments as ONE turn input (R-TR-11). No default that drops the
-     * attachments — an agent that only knows text must say so.
-     * @throws UnsupportedOperationException for agents implementing only {@link #call(String, AiMonitor)}
+     * The typed entrance: text and attachments as ONE turn input (R-TR-11).
+     * Every agent must implement this; the String adapter delegates to it
+     * via {@link UserInput#of(String)}.
      */
     @Nullable
-    default ChatResponse call(UserInput input, AiMonitor monitor) {
-        throw new UnsupportedOperationException(getClass().getName() + " does not accept typed user input");
+    ChatResponse call(UserInput input, AiMonitor monitor);
+
+    /** String-only convenience — delegates to {@link #call(UserInput, AiMonitor)}. */
+    @Nullable
+    default ChatResponse call(String message, AiMonitor monitor) {
+        return call(UserInput.of(message), monitor);
     }
     
     //@NotNull
@@ -156,13 +157,12 @@ public interface AiAgent {
      * @return true if a new queue entry was created, false if silently merged into existing batch
      */
     default boolean queueMessage(String msg) {
-        return false;
+        return queueMessage(UserInput.of(msg));
     }
 
-    /** Typed twin of {@link #queueMessage(String)}; attachments are never dropped silently. */
-    default boolean queueMessage(UserInput input) {
-        throw new UnsupportedOperationException(getClass().getName() + " does not accept typed user input");
-    }
+    /** Typed twin of {@link #queueMessage(String)}; attachments are never dropped silently.
+     *  Every agent must implement this. */
+    boolean queueMessage(UserInput input);
 
     /**
      * Queue a {@code !}-override message while the agent is working (queued-user-messages rule 8):

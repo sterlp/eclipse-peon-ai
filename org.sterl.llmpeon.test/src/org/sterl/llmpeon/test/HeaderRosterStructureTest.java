@@ -18,6 +18,7 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.PlatformUI;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
+import org.sterl.llmpeon.agent.model.UserInput;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.parts.widget.AiAgentStatusWidget;
@@ -153,7 +154,11 @@ public class HeaderRosterStructureTest extends AbstractSwtUiTest {
         return new AiAgent() {
             @Override public String getName() { return name; }
             @Override public String getSystemPrompt() { return ""; }
-            @Override public dev.langchain4j.model.chat.response.ChatResponse call(String message, AiMonitor monitor) { return null; }
+            @Override public dev.langchain4j.model.chat.response.ChatResponse call(UserInput input, AiMonitor monitor) { return null; }
+            @Override public dev.langchain4j.model.chat.response.ChatResponse call(String message, AiMonitor monitor) {
+                return call(UserInput.of(message), monitor);
+            }
+            @Override public boolean queueMessage(UserInput input) { return false; }
             @Override public CompactResult compact(AiMonitor monitor) { return CompactResult.skippedSmall(); }
             @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
             @Override public ThreadSafeMemory getMemory() { return new ThreadSafeMemory(); }

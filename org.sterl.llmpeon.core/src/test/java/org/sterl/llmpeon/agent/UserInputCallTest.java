@@ -53,6 +53,7 @@ class UserInputCallTest {
     }
 
     // R-TR-11
+    // UC-ACT-2
     @Test
     void publicCallBuildsOneMessageWithContextTextAndAttachments() {
         var requests = new ArrayList<ChatRequest>();
@@ -60,11 +61,14 @@ class UserInputCallTest {
         var agent = agent(requests, c -> {}, null);
         agent.setTurnContextSupplier(() -> List.of(new SimpleContextItem("lbl", "ctx")));
 
-        agent.call(new UserInput("question", List.of(file(), picA())), new AiMonitor() {
+        AiAgent iface = agent;
+        var response = iface.call(new UserInput("question", List.of(file(), picA())), new AiMonitor() {
             @Override public void onChatResponse(SimpleMessage m) {}
             @Override public void onCallStart(String userMessage) { started.add(userMessage); }
         });
 
+        assertThat(response).isNotNull();
+        assertThat(response.aiMessage().text()).isEqualTo("OK");
         assertThat(userMessages(agent)).hasSize(1);
         assertThat(userMessages(agent).getFirst().contents()).containsExactly(
                 TextContent.from(CONTEXT_BLOCK),
@@ -73,10 +77,21 @@ class UserInputCallTest {
                 TextContent.from(PIC_A_HEAD),
                 IMG_A);
         assertThat(requests).hasSize(1);
+        // the actual sent ChatRequest carries the user message with the same contents
+        var sent = (dev.langchain4j.data.message.UserMessage) requests.getFirst().messages().stream()
+                .filter(m -> m instanceof dev.langchain4j.data.message.UserMessage)
+                .findFirst().orElseThrow();
+        assertThat(sent.contents()).containsExactly(
+                TextContent.from(CONTEXT_BLOCK),
+                TextContent.from("question"),
+                TextContent.from(FILE_BLOCK),
+                TextContent.from(PIC_A_HEAD),
+                IMG_A);
         assertThat(started).containsExactly("question");
     }
 
     // R-TR-11
+    // UC-ACT-3
     @Test
     void stringCallAndUserInputOfProduceIdenticalRequests() {
         for (String text : new String[] { "hello", null }) {
@@ -89,16 +104,21 @@ class UserInputCallTest {
             a.setTurnContextSupplier(() -> List.of(new SimpleContextItem("lbl", "ctx")));
             b.setTurnContextSupplier(() -> List.of(new SimpleContextItem("lbl", "ctx")));
 
-            a.call(text, new AiMonitor() {
+            var rA = a.call(text, new AiMonitor() {
             @Override public void onChatResponse(SimpleMessage m) {}
                 @Override public void onCallStart(String m) { startedString.add(m); }
             });
-            b.call(UserInput.of(text), new AiMonitor() {
+            var rB = b.call(UserInput.of(text), new AiMonitor() {
             @Override public void onChatResponse(SimpleMessage m) {}
                 @Override public void onCallStart(String m) { startedInput.add(m); }
             });
 
+            assertThat(rA).isNotNull();
+            assertThat(rA.aiMessage().text()).isEqualTo("OK");
+            assertThat(rB).isNotNull();
+            assertThat(rB.aiMessage().text()).isEqualTo("OK");
             assertThat(viaInput).as("requests for %s", text).hasSize(1);
+            assertThat(viaString).as("requests for %s", text).hasSize(1);
             assertThat(viaInput.getFirst().messages()).isEqualTo(viaString.getFirst().messages());
             assertThat(b.getMemory().getCopy()).isEqualTo(a.getMemory().getCopy());
             assertThat(startedInput).isEqualTo(startedString);
