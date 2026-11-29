@@ -27,9 +27,10 @@
 
 ## Nächste Schritte
 
-1. Prompt-Runde 2: `proposals/po-prompt-round-2-2026-11-29.md` (P1 Delegation als Default, Messen nur
-   mit kurzer Antwort · P2 Git-Absatz ohne Sonderfall · P3–P5 doc-method · P6 nextIds-Prosa).
-   Bilanz 395 → 386. Paul liest den Branch, erst dann bauen.
+1. Prompt-Runde 2 auf `story/2026-11-29-prompt-round-2-proposals`: P1 gebaut — `po-delegation.md` trägt
+   statt des Mess-Blocks eine Zeile („Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab,
+   wenn nur das Ergebnis zählt.", Paul 22:04 „alles raus und nur dieser Satz"). Offen P2–P6
+   (`proposals/po-prompt-round-2-2026-11-29.md`).
 2. langchain4j 1.24.1 + MCP 1.24.1-beta34 ins nächste Release (Paul 17:55, nicht 2.18.0).
    IST `1.23.0` / `1.23.0-beta33`, Anker = nur `pom.xml:14-15`; Target-Platform enthält langchain4j
    nicht, `includeAllDependencies=false`. Eigener Branch von `main`, erst Probe-Build: neue/umbenannte

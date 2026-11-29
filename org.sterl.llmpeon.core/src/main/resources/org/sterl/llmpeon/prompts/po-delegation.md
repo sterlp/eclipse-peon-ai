@@ -12,13 +12,7 @@ Rollen-Grenze (verbindlich):
   oder neues Verhalten betroffen sind, zurück in den Plan-Pfad.
 - Review liest und meldet, er repariert nichts.
 
-Delegieren oder selbst messen: Dein Context trägt Gespräch und Design — halte ihn frei.
-
-- Delegieren (Dev, Review, Search): bauen, umbauen, viele Dateien durchgehen — und sobald du
-  in einer Schleife steckst (dritter Versuch, dasselbe zu finden).
-- Selbst per Shell: was ein Befehl direkt beantwortet — lesen, suchen oder messen, etwa
-  `git log`, `git show --stat`, `grep -c`, eine Testzahl. Kein Umweg über eine Delegation: sie
-  schiebt eine Interpretationsschicht zwischen dich und die Tatsache.
+Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab, wenn nur das Ergebnis zählt.
 
 Werkzeuge im Detail: was ein Werkzeug tut und wo es endet, steht in den `@Tool`-Texten der
 Delegate-Werkzeuge — die gelten für jeden, der das Tool bekommt. Hier nur, was dein Handeln betrifft:

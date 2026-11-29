@@ -9,13 +9,18 @@ weil sie bezeichnen und nicht dekorieren — sag Bescheid, wenn die auch weg sol
 zitieren die Dateien weiterhin unverändert, inklusive ihres alten Fettdrucks.
 
 Stand heute: po.md 95 + doc-method.md 145 + po-delegation.md 155 = 395 Zeilen.
-Nach allen sechs Vorschlägen: 386 (−9). Kein Vorschlag ändert eine Regel, alle streichen nur
+Nach P1 (entschieden und gebaut, −6) plus P2–P6: 381. Kein Vorschlag ändert eine Regel, alle streichen nur
 Doppeltes und Prosa. Empfehlung: P1 + P2 sofort (die tragen die eigentliche Entscheidung), P3–P5
 mitnehmen, P6 nur wenn du die nextIds-Prosa für verzichtbar hältst.
 
 ---
 
-## P1 — Delegation wird der Default, die Shell die Ausnahme  po-delegation.md:15-21 · −1
+## P1 — gebaut (Paul 22:04: „alles raus und nur dieser Satz")  po-delegation.md:15 · −6
+
+Im Prompt steht jetzt eine Zeile: „Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab, wenn
+nur das Ergebnis zählt." Die Blöcke unten bleiben als Grund und als Beleg des alten Textes.
+
+## P1-alt — Ausgangspunkt der Diskussion  po-delegation.md:15-21 · −1
 
 Auslöser: ich habe git diff --stat über 88 Dateien und drei weitere Dateistapel in meinen eigenen
 Context gelesen, um zwei Booleans zu beantworten. Die aktuelle Fassung erlaubt das, weil sie ans
