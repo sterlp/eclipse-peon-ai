@@ -144,6 +144,35 @@ AND die Rückkehr erfolgt ohne die vollen 3s des Join-Sicherheitsnetzes
 Tests: `runOsCommand_timeout_partialOutputUsesSameTrim` (newline-terminierte **und** unterminierte
 Variante), `shellRunCommand_timeout_reportsMeasuredDurationAndTime` (ShellToolTest, core).
 
+### R5 — Async ist ein Flag, kein zweites Tool (❌ specified 2026-11-27, Paul)
+
+Ein lang laufender Befehl darf **asynchron** starten: `shellRunCommand` bekommt dafür ein optionales
+`async`-Flag (Default **aus** — ohne Flag ändert sich nichts). Es gibt **kein** zweites Shell-Tool:
+Beschreibung, Arbeitsverzeichnis, `filter`, `maxChars`, Bestätigung und Timeout sind in beiden Fällen
+dieselben; ein zweites Tool wäre eine zweite Beschreibung, die dieselben Parameter erklärt, und ein
+zweiter Ort, an dem eine Änderung vergessen wird.
+
+- **Mit `async`** antwortet der Aufruf sofort mit der **Job-ID** (R-ASY-6,
+  [async-tool-contract.md](async-tool-contract.md)); der Prozess läuft weiter. Das Ergebnis holt das
+  Modell über `shellWait`/`shellWaitWithTimeout` ab — oder der Tool-Loop reicht es nach, wenn das
+  Modell es vergisst (R-ASY-3).
+- **Ablauf des Wartens** ist der bestehende Timeout-Pfad aus R4 — Tree-Kill, ehrliche Dauer, Partial
+  Output. Kein zweiter Pfad, keine neue Logik.
+- Das Stats-Suffix (R-TD-6, [tool-time-disclosure.md](tool-time-disclosure.md)) trägt auch der
+  asynchrone Ausgang; die Startmeldung nennt die Dauer bis zum Start, das abgeholte Ergebnis die
+  Laufzeit des Jobs.
+
+```
+GIVEN ein Command ohne async-Flag
+WHEN shellRunCommand läuft
+THEN verhält sich das Tool unverändert (synchron, Ergebnis im Rückgabewert)
+
+GIVEN ein Command mit async=true
+WHEN shellRunCommand aufgerufen wird
+THEN kehrt der Aufruf sofort mit der Job-ID zurück
+AND der Prozess läuft weiter
+```
+
 ## Notes
 
 - Das alte Zeilen-Modell (`tailLines`, Default 60, Hard-Cap 3000, `<=0 = all`) ist mit

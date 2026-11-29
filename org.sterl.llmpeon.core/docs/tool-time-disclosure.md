@@ -81,6 +81,32 @@ noch nicht einmal im Return — die onTool-Zeile schließt diese Lücke für Pau
   `(Ns, HH:mm)` vor `(N chars)`; GIVEN Timeout/Stopped THEN ebenfalls (gemessene Dauer).
 - *(Verifikation: keine automatisierten Tests — Anzeige-Präzisierung, Paul 2026-10-01.)*
 
+### R-TD-6 — Ein Ausgang, ein Suffix ✅
+
+R-TD-2 gilt **für jeden Ausgang** von `shellRunCommand`, nicht nur für Erfolg und Timeout. Auch die
+abgelehnte Bestätigung, der IO-Fehler und die Unterbrechung tragen das Suffix.
+
+Damit ein neuer Pfad es nicht wieder vergisst, hängt es **nicht** jeder Rückgabepfad einzeln an: das
+Tool hat genau einen Ausgang, der das Suffix anhängt; kein Pfad baut seinen Rückgabetext selbst
+zusammen.
+
+Die Messung beginnt **vor** der Bestätigungsabfrage, die Timeout-Meldung („timed out after Ns")
+rechnet dagegen ab dem Start der Ausführung — Wartezeit auf die Bestätigung sickert nie in die
+genannte Timeout-Frist.
+
+* Die **abgelehnte Bestätigung** zählt mit: auch „ich habe nicht ausgeführt" ist eine Antwort mit
+  einer Dauer, und das Modell soll sehen, dass hier keine Zeit verbraucht wurde.
+* Der Wortlaut der bestehenden Pfade bleibt **unverändert** — es kommt nur das Suffix hinzu.
+
+#### UC-TD-5: Jeder Ausgang trägt Dauer und Uhrzeit
+
+```gherkin
+Given ein Shell-Aufruf endet mit einem Fehler, einer Unterbrechung oder einer abgelehnten Bestätigung
+When die Antwort an das Modell gebaut wird
+Then endet sie mit dem Stats-Suffix im Format von R-TD-1
+  And die Dauer ist die gemessene, nie eine konfigurierte Zahl
+```
+
 ## Out of Scope (bewusst, Paul 2026-09-22)
 
 - `webFetchAsMarkdown` (Fetch-Zeit), `memoryAdd/Replace` (Datum), `JavaDebugTool.continue`

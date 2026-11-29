@@ -109,9 +109,11 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         assertEquals(1, presenterCalls.get());
         assertTrue("question must name the command:\n" + lastQuestion.get(),
                 lastQuestion.get().contains("echo od7-denied"));
-        assertEquals("Shell command execution denied!", result.trim());
+        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertFalse("command must not have been executed:\n" + result, result.contains("od7-denied"));
     }
 
+    // UC-TD-5
     // R-TC-6: always_alwaysPrompts — even for autonomous agents
     @Test
     public void always_alwaysPrompts() throws Exception {
@@ -125,7 +127,10 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
 
         // THEN prompt shown, denied
         assertEquals(1, presenterCalls.get());
-        assertEquals("Shell command execution denied!", result.trim());
+        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertFalse("command must not have been executed:\n" + result, result.contains("od6-always"));
+        assertTrue("must end with stats suffix (e.g. (0s, 12:17)):\n" + result,
+                result.matches("(?s).*\\(\\d+s, \\d{2}:\\d{2}\\)$"));
     }
 
     // R-TC-8: unset_noProvider — legacy "true" and empty both mean UNSET (no prompt)
@@ -173,6 +178,7 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
 
         // THEN prompt shown, denied
         assertEquals(1, presenterCalls.get());
-        assertEquals("Shell command execution denied!", result.trim());
+        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertFalse("command must not have been executed:\n" + result, result.contains("od6-plan"));
     }
 }
