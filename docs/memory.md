@@ -27,13 +27,14 @@
 
 ## Nächste Schritte
 
-1. Prompt-Runde 2 auf `story/2026-11-29-prompt-round-2-proposals`: P1 gebaut — `po-delegation.md` trägt
-   statt des Mess-Blocks eine Zeile: „Delegieren ist der Default: selbst machst du nur, was messbar
-   weniger kostet als die Delegation." Maßstab ist der Preis, nicht die Schrittzahl — kein Beispiel,
-   keine Whitelist (Paul 22:04 „alles raus und nur dieser Satz", 22:20 Maßstab). Offen P2–P6
-   (`proposals/po-prompt-round-2-2026-11-29.md`). Das Warum sitzt jetzt in `po.md` „Rolle": „Docs sind
-   deine Arbeit, dein Context trägt Gespräch und Design — alles andere delegierst du." Der Restsatz
-   in `po-delegation.md` wurde auf „Plan und Code machst du nie selbst." gekürzt (Dublette weg).
+1. Prompt-Runde 2 auf `story/2026-11-29-prompt-round-2-proposals` — Stand `po.md` 96,
+   `doc-method.md` 145, `po-delegation.md` 150. Delegation sind jetzt zwei Sätze: in der
+   Rollen-Grenze bei Dev „Delegiere auch mechanische oder mehrstufige Shell-Aufgaben an ihn." und als
+   Default „Delegieren ist der Default: selbst machst du nur, was Tokens in meinem Context spart."
+   Vergleichsgröße ist Jons Context, nicht der des Agenten — sonst wäre die Ausnahme fast immer
+   erfüllt, weil der Agent seinen eigenen bezahlt. Warum in `po.md` „Rolle": „Docs sind deine Arbeit,
+   dein Context trägt Gespräch und Design — alles andere delegierst du." Offen: P2–P6
+   (`proposals/po-prompt-round-2-2026-11-29.md`).
 2. langchain4j 1.24.1 + MCP 1.24.1-beta34 ins nächste Release (Paul 17:55, nicht 2.18.0).
    IST `1.23.0` / `1.23.0-beta33`, Anker = nur `pom.xml:14-15`; Target-Platform enthält langchain4j
    nicht, `includeAllDependencies=false`. Eigener Branch von `main`, erst Probe-Build: neue/umbenannte
