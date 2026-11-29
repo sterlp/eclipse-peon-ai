@@ -15,6 +15,19 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   runtime, and nobody has to guess which of the two entry points is the real one. Anyone implementing
   `AiAgent` outside the core now implements the two `UserInput` methods. (`llmpeon-core`,
   [org.sterl.llmpeon.core/docs/agent-contract.md](org.sterl.llmpeon.core/docs/agent-contract.md) R-ACT-2)
+- **Jon runs his own shell now.** Measuring is his own job: `git show --stat`, `git log`, a `grep -c`,
+  one test count. A command that answers the question in one call needs no detour through the team —
+  the detour would add an interpretation layer and cost the context his conversation with you lives
+  in. Everything broad (many files, a build, a project-wide search) still goes to Dev, Review and the
+  search agent. Jon holds the *shared* `ShellTool` instance, so the confirmation setting counts for
+  him the same way as for everyone: `Not Required` and `Except in Jon / autonomous mode` let him run
+  without asking, `Always Required` asks him too.
+  (`llmpeon`, [org.sterl.llmpeon.core/docs/agent-tool-filter.md](org.sterl.llmpeon.core/docs/agent-tool-filter.md)
+  R-TF-5, [homepage/src/setup/peon-po.md](homepage/src/setup/peon-po.md))
+- **Jon's delegation rule is now context arithmetic.** A single call he can answer himself is his
+  own; anything that reads, searches, builds or rewrites across many files is delegated — the team
+  carries its own context, and his stays free for the goal and the conversation.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/po-agent-jon.md](org.sterl.llmpeon.core/docs/po-agent-jon.md))
 
 ### Fixed
 
