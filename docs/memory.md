@@ -1,33 +1,38 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit läuft auf **main** (== `origin/main` + lokaler `clean commit`); Paul committet und released selbst.
+> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht). Lokale `main` = `798ff56d`,
+> unangetastet; Merge, Release-Schnitt und Tag macht Paul.
 
-## Laufend 2026-11-29 — Story-Branch läuft, Release-Arbeit offen
+## Stand 2026-11-29 — Zyklus abgenommen
 
-- **Branch `story/2026-11-29-agent-contract-and-shell`** (gepusht): `fc0aef8a` Agent-Vertrag ·
-  `588223c8` Shell-Ausgang · `4595ed26` Jon-Shell · `dfafe26a` Prompt+Register · `a7210963` agents-Spec.
-  Gates grün (Core 1647/0, Plugin + Fragment 0 Errors). Lokale `main` = `798ff56d`, unangetastet;
-  Sicherung `backup/pre-rebase-main-2026-11-29`.
-- **Entschieden:** Jon-Shell bleibt autonom, nur `always` fragt — homepage muss das in zwei Sätzen
-  sagen, Command-Allowlist folgt im nächsten Zyklus. Smoke-Test gemessen: `!` und normale Nachricht
-  kommen beide erst an der Turn-Grenze an, nichts verloren → **Regel 14b ✅ geschlossen**,
-  Rundenlimits ausdrücklich kein SOLL (`resolved-points.md`).
-- **Erledigt im Zyklus:** Changelog (Jon-Shell + Delegations-Regel) · `homepage/src/setup/peon-po.md`
-  „Jon runs his own shell" inkl. Bestätigungs-Tabelle · ADR-0080 ** zurückgeholt** (Löschung war
-  unbeabsichtigt), Register auf `0001–0080` · Docs-Cleanup: falsche „Job-ID existiert schon heute"-
-  Aussage in `async-tool-contract.md` R-ASY-6 korrigiert, Mess-Belege aus `agent-contract.md` und dem
-  Core-Register raus, `agent-contract-proposals.md` im Register.
-- **Offen (Code, braucht Pauls Go):** L2 `ShellTool.resultWithSuffix` ruft `stats.suffix()` mehrfach
-  ohne `stop()` → Dauer live, Chat-Zeile und Modell-Antwort können differieren · H1 `CallStats` ohne
-  Seam (vier Tests mit `mockStatic`) · M1 UC-TF-5 prüft Registrierung, nicht Sichtbarkeit unter dem
-  Agent-Filter · M5 `po-agent-jon.md` „kein compact" gegen `BuildPoAgentComponent.java:126` ·
-  P2 `AgentsTool.java`/`AsyncMonitor.java` mit „don't commit"-Kommentar in main.
-- **Frage offen:** `po-agent-jon.md` sagt „kein compact für Jon", Code gibt ihm `CompactSessionTool`
-  (`BuildPoAgentComponent.java:126`) — Doc folgt dem Code oder Code dem Doc?
+- **✅ im Branch:** Agent-Vertrag (R-ACT-2) · **R-TD-6 + UC-TD-5** Shell: ein Ausgang, genau ein
+  Suffix, Uhr über Seam statt `mockStatic` · **R-TF-5 + UC-TF-5** Jon hält die geteilte `ShellTool`
+  (Nachweis über den echten Agent-Filter) · **R8 + UC-WPV-3** Jons Schreib-Scope = Doku überall +
+  Einstellungen an ihrem Ort, Prompt und Musterliste halten sich gegenseitig (R6-Drift-Test) ·
+  Prompt „Jon hat `compactSession`" · **Regel 14b geschlossen** (`!` und normale Nachricht kommen an der
+  Turn-Grenze an, Rundenlimits sind ausdrücklich kein SOLL).
+- **Eclipse-Warnungen 41 → 4.** Behalten, weil Absprache: `feature.xml`-id `llmpeon-feature`,
+  `build.properties` `resources/`, zwei ungenutzte Imports in Pauls WIP `AgentsTool.java`.
+- **Gates:** Core 1649/0 (Surefire 1630) · Plugin-Suite 501/0/67 skipped · Build 0 Errors ·
+  `lintDocsAndTests` UC-only (`UC-[A-Z]+-\d+[a-z]?`) **32 = Basis**, kein `VERWAIST`,
+  kein `UNBELEGT_ERLEDIGT`.
+- **Doc-Hausarbeit:** Scope steht nur noch in R8 (`core/docs/index.md`, `po-agent-jon.md` R2/R3,
+  ADR-0022, ADR-0067 nachgezogen; ADR-0022 sagt jetzt **normalisierter** Pfad statt raw) ·
+  Changelog + `homepage/src/setup/peon-po.md` · ADR-0080 zurückgeholt.
 
-Befund zur Kürzungs-Ökonomie: Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen
-geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
+## Offen — nächste Schritte
+
+1. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
+   aus 11/2026 zeigt noch darauf → Live-PDE-Launch startet **0 Tests**. Runtime-Workspace neu
+   anlegen oder löschen lassen? Bis dahin laufen SWT-Tests nur im Headless-Skip.
+2. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
+   danach Sicherungs-Ref `backup/pre-rebase-main-2026-11-29` löschen.
+3. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
+   `shell-command-allowlist.md` 🚧.
+4. **Pauls WIP, nie committen:** `AgentsTool.java` + `AsyncMonitor.java` (sein „don't commit"-Kommentar)
+   und fünf Core-Dateien mit je einem `-@SuppressWarnings("null")` — Core hat keine JDT-Null-Analyse,
+   die Annotationen waren wirkungslos.
 
 ### Offen aus der Prompt-Runde (Core, Paul entscheidet)
 
@@ -46,33 +51,26 @@ geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
    von `developer.md` überschrieben (gleicher Dateikopf, kein Build-Signal), geheilt in `a5de911d`.
    Jon-Vorschlag: Test, der je Prompt-Datei ihre Rollen-Kennzeile prüft.
 
-## Stand 2026-11-20
-
-- Kein laufender Zyklus. R-SEL-6, R-PT-3, R-RT-1 ✅ — Release durch Paul.
-- **AI Factory lebt im eigenen Projekt `/aifactory-parent`** — `llmpeon-parent/aifactory/` = Reste.
-
 ## Offen für Paul (je eine Frage / Bestätigung)
 
-1. ❓ **ADR-0080 (Modell-Combo) ist weg, die Entscheidung gilt weiter:** Code flusht die offene
-   Combo-Eingabe nur vor dem Agentenwechsel (`AIChatView.java:502` = einziger Aufrufer von
-   `commitPendingModel()`, `refreshModelSelector()` flusht bewusst nicht). Jon-Frage: ADR-0080
-   wiederherstellen (wurde gegen Jon-Empfehlung entschieden) oder verloren lassen?
-2. ❓ Altbestand Reparatur-Zyklus: Edit-Tool-Falle (upstream melden?), manuelle Nachweise.
-3. ❓ Status-Bug „waiting for AI... verschwindet bei File-Read" → open-points.md, erst messen.
+1. ❓ Altbestand Reparatur-Zyklus: Edit-Tool-Falle (upstream melden?), manuelle Nachweise.
+2. ❓ Status-Bug „waiting for AI... verschwindet bei File-Read" → open-points.md, erst messen.
 
 ## Beobachtete Tool-Probleme
 
 - Ungeklärt (nicht gefixt): Insert-Meldung „newContent required" am Dateiende und ReplaceLines
   „fügt ein" — erst messen.
-- PDE-Einzellauf `EclipseWorkspaceWriteFileToolTest` lief einmal in 5-min-Timeout (nach mehreren
-  PDE-Läufen), danach grün — erst bei Wiederholung untersuchen.
+- PDE-Messgrößen stehen im Skill `peon-build-test` (History-**mtime** schlägt Dateiname;
+  `started` ≠ `tests`; Einzelklassen-Launch meldet „No tests found").
 
 ## Bekannte Lint-Altlasten (Bestand)
 
 - Voll-Lint: ~260 `VERWAIST` R-*-Marker (Linter kennt R-Definitionen nicht → open-points ❓
   „R-*-Regeln haben kein Linter-Gate"), `DOPPELT_DEFINIERT`/`PRAEFIX_*` in tool-confirmation,
   default-inheritance/model-config-widget, compact-architektur; `UNBELEGT` UC-BAP-1…5, UC-CT-3/5;
-  `UC_OHNE_REGEL` UC-WPV-1/2. Kandidat für einen Lint-Aufräumzyklus.
+  `UC_OHNE_REGEL` UC-WPV-1/2/3 (das Doc nummeriert `R1…R8`, nicht `R-WPV-n`).
+  Kandidat für einen Lint-Aufräumzyklus.
+- `ZU_LANG`: `docs-linter.md` 1129 Z. · `po-agent-jon.md` 1002 Z. — Split bei Gelegenheit fragen.
 
 ## Backlog (nicht gestartet)
 
@@ -81,8 +79,10 @@ geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
 - **P3:** SSE-Client-Kopien (5×) in Fabrik-Tests extrahieren.
 - **P1-Variante:** Cancel-/Fehler-Pfad-Release ohne atomaren Queue-Blick — test-first (⏳).
 - Async-Shell-Tool (Paul-Prio) → async Agents; Merge-Check „geteilte disk-Tool-Instanzen" vorher.
+  Dabei mitnehmen: die geteilte `ShellTool`-Instanz ist mutabel (`setClock`) — mit mehreren
+  gleichzeitigen Agenten gilt das für jeden Setter.
 - Bug-Triage-Reste: totes MCP-Tool in Spec-Liste, `PoDelegateTool.dispatch`-Catch, ApiRetry-
-  Fehlerklassen, Header-State-Leak, Auto-Compact bei Context-Overflow, Warnungs-Aufräum-Zyklus,
+  Fehlerklassen, Header-State-Leak, Auto-Compact bei Context-Overflow,
   „Kein `throw` ohne Message".
 - Klein: `MutableClock` 8× → Fixture · `AbstractAgent.asyncCall` ohne Aufrufer · Lint-Baseline ·
   `StringUtil.oneLine`-Konsolidierung · `effectiveUrl`-Schnitt.
@@ -90,11 +90,15 @@ geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
 
 ## Notizen
 
-- Commit: EXPLIZITE Pfadliste; Pauls WIP nie (`AGENTS*.md` Root, `README.md`, `ai-e2e-test/**`,
-  `bugs/**`, `homepage/**` nur auf Ansage); `peon-plan/**` ist ungepinnt und wird bewusst leer
-  gehalten.
-- Lint-Konvention: `docRoots`/`testRoots` weglassen = Auto-Discovery; echte `findings:`-Zeile
-  melden; `idPattern` UC-only **mit** `[a-z]?`; Überschriften in Notiz-Docs nie mit einer Regel-ID.
+- **Kürzungs-Ökonomie:** Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen geladen),
+  nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
+- **AI Factory** lebt im eigenen Projekt `/aifactory-parent` — `llmpeon-parent/aifactory/` = Reste.
+- Commit: EXPLIZITE Pfadliste, **kein `Co-Authored-By` und kein KI-Autor**; Pauls WIP nie
+  (`AGENTS*.md` Root, `README.md`, `ai-e2e-test/**`, `bugs/**`, `homepage/**` nur auf Ansage);
+  `peon-plan/**` ist ungepinnt und wird nach dem Zyklus leer gehalten.
+- Lint-Konvention: `docRoots` braucht **alle drei** (core, plugin, root) sonst meldet der Lint
+  Schein-`VERWAIST` für die Plugin-UCs; echte `findings:`-Zeile melden; `idPattern` UC-only **mit**
+  `[a-z]?`; Überschriften in Notiz-Docs nie mit einer Regel-ID.
 - Agentennamen Jon (PO) · Plan · Dev · Review — Ork-Namen nur Synonym im Glossar; Übersicht der
   System-Prompts `core/docs/system-prompts.md`, Prompt-Edits macht Jon selbst.
 - Build/Test- und SWT-Fallen stehen in den Skills (`peon-build-test`, `eclipse-dpe`,

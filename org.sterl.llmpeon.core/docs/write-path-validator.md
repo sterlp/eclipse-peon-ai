@@ -178,7 +178,7 @@ Then gelingt der Write
   And "projekt/src/a.txt" existiert
 ```
 
-### R8 — Scope von `DOCS`: Dokumentation überall, Einstellungen an ihrem Ort ❌ (Paul 2026-11-29)
+### R8 — Scope von `DOCS`: Dokumentation überall, Einstellungen an ihrem Ort ✅ (Paul 2026-11-29)
 
 Jon hält Dokumentation und Einstellungen — beides soll er ohne Delegation ändern können, eine
 config-Datei per Hand um eine Zeile zu verbessern ist PO-Arbeit, kein Feature-Auftrag. Die Grenze bleibt
@@ -199,7 +199,7 @@ Dateien ohnehin nicht schreibt, kostet die Grenze ihn nichts und sichert nur den
 Der Prompt-Text (`JON_PATH_SCOPE_PROMPT`) nennt dieselben Bereiche in einem Satz und kommt weiterhin aus
 dem Validator selbst (R6).
 
-#### UC-WPV-3 — jonWritesDocsAndSettingsNotBuildFiles ❌
+#### UC-WPV-3 — jonWritesDocsAndSettingsNotBuildFiles ✅
 
 ```gherkin
 Given der Validator "DOCS"
