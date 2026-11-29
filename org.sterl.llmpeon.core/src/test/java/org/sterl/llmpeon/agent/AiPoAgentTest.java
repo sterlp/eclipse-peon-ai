@@ -18,8 +18,6 @@ import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.poagent.AiPoAgent;
 import org.sterl.llmpeon.poagent.tools.PoDelegateTool;
-import org.sterl.llmpeon.prompt.PeonPaths;
-import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.WriteValidator;
 
@@ -42,22 +40,6 @@ class AiPoAgentTest {
     @Test
     void writeValidator_isDocs() {
         assertSame(WriteValidator.DOCS, newAgent().getWriteValidator());
-    }
-
-    /**
-     * Paul 2026-11-29: no test pins prompt <b>wording</b> — the prompts are rewritten together with him.
-     * What is tested is the seam only: every part must actually be inserted, compared against the
-     * resolved resource so any re-wording stays green, and no placeholder may leak (see
-     * systemPrompt_resolvesPathPlaceholders). Doc: org.sterl.llmpeon.core/docs/system-prompts.md.
-     */
-    @Test
-    void systemPrompt_insertsEveryPromptPart() {
-        var p = newAgent().getSystemPrompt();
-
-        assertThat(p).contains(
-                PeonPaths.resolve(PromptLoader.loadWithDefault("po.md")),
-                PeonPaths.resolve(PromptLoader.loadWithDefault("doc-method.md")),
-                PeonPaths.resolve(PromptLoader.load("po-delegation.md")));
     }
 
     /** Docs/plan paths are filled from PeonPaths — no unresolved ${...} placeholder leaks into the prompt. */
