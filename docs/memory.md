@@ -28,8 +28,9 @@
 ## Nächste Schritte
 
 1. Prompt-Runde 2 auf `story/2026-11-29-prompt-round-2-proposals`: P1 gebaut — `po-delegation.md` trägt
-   statt des Mess-Blocks eine Zeile („Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab,
-   wenn nur das Ergebnis zählt.", Paul 22:04 „alles raus und nur dieser Satz"). Offen P2–P6
+   statt des Mess-Blocks eine Zeile: „Delegieren ist der Default: selbst machst du nur, was messbar
+   weniger kostet als die Delegation." Maßstab ist der Preis, nicht die Schrittzahl — kein Beispiel,
+   keine Whitelist (Paul 22:04 „alles raus und nur dieser Satz", 22:20 Maßstab). Offen P2–P6
    (`proposals/po-prompt-round-2-2026-11-29.md`). Das Warum sitzt jetzt in `po.md` „Rolle": „Docs sind
    deine Arbeit, dein Context trägt Gespräch und Design — alles andere delegierst du." Der Restsatz
    in `po-delegation.md` wurde auf „Plan und Code machst du nie selbst." gekürzt (Dublette weg).

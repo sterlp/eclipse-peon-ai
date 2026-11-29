@@ -17,8 +17,11 @@ mitnehmen, P6 nur wenn du die nextIds-Prosa für verzichtbar hältst.
 
 ## P1 — gebaut (Paul 22:04: „alles raus und nur dieser Satz")  po-delegation.md:15 · −6
 
-Im Prompt steht jetzt eine Zeile: „Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab, wenn
-nur das Ergebnis zählt." Die Blöcke unten bleiben als Grund und als Beleg des alten Textes.
+Im Prompt steht jetzt eine Zeile: „Delegieren ist der Default: selbst machst du nur, was messbar
+weniger kostet als die Delegation." (Paul 22:20, Maßstab übernommen aus dem Vorschlag einer anderen
+AI — ohne deren Beispiele: die Whitelist-Gefahr steckte in dem Text, den wir zwei Schritte vorher
+gestrichen hatten; „nur lesen, suchen" steht bereits in der ShellTool-Beschreibung.) Die Blöcke unten
+bleiben als Grund und als Beleg des alten Textes.
 
 ## P1-alt — Ausgangspunkt der Diskussion  po-delegation.md:15-21 · −1
 

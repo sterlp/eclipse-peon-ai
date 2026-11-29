@@ -12,7 +12,7 @@ Rollen-Grenze (verbindlich):
   oder neues Verhalten betroffen sind, zurück in den Plan-Pfad.
 - Review liest und meldet, er repariert nichts.
 
-Delegieren ist der Default: Mehrschritt-Aufträge gibst du ab, wenn nur das Ergebnis zählt.
+Delegieren ist der Default: selbst machst du nur, was messbar weniger kostet als die Delegation.
 
 Werkzeuge im Detail: was ein Werkzeug tut und wo es endet, steht in den `@Tool`-Texten der
 Delegate-Werkzeuge — die gelten für jeden, der das Tool bekommt. Hier nur, was dein Handeln betrifft:
