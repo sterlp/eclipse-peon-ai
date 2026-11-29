@@ -782,12 +782,32 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.setActiveAgent(AiPoAgent.NAME);
 
         var names = aiService.getActiveAgent().getToolService().toolSpecifications().stream()
-                .map(t -> t.name()).toList();
+                .map(ToolSpecification::name).toList();
         assertTrue("talkPlan expected", names.contains("talkPlan"));
         assertTrue("planWithPlanAgent expected", names.contains("planWithPlanAgent"));
         assertTrue("askDev expected", names.contains("askDev"));
         assertTrue("buildWithDev expected", names.contains("buildWithDev"));
         assertTrue("searchAgent expected", names.contains("searchAgent"));
+    }
+
+    // UC-TF-5
+    @Test
+    public void jonSharesTheConfirmedShellInstance() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        var po = aiService.getAgents().stream().filter(AiPoAgent.class::isInstance)
+                .map(AiPoAgent.class::cast).findFirst().orElseThrow();
+
+        var sharedShell = aiService.getSharedToolService().getTool(ShellTool.class);
+        assertIsPresent(sharedShell);
+        var jonShell = po.getToolService().getTool(ShellTool.class);
+        assertIsPresent(jonShell);
+
+        assertSame("Jon must share the confirmed ShellTool instance", sharedShell.get(), jonShell.get());
+
+        var names = po.getToolService().toolSpecifications().stream()
+                .map(ToolSpecification::name).toList();
+        assertTrue("Jon needs shellRunCommand", names.contains(ShellTool.SHELL_RUN_COMMAND));
+        assertTrue("Jon needs readOperationSystemInformation", names.contains(ShellTool.OPERATION_SYSTEM_INFORMATION));
     }
 
     /**
@@ -800,7 +820,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.setActiveAgent(AiPoAgent.NAME);
 
         var names = aiService.getActiveAgent().getToolService().toolSpecifications().stream()
-                .map(t -> t.name()).toList();
+                .map(ToolSpecification::name).toList();
         assertTrue("memoryAdd (write) expected", names.contains("memoryAdd"));
         assertTrue("planRead expected", names.contains("planRead"));
         assertTrue("hasPlan expected", names.contains("hasPlan"));

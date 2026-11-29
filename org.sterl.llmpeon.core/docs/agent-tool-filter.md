@@ -101,6 +101,42 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
   `plan*`-Methoden; Search bleibt `plan*`-frei; Plan/Dev behalten alle 4 `plan*`-Methoden.
   *(Tests: `PeonAiServiceTest.daDokMatrixKeepsShellAndWorkTools` (marker UC-TF-1 + UC-TF-4).)*
 
+### R-TF-5 ❌ — Jon erhält das ShellTool, aus der geteilten Instanz
+
+- Jons kuratierter `ToolService` bekommt `ShellTool` — **nicht** als eigenes `new ShellTool()`,
+  sondern als dieselbe Instanz aus dem geteilten `ToolService` (Präzedenz: `SearchAgentTool` in
+  `BuildPoAgentComponent`). **WEIL** der Bestätigungs-Dialog genau an dieser einen Instanz hängt
+  (`ShellApprovalService.applyConfiguration()` holt sie über `getTool(ShellTool.class)`): eine
+  zweite Instanz liefe an jeder Bestätigung vorbei, auch bei Modus „Always Required".
+- **WARUM Jon es überhaupt bekommt (Paul 2026-11-28):** Jon misst dauernd — `git show --stat`,
+  `git log`, `grep -c`, Testzahlen. Jede dieser Messungen über Dev zu delegieren schiebt eine
+  Interpretationsschicht zwischen ihn und die Tatsache; gemessen wurden Fertigmeldungen, deren
+  Zahlen gegen eine nie committete Fassung gemessen waren. Dazu kommen Vorgänge, die sich nicht
+  sinnvoll delegieren lassen (`az login`). Jons Shell-Verzicht war **Context-Ökonomie, kein
+  Schutz** — als Schutz taugte er ohnehin nie, weil Jon an Dev delegieren kann, der eine Shell hat.
+- Die Ökonomie bleibt als Regel im Prompt, nicht im Werkzeug: *was über eine Delegation billiger
+  ist, wird delegiert; was ein einzelner Shell-Aufruf sofort beantwortet, macht Jon selbst.*
+- Der Bestätigungsmodus bleibt unverändert: `UNSET` (Default) heißt AUTO_APPROVE **für alle**,
+  Jon eingeschlossen. `NOT_AUTONOMOUS` fragt bei allen außer Jon (`isAutonomous` =
+  `agent instanceof AiPoAgent`). Siehe [tool-confirmation.md](tool-confirmation.md).
+- **Die Schreibgrenze gilt für die Shell nicht — bewusst.** Jons Schreib-Werkzeuge laufen durch den
+  Write-Path-Allowlist-Decorator ([po-agent-jon.md](po-agent-jon.md) R3), das `ShellTool` ruft
+  `validateWrite` nie. Ein Kommando kann also überall schreiben. Das ist mit der Entscheidung
+  eingekauft und wird hier benannt statt versteckt: der Decorator war nie eine Sicherheitsgrenze
+  (Jon delegiert an Dev, der eine ungefilterte Shell hat), sondern eine **Rollenführung** — er hält
+  Jon beim normalen Arbeiten in `docs/`. Die Antwort auf die Grenze ist die Kommando-Allowlist
+  ([shell-command-allowlist.md](shell-command-allowlist.md)), nicht der Werkzeug-Filter.
+- GIVEN Jon WHEN `toolSpecifications` THEN `shellRunCommand` und
+  `readOperationSystemInformation` sichtbar
+- GIVEN Jon und ein Sklave WHEN beide ihr ShellTool holen THEN ist es **dasselbe Objekt**
+- GIVEN Modus `ALWAYS` WHEN Jon ein Kommando absetzt THEN wird bestätigt (die Instanz trägt den
+  Provider)
+- GIVEN Modus `UNSET` WHEN irgendwer ein Kommando absetzt THEN keine Rückfrage
+
+#### UC-TF-5 — jonSharesTheConfirmedShellInstance ❌
+- GIVEN der PO-ToolService und der geteilte ToolService WHEN beide `getTool(ShellTool.class)`
+  liefern THEN ist es dieselbe Instanz, und Jons Tool-Namen enthalten `shellRunCommand`.
+
 ## BDD-Test-Mapping
 
 | Regel | Test |
@@ -109,10 +145,15 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 | R-TF-2 | `PeonAiServiceTest` — SearchAgent plan*-frei |
 | R-TF-3 | Compile-Bindung + Konstanten-Referenz (implizit über R-TF-1/2) |
 | R-TF-4 | dieselben Tests wie R-TF-1/2 |
+| R-TF-5 | UC-TF-5 — Jon hält dieselbe ShellTool-Instanz wie die Sklaven |
 
 ## Out of Scope
 
 - Jons kuratierter ToolService bleibt (PoDelegateTool, DocsIdTool, PlanReadTool-Fassade).
+- **Kommando-Allowlist für die Shell** → eigenes Feature
+  [shell-command-allowlist.md](shell-command-allowlist.md), bewusst **nach** dem Release der
+  AI-Fabrik. R-TF-* regelt, **welcher Agent welches Werkzeug sieht** — nicht, welches Kommando ein
+  Werkzeug ausführen darf.
 - MCP-Name-Filter unverändert.
 - Naming-Uniformität (`planUpdate`→`planEdit` …) bleibt geparkt (open-points ⏳).
 - Fassaden bleiben bestehen; neue Fälle entscheiden sich im Einzelfall: erst Filter

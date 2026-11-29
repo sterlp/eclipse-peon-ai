@@ -20,7 +20,8 @@ completion signals (`planComplete` / `planImplemented`) and the write-allowlist 
 **nothing** in the standalone Plan / Dev /
 Scaffold agents or in today's button handoff. Jon lives in the **`core`** module and is therefore
 **fully testable in core** with the headless disk tools; the Eclipse plugin only **injects the
-Eclipse-workspace tools** (behind the same write wrapper). Jon **never gets a shell** — in any layer.
+Eclipse-workspace tools** (behind the same write wrapper). Jon **does get a shell** since 2026-11-28
+— the shared `ShellTool` instance, see [agent-tool-filter.md](agent-tool-filter.md) R-TF-5.
 
 **Status legend — every rule carries exactly one marker** (mirrored in Jon's system prompt):
 **🚧 in design** (being discussed, not yet fully specified) · **❌ specified** (agreed and written
@@ -373,14 +374,16 @@ Historische Namen `jonCreateDevPlan`/`jonAskQuestion`/`jonAskDev` → heute
   (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool is wrapped
   in the **write-path-allowlist decorator** (R3); reads pass through.
 
-No plan* tools, no compact tool on Jon himself, and **no shell in any layer**; writing is bounded by
-the allowlist, not by a custom tool.
+No plan* tools and no compact tool on Jon himself; writing is bounded by the allowlist, not by a
+custom tool. **The shell is the one exception** — Jon holds the shared `ShellTool` instance
+([agent-tool-filter.md](agent-tool-filter.md) R-TF-5), and it does **not** pass the write allowlist.
 
 **BDD:**
 ```
 GIVEN the user switches to Jon
 THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools wrapped in the write-allowlist decorator
-AND no plan*, shell or compact tools are available
+AND shellRunCommand is available from the shared tool service
+AND no plan* or compact tools are available
 ```
 
 ### R3: Docs ownership via a write-path allowlist ✅
@@ -402,6 +405,11 @@ so `docs/` appears on the first write. Semantics:
 - `docs/*` — only a `docs/` folder **at the (project) root**; the leading position is the sole
   difference from `*/docs/*`.
 - `*.md` — any Markdown file, anywhere.
+
+**The shell is not covered.** `ShellTool` never calls `validateWrite`, so a command can write
+anywhere ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5). The decorator is role guidance, not a
+security boundary — it keeps Jon in `docs/` while he works normally; it never stopped him from
+delegating to Dev, who has an unfiltered shell.
 
 **BDD:**
 ```
@@ -622,7 +630,8 @@ fully-wired `ToolService`. In **core** it is built with the headless disk tools;
 plugin** Plan and Dev must receive the **Eclipse-workspace tools**, which are assembled only in the
 plugin (`PeonAiService`, `sharedToolService = new ToolService()` + `EclipseWorkspaceWriteFileTool` …).
 
-**Shell-Tool-Regel:** Jon und Plan bekommen **keine Shell-Tools**.
+**Shell-Tool-Regel:** Plan bekommt **keine Shell-Tools**. Jon bekommt sie seit 2026-11-28 aus der
+geteilten Instanz ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5).
 Dev **bekommt Shell-Tools** — er ist der Builder, vergleichbar mit standalone Dev.
 Die Shell-Bestätigungs-Konfiguration (`PREF_SHELL_CONFIRMATION_ENABLED`) hat drei Modi: `always`,
 `never`, `not-autonomous`. **Dev gilt als autonom** (er arbeitet im Hintergrund für Jon, kein
