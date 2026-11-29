@@ -19,7 +19,11 @@
   skipped · Build 0 Errors · Eclipse-Warnungen 4 · `lintDocsAndTests` UC-only 33 = Basis, kein
   `VERWAIST` / `UNBELEGT_ERLEDIGT`.
 - Paul 21:47: Formatierung in Agenten-Texten ist Ballast — kein fetter Markup in Prompts, Docs und
-  Vorschlägen; Backticks nur, wo sie ein Werkzeug oder eine Datei bezeichnen.
+  Vorschlägen; Backticks nur, wo sie ein Werkzeug oder eine Datei bezeichnen. Auf diesem Branch
+  umgesetzt für die sieben Agenten-Prompts (`po`, `doc-method`, `po-delegation`, `planner`, `paco`,
+  `review-agent`, `scaffold-agent`): Zeilenzahl unverändert, Text bis auf die Sternchen identisch
+  (Invarianz über `tr -d '*'` gegen HEAD gemessen), Pfad-Globs unangetastet. `po-tutorial.md` und
+  `scaffold-tutorial.md` bewusst verschont — die sieht der Nutzer im Chat.
 
 ## Nächste Schritte
 

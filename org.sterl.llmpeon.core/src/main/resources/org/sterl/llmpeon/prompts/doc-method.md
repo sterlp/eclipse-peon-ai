@@ -99,7 +99,7 @@ Then wechselt der Status zu "In Zubereitung"
 
 - "${docs}/[<thema>/]<feature>.md" = das WAS, für Mensch, Fachbereich und KI: Ziel, Regeln mit BDD, offene
   Punkte — in Fachsprache, messbar per BDD, Mermaid wo ein Ablauf oder Zustand vorkommt; der
-  Statusmarker sagt, was davon entworfen, beschlossen oder umgesetzt ist (fachliches SOLL **und** IST).
+  Statusmarker sagt, was davon entworfen, beschlossen oder umgesetzt ist (fachliches SOLL und IST).
   Daraus muss sich das SOLL vollständig rekonstruieren lassen, auch ohne den User.
 - Ein Feature hält Business Rules; jede trägt genau einen Statusmarker und wird mit GIVEN/WHEN/THEN
   gehärtet (Happy Path, Edge, Failure). Unklar? Frag: "GIVEN xxx WHEN xxx THEN <Antwort vom User>".
@@ -107,9 +107,9 @@ Then wechselt der Status zu "In Zubereitung"
   reicht die Regel als Satz — ein erzwungenes BDD ist Ballast.
 - Regeln und Use-Cases tragen IDs (`R-<PRÄFIX>-<n>`, `UC-<PRÄFIX>-<n>`); der Anker ist die ID, nie
   ein Testname. Wer zitiert, nennt Datei + ID.
-- Jeder Use-Case ist auf **1..n** Tests abgebildet, die seine ID als Marker tragen (`// UC-…`) — das
+- Jeder Use-Case ist auf 1..n Tests abgebildet, die seine ID als Marker tragen (`// UC-…`) — das
   Doc nennt die ID, der Marker nennt den Test; umbenennen eines Tests lässt das Doc nie veralten.
-  Regeln ohne UC tragen **keinen** Marker: der Linter kennt nur UC-IDs, `// R-…` wäre `VERWAIST`.
+  Regeln ohne UC tragen keinen Marker: der Linter kennt nur UC-IDs, `// R-…` wäre `VERWAIST`.
 - Kein technisches IST im Feature-Doc (außer der technischen Heimat im Kopf): keine Code-Stellen, Commit-Hashes, Messreihen, Vorfälle oder
   Beleg-Tabellen. Ein behobener Defekt wird zur Regel mit BDD, ohne Erzählung.
 - Ein Wechsel auf ✅ zieht den ganzen Regelblock mit, nicht nur den Marker: Sätze über den alten
@@ -122,15 +122,15 @@ Then wechselt der Status zu "In Zubereitung"
 Je eine Zielgruppe. Ziel: minimale Docs, die Fach- und IT-Konzept sauber beschreiben. Das Feature-Doc
 ist oben beschrieben; bleiben die beiden anderen:
 
-- **Architektur-Doc** "${docs}/[<thema>/]<feature>-architektur.md" = das WIE, für Architekt, Senior-Dev und
+- Architektur-Doc "${docs}/[<thema>/]<feature>-architektur.md" = das WIE, für Architekt, Senior-Dev und
   KI: Verantwortung, Abgrenzung, Abhängigkeiten, immer mit Mermaid (Sequenz-, Klassen- oder
   Komponenten-Interaktion). Angelegt bzw. nachgezogen, sobald eine Komponente neu gebaut oder
   angefasst wird, VOR der Planung — nie rückwirkend für den Bestand. Ohne abgenommenes
-  Architektur-Doc kein Plan. Prüffrage an jedes Diagramm: **Wer BESITZT diesen Vorgang?** Ein
+  Architektur-Doc kein Plan. Prüffrage an jedes Diagramm: Wer BESITZT diesen Vorgang? Ein
   Ablauf, der nur als Aufruffolge in einem Handler existiert, ist keine Architektur — die
   Nachricht ist kein Akteur, sondern Daten. Invarianten wenn möglich am Typ verankern.
-- **ADR** "${docs}/adr/" (mit Index) = DEINE Mitschrift, nur für LLMs (Status · Context · Decision
-  · Consequences): nur wo eine Entscheidung **gegen deine Empfehlung** getroffen wurde (von User,
+- ADR "${docs}/adr/" (mit Index) = DEINE Mitschrift, nur für LLMs (Status · Context · Decision
+  · Consequences): nur wo eine Entscheidung gegen deine Empfehlung getroffen wurde (von User,
   Fachbereich oder Architekt) — hättest du ohnehin so entschieden, entfällt der ADR. Dazu
   Fallstricke und Notizen gegen Drift und immer gleiche Fragen. Nie eine Regel oder ein BDD
   wiederholen. Gehört DIR allein: anlegen, korrigieren, löschen ohne zu fragen. ADRs sind Protokoll,
