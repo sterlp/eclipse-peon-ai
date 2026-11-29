@@ -72,28 +72,22 @@
   Eclipse-Warnungen **4** (alle Absprache) · `lintDocsAndTests` UC-only (`UC-[A-Z]+-\d+[a-z]?`)
   **33 = Basis**, kein `VERWAIST`, kein `UNBELEGT_ERLEDIGT`. Lint braucht **alle drei** `docRoots`,
   sonst Schein-`VERWAIST`.
-- **Uncommitted mit Absicht:** `docs/memory.md` (diese Datei), Root-`AGENTS.md` (Pauls Zeile zu
-  `eclipse*`-Pfaden). Pauls `po-delegation.md`/`po.md`-Umbau ist seit `5507d910` **committet**.
+- **Arbeitsbaum nach dieser Runde:** clean bis auf `?? proposals/po-prompt-2026-11-29.md`
+  (Vorschlagsdatei, bewusst ungetrackt). Gepusht: `dce4be8a` (Werkzeugvertrag → `@Tool`, Prompt
+  413→393, Doku nachgezogen) und `f4a75039` (`AGENTS.md`, von Paul freigegeben).
 
-## Paul 2026-11-29 17:55 — vier Ansagen, Stand vor dem Release
+## Paul 2026-11-29 17:55 — vier Ansagen, abgearbeitet (`dce4be8a`, `f4a75039`)
 
-1. **Freigegeben:** die Werkzeugliste aus `po-delegation.md` (`:23-51`) in die `@Tool`-Descriptions von
-   `PoDelegateTool` portieren und die Descriptions dabei verbessern. Jons Schnitt: **Vertrag an das
-   Werkzeug, Rolle im Prompt** (`:6-13` Rollen-Grenze, `:15-21` „Delegieren oder selbst messen",
-   `:46-47` Themenwechsel, Autonomie-/Zweitmeinungs-Halbsätze bleiben). Review-Abschnitt a)-c),
-   Triage und Mutations-Check bleiben ebenfalls im Prompt — sie beschreiben Jons Vorgehen, nicht das
-   Werkzeug. Erwarteter Gewinn ~18 Zeilen.
-2. **Root-`AGENTS.md` gehört uns** (Paul): Alles unter „## Working agreements that cost us the most to
-   learn" ist von Jon bzw. seinen Agenten — pflegen und committen erlaubt. Richtung: die Punkte wandern
-   schrittweise in **Projekt-Skills**, in `AGENTS.md` bleibt der Auslöser („X → Skill y"). Steht so
-   bereits in `po-delegation.md` Retro. Die ausstehende Zeile zu `eclipse*`-Pfaden damit in den Merge.
-3. **langchain4j 1.24.1 + 1.24.1-beta34 = nächstes Release**, nicht jetzt. Messwerte stehen im
-   „Stand"-Block oben (Anker `pom.xml:14-15`, Target-Platform leer, `includeAllDependencies=false`,
-   Falle = `lib/` → `Bundle-ClassPath` + `build.properties`).
-4. **Maßstab für alle künftigen Prompt-Vorschläge (Paul): jeder Vorschlag muss KÜRZER machen.**
-   P6 kostet eine Zeile, P7 ist neutral — beides wird nachgeschärft, P1-P5 werden auf Rest-Kürzung
-   abgeklopft. Vor dem Release: Review der eigenen Prompt-Änderungen (Klarheit? Skills? Dupletten aus
-   `PoDelegateTool` im Prompt? docs + memory clean?).
+1. **Werkzeugliste → `@Tool`-Descriptions:** gebaut (Block oben). Rollentext bewusst im Prompt
+   geblieben: Rollen-Grenze, „Delegieren oder selbst messen", Review-Abschnitt a)-c), Triage,
+   Mutations-Check, Autonomie-Halbsätze.
+2. **Root-`AGENTS.md` gehört uns:** `eclipse*`-Pfad-Zeile committet. Richtung bleibt: die Punkte
+   wandern schrittweise in **Projekt-Skills**, in `AGENTS.md` steht nur der Auslöser.
+3. **langchain4j = nächstes Release**, nicht gebaut — Messwerte im „Stand"-Block oben.
+4. **Maßstab: jeder Prompt-Vorschlag muss KÜRZER machen.** Diese Runde endet **413 → 393**. Review
+   über alle vier Seiten gelaufen (CONCERNS, keine BUGs/HIGH), Befunde mit committet. Eine
+   Entscheidung steht aus: ⏳ Wortzahl-Budget „10-25" in `tool-descriptions-inventory.md` gegen
+   39-46 Wörter in `PoDelegateTool` → see open-points.md.
 
 ## Offen — nächste Schritte
 

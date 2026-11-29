@@ -80,16 +80,17 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 - **`usePluginTest` is a real boolean (hit 2026-10-25):** `eclipseRunJavaTests` rejects the string
   `"True"` with "is not convertable to java.lang.Boolean" — pass `true`.
 - **`eclipseRunJavaTests` alone is NOT evidence (corrects the 2026-10-25 "trust-free single-class"
-  claim):** the tool counts `started`, never `tests`, and prints `Tests: 0` for a class it did run
-  (2026-11-29: `ShellToolTest` → `Tests: 0`; a plugin test logged "No tests found with test runner
-  'JUnit 5'" although the class ran anyway). Proof = the JUnit history XML
-  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml`, picked by **mtime**, not
-  by name — the name carries the session start and a later run writes into the older file (measured:
-  `20261129-131047.851.xml`, mtime 13:19) — require `started>0`, `failures=0`, `errors=0`, no
-  `incomplete`. A PDE run whose history cannot be matched to the launch time counts as NOT RUN →
-  report it as not run.
-- **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more**; the manual
-  workspace approval above applies only to a NEW test class.
+  claim):** it counts `started`, never `tests`, prints `Tests: 0` for a class it did run
+  (`ShellToolTest`) and ran **one method instead of the class** with `testClassName` (2×
+  `PoDelegateToolTest` → 1 of 21, 2026-11-29). So no class or package count comes from the
+  tool: run the **full suite**, then read the JUnit history XML
+  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** — the
+  name holds only the session start, a later run writes into the older file, and the file is
+  written only at **session end** (the next launch), so right after a run it does not exist yet —
+  that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
+  `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
+- **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
+  counting run (see above)**; the manual workspace approval applies only to a NEW test class.
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
   cause `ClassNotFoundException` / unresolved-compilation failures, and stale Surefire reports under
   `target/` mislead result reading.
