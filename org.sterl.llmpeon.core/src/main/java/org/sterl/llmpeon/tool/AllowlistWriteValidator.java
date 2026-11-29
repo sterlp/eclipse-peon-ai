@@ -22,6 +22,9 @@ public class AllowlistWriteValidator implements WriteValidator {
     public void validate(String path) {
         if (path == null) throw new IllegalArgumentException("path must not be null");
         String normalized = FileUtils.normalizeSegments(path);
+        // R8: the globs are written root-anchored, so a rootless model input needs a root first —
+        // otherwise docs/modell.yml never matches */docs/* (write-path-validator.md R8).
+        if (!normalized.startsWith("/")) normalized = "/" + normalized;
         for (String glob : globs) {
             if (RegexUtils.globToPattern(glob).matcher(normalized).matches()) return;
         }

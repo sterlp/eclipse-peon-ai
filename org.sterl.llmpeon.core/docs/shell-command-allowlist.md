@@ -17,8 +17,8 @@ eine Shell hat.
 **Die Lücke, die das schließt:** Heute gibt es zwei Ebenen, und keine davon kennt das Kommando.
 `ToolPolicy` entscheidet über **Tool-Namen** (`shellRunCommand` ja/nein), der
 `ShellConfirmationProvider` fragt **den Menschen** bei jedem Aufruf. Wer `shellRunCommand` hat, darf
-heute `rm -rf ~`. Die einzige Sperre ist ein Satz im `@Tool`-Text („only for build, test and git") —
-Dokumentation, kein Schutz.
+heute `rm -rf ~`. Die einzige Sperre ist ein Satz im `@Tool`-Text („never bypass their limits via
+shell") — eine Verhaltensregel ([R6](shell-tool.md)), kein Schutz.
 
 **Abgrenzung — was das *nicht* ist:** Kein Ersatz für die Bestätigung und kein Sandbox-Konzept.
 Eine Allowlist schützt gegen den *irrenden* Agenten, nicht gegen einen feindlichen. Wer das Modell

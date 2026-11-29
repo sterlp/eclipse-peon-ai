@@ -125,7 +125,8 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
   eingekauft und wird hier benannt statt versteckt: der Decorator war nie eine Sicherheitsgrenze
   (Jon delegiert an Dev, der eine ungefilterte Shell hat), sondern eine **Rollenführung** — er hält
   Jon beim normalen Arbeiten in `docs/`. Die Antwort auf die Grenze ist die Kommando-Allowlist
-  ([shell-command-allowlist.md](shell-command-allowlist.md)), nicht der Werkzeug-Filter.
+  ([shell-command-allowlist.md](shell-command-allowlist.md)), nicht der Werkzeug-Filter. Was die Shell **fachlich** darf, steht in
+   [shell-tool.md](shell-tool.md) R6: arbeiten ja, an der Datei-Grenze vorbei nein.
 - GIVEN Jon WHEN `toolSpecifications` THEN `shellRunCommand` und
   `readOperationSystemInformation` sichtbar
 - GIVEN Jon und ein Sklave WHEN beide ihr ShellTool holen THEN ist es **dasselbe Objekt**

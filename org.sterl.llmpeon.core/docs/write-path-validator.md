@@ -196,6 +196,13 @@ config-Datei per Hand um eine Zeile zu verbessern ist PO-Arbeit, kein Feature-Au
 überschriebene Build-Datei ist teurer als eine Ablehnung, die Jon aufhalten lässt. **WEIL** Jon diese
 Dateien ohnehin nicht schreibt, kostet die Grenze ihn nichts und sichert nur den teuren Fall.
 
+**Wurzellose Pfade zählen wie qualifizierte.** `docs/modell.yml` ist derselbe Bereich wie
+`llmpeon-parent/docs/modell.yml` — die Muster müssen beide treffen, weil das Modell beides liefert.
+Der Vergleich zieht deshalb vor den normalisierten Pfad eine Wurzel, wenn keine gesetzt ist.
+**WEIL** die Alternative ein zusätzlicher Satz Muster wäre, der dasselbe erklärt, und ein still
+abgelehnter erlaubter Pfad Jon auf Arbeit schickt, die er erledigen dürfte. Traversal bleibt dabei
+ehrlich: `a/docs/../../Foo.java` wird zu `/Foo.java` und bleibt abgelehnt.
+
 Der Prompt-Text (`JON_PATH_SCOPE_PROMPT`) nennt dieselben Bereiche in einem Satz und kommt weiterhin aus
 dem Validator selbst (R6).
 
@@ -212,10 +219,23 @@ Then wird jeder dieser Pfade abgelehnt
   And die Ablehnung nennt die erlaubten Bereiche
 ```
 
+#### UC-WPV-4 — jonWritesRootRelativeSettingsToo ❌
+
+```gherkin
+Given der Validator "DOCS"
+When er die Pfade "docs/modell.yml", ".peon/commands/build.yml", ".agents/skills/build/SKILL.md" und ".github/workflows/ci.yml" prüft
+Then werden alle vier Pfade zugelassen
+
+Given derselbe Validator
+When er die Pfade "build.properties", ".github/deploy.sh" und "src/main/java/Foo.java" prüft
+Then wird jeder dieser Pfade abgelehnt
+```
+
 ## Notes
 
 - Same mechanism for disk and Eclipse: both validate the **normalized** model-supplied path string, so the
   check is project-agnostic (no `IProject` needed to decide "allowed or not"). Root-based validators
   additionally check the **real** location (R7).
-- Glob base nuance (from ADR-0022): matched against the normalized path, `*/docs/*` covers `docs` at depth,
-  `*` spans separators; further base refinement when the pattern set becomes configurable.
+- Glob base nuance (from ADR-0022): matched against the normalized path **with a root ensured** (R8),
+  so `*/docs/*` covers `docs` at depth *and* at the repo root; `*` spans separators. Further base
+  refinement when the pattern set becomes configurable.

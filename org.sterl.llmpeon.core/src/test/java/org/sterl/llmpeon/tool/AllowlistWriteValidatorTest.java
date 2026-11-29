@@ -96,6 +96,24 @@ class AllowlistWriteValidatorTest {
         }
     }
 
+    // UC-WPV-4
+    @Test
+    void jonWritesRootRelativeSettingsToo() {
+        // R8: rootless input is the same area as the qualified one — a root is ensured before matching.
+        for (var allowed : List.of("docs/modell.yml",
+                ".peon/commands/build.yml",
+                ".agents/skills/build/SKILL.md",
+                ".github/workflows/ci.yml")) {
+            assertDoesNotThrow(() -> docs.validate(allowed), allowed + " must be writable (R8)");
+        }
+        // rootless must not become a blanket yes: these stay outside the scope
+        for (var denied : List.of("build.properties", ".github/deploy.sh", "src/main/java/Foo.java")) {
+            var ex = assertThrows(IllegalArgumentException.class, () -> docs.validate(denied),
+                    denied + " must stay denied (R8)");
+            assertTrue(ex.getMessage().contains("Write denied"), denied);
+        }
+    }
+
     @Test
     void allowAll_allows_everything() {
         assertDoesNotThrow(() -> WriteValidator.ALLOW_ALL.validate("anything/at/all.bin"));

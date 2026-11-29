@@ -1,8 +1,9 @@
 # Shell Tool
 
-Read-only diagnostic shell (`mvn`, `git`, `npm`, …) — **nicht** für File I/O (Read/Write-Tools
-dafür). Output-Kontrolle (Char-Cap, Filter) macht das Tool selbst, nicht Shell-Pipes
-(`| tail`, `| grep` im Command sind die Umwege, die bei Timeout den Buffer verlieren).
+Diagnostik- und Arbeits-Shell (`mvn`, `git`, `npm`, `grep`, `wc`, `sed`, `tee`, …) — Dateien lesen und
+schreiben aber immer über die Read-/Write-Tools (**R6**). Output-Kontrolle (Char-Cap, Filter) macht
+das Tool selbst, nicht Shell-Pipes (`| tail`, `| grep` im Command sind die Umwege, die bei Timeout den
+Buffer verlieren).
 
 **2026-10-17 (Output-Trim-Service Slice 1):** `tailLines` → `maxChars` (Clean Break), Kürzung
 über die geteilte Komponente `OutputTrim` (core/shared) — Details:
@@ -171,6 +172,36 @@ GIVEN ein Command mit async=true
 WHEN shellRunCommand aufgerufen wird
 THEN kehrt der Aufruf sofort mit der Job-ID zurück
 AND der Prozess läuft weiter
+```
+
+### R6 — Die Shell arbeitet, aber umgeht keine Datei-Grenzen (🚧 in design, Paul 2026-11-29)
+
+Die Shell ist ein **Arbeitswerkzeug**, nicht nur Diagnose: Was einem `grep`, `sed`, `tee`, `find`,
+`wc` oder `git` die Arbeit abnimmt, gehört in die Shell — ein Umweg über ein eigenes Werkzeug für
+jede Messung erzeugt mehr Tools und mehr Stellen, die altern.
+
+Die Grenze liegt beim **Inhalt von Dateien**: Lesen und Schreiben läuft über die Read-/Write-Tools.
+Die Shell wird nicht benutzt, um deren Grenzen zu umgehen — weder den Schreib-Scope eines Agenten
+noch das, was ein Read-Tool bewusst nicht zeigt. **WEIL** diese Grenzen die einzige Stelle sind, an
+der das System weiß, wer was schreiben darf: was an ihr vorbei über ein Kommando geschrieben wird,
+ist nirgends entschieden und taucht in keiner Doku wieder auf.
+
+Das ist ein **Verhalten, keine Technik**: kein Filter, der `echo > file.java` blockiert. Wer eine
+harte Grenze will, baut die Kommando-Allowlist
+([shell-command-allowlist.md](shell-command-allowlist.md)) — die ist bewusst ein eigener,
+zurückgestellter Zyklus. Der Werkzeug-Filter regelt das nicht (R-TF-5,
+[agent-tool-filter.md](agent-tool-filter.md)).
+
+```gherkin
+Given ein Agent braucht eine Zahl oder eine Fundstelle
+When ein Shell-Kommando sie direkt liefert
+Then nutzt er die Shell
+  And er delegiert die Messung nicht
+
+Given ein Agent will den Inhalt einer Datei ändern
+When ihm die Write-Tools den Pfad verwehren
+Then nutzt er nicht die Shell als Umweg
+  And er meldet die blockierte Stelle
 ```
 
 ## Notes

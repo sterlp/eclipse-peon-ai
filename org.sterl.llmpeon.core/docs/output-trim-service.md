@@ -36,8 +36,9 @@ Ausgabegrenze ein Bug, kein Erziehungsproblem.
    in den `OutputTrim`-Konstanten (`DEFAULT_MAX_CHARS`, `MAX_LINE_CHARS`); kein `MAX_OUTPUT_CHARS`
    im Code (0 Referenzen — die SOLL-Formulierung „umbenennen" traf den Mechanismus nicht).
 7. **Reader begrenzen**: ab der Zeichengrenze nur Kopf+Ende puffern (Ringpuffer), nicht alles im Heap.
-8. **Tool-Beschreibung schärfen**: „Nur für Build, Test und git. Dateien lesen/suchen → Read/Grep-Tools
-   — Ausgabe wird ab N Zeichen gekürzt."
+8. **Tool-Beschreibung schärfen**: der `@Tool`-Text weist Lesen/Schreiben den Datei-Tools zu und
+   verbietet den Umweg über die Shell — Fachregel und Wortlaut an einem Ort
+   ([R6](shell-tool.md)), die Kürzung nennt die Ausgabe selbst.
 9. Slice 2 = [temp-file-tool.md](temp-file-tool.md) (volle Ausgabe erreichbar machen) → danach
    Cap-Nachschärfung; Migration von Read (Clamp) bleibt eigenes Inkrement.
 

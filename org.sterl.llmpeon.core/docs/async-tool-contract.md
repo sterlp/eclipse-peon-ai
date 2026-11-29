@@ -254,6 +254,7 @@ Then nennt der Rückgabewert nur die fertige Job-ID und ihren Zustand
 
 ## Ablauf
 
+```mermaid
 sequenceDiagram
     participant M as Modell
     participant L as ToolService.executeLoop
@@ -268,28 +269,11 @@ sequenceDiagram
     M->>L: finale Antwort (ohne Tool-Calls)
     L->>T: isBusy()
     T-->>L: shell-7 läuft, last update 2m ago
-    L->>T: awaitResult()
+    L->>T: wait()
     Note over T: Ablauf des Wartens:<br/>Shell killt und liefert Partial,<br/>Agent wartet auf seine Antwort
     T->>K: Ergebnis parken (shell-7)
     L->>K: alles abholen
     K-->>L: [shell-7]
-    L->>L: Ergebnis + "Antwort nicht zugestellt" in die Memory
-    L->>M: erneut fragen
-    M-->>L: angepasste finale Antwort
-sequenceDiagram
-    participant M as Modell
-    participant L as ToolService.executeLoop
-    participant T as Async-Tool
-    M->>L: startet async Job
-    L->>T: start
-    T-->>L: "gestartet"
-    L-->>M: Tool-Result
-    M->>L: finale Antwort (ohne Tool-Calls)
-    L->>T: isBusy()
-    T-->>L: arbeitet noch
-    L->>T: wait()
-    Note over T: Ablauf des Wartens:<br/>Shell killt und liefert Partial,<br/>Agent wartet auf seine Antwort
-    T-->>L: Ergebnis
     L->>L: Ergebnis + "Antwort nicht zugestellt" in die Memory
     L->>M: erneut fragen
     M-->>L: angepasste finale Antwort
