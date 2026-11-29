@@ -65,3 +65,6 @@ Module guides (read when working in one):
   fragment — no error either way. Read the changed range back (plus a `grep -c` duplicate check);
   for larger rewrites prefer writing the whole file.
 - Shell is for read-only diagnosis (`xxd`, `file`, `wc`), never for file I/O.
+- **`eclipse*` tools take workspace paths (`/project/…`), never a disk path.** An absolute
+  `/Users/…` passed to `eclipseWriteFile` reports *success* and creates a phantom `Users/…` folder
+  inside the project, leaving the intended file untouched (hit 2026-11-29). Disk paths → `disk*` tools.
