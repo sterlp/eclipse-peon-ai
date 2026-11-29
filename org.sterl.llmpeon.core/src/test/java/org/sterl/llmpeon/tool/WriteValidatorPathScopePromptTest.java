@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +32,31 @@ class WriteValidatorPathScopePromptTest {
     }
 
     @Test
-    void docsValidatorKeepsTheKnownText() {
-        assertThat(WriteValidator.DOCS.pathScopePrompt())
-                .isEqualTo(WriteValidator.JON_PATH_SCOPE_PROMPT);
+    void docsPromptNamesEveryPatternAndNoOther() {
+        var globs = ((AllowlistWriteValidator) WriteValidator.DOCS).globs();
+
+        // the pattern list is the measure, not the wording: a pattern the prompt does not name fails
+        // here, and so does an area the prompt promises without a pattern behind it (R6)
+        assertThat(areasOf(quotedTokens(WriteValidator.DOCS.pathScopePrompt())))
+                .containsExactlyInAnyOrderElementsOf(areasOf(globs));
+    }
+
+    /** The backtick-quoted tokens of a scope text — how its areas are named to the agent. */
+    private static List<String> quotedTokens(String text) {
+        var matcher = Pattern.compile("`([^`]+)`").matcher(text);
+        var quoted = new ArrayList<String>();
+        while (matcher.find()) quoted.add(matcher.group(1));
+        return quoted;
+    }
+
+    /** Pattern or quoted token reduced to its distinguishing areas — a docs glob yields
+     *  {@code docs}, {@code *.yml} yields {@code .yml}, so both sides of R6 compare on one token set. */
+    private static List<String> areasOf(Collection<String> parts) {
+        return parts.stream()
+                .flatMap(part -> Arrays.stream(part.split("[*/]")))
+                .filter(part -> !part.isBlank())
+                .distinct()
+                .toList();
     }
 
     @Test

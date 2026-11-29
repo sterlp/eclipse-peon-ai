@@ -26,8 +26,10 @@ po (Jon):
 2. **disk-Gate:** `updateActiveDiskTools` togglet beide Registries mit derselben Konfiguration
    (`diskToolsEnabled`). Kein zweiter Schalter, keine Inheritance-Diskussion.
 
-Jons Write-Validator (R3: `*/docs/*` + `*.md`) gilt am Choke-Point unverändert — auch für
-disk-Writes; damit bleibt die Schreibfläche von Jon auch mit disk-Tools auf Docs begrenzt.
+Jons Write-Validator (R3; Scope: R8 in
+[write-path-validator.md](../../org.sterl.llmpeon.core/docs/write-path-validator.md)) gilt am
+Choke-Point unverändert — auch für disk-Writes; damit bleibt Jons Schreibfläche auch mit disk-Tools auf
+seinen Scope begrenzt.
 
 ## Consequences
 

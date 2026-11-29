@@ -97,8 +97,12 @@ genannte Timeout-Frist.
 * Die **abgelehnte Bestätigung** zählt mit: auch „ich habe nicht ausgeführt" ist eine Antwort mit
   einer Dauer, und das Modell soll sehen, dass hier keine Zeit verbraucht wurde.
 * Der Wortlaut der bestehenden Pfade bleibt **unverändert** — es kommt nur das Suffix hinzu.
+* Die **Ausnahme** bei ungültigem Arbeitsverzeichnis ist kein Ausgang im Sinn dieser Regel: das Tool gibt
+  nichts zurück, der Fehler erscheint als Tool-Fehler — ohne Suffix, ohne Dauer.
+* **Genau ein** Suffix pro Antwort: ein zweites `(Ns, HH:mm)` im Body ist ein Verstoß, auch wenn die
+  letzte Zeile stimmt.
 
-#### UC-TD-5: Jeder Ausgang trägt Dauer und Uhrzeit
+#### UC-TD-5: Jeder Ausgang trägt Dauer und Uhrzeit ✅
 
 ```gherkin
 Given ein Shell-Aufruf endet mit einem Fehler, einer Unterbrechung oder einer abgelehnten Bestätigung

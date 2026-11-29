@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class AllowlistWriteValidatorTest {
 
-    final WriteValidator docs = WriteValidator.DOCS;
+    final AllowlistWriteValidator docs = (AllowlistWriteValidator) WriteValidator.DOCS;
 
     @Test
     void allows_markdown_in_docs() {
@@ -76,7 +76,8 @@ class AllowlistWriteValidatorTest {
                 "homepage/src/setup/intro.mdx",
                 "notizen.txt",
                 "/home/x/.peon/commands/build.yml",
-                "llmpeon-parent/.agents/skills/build/SKILL.md")) {
+                "llmpeon-parent/.agents/skills/build/SKILL.md",
+                "llmpeon-parent/.github/workflows/release.yml")) {
             assertDoesNotThrow(() -> docs.validate(allowed), allowed + " must be writable (R8)");
         }
         for (var denied : List.of("llmpeon-parent/build.properties",
@@ -84,9 +85,14 @@ class AllowlistWriteValidatorTest {
                 "llmpeon-parent/.github/deploy.sh")) {
             var ex = assertThrows(IllegalArgumentException.class, () -> docs.validate(denied),
                     denied + " is a build file and must stay denied (R8)");
-            assertTrue(ex.getMessage().contains("Write denied"), denied);
-            assertTrue(ex.getMessage().contains("*/docs/*"),
-                    "the rejection must name the allowed areas, was: " + ex.getMessage());
+            var message = ex.getMessage();
+            assertTrue(message.contains("Write denied"), denied);
+            // the rejection names the allowed areas — measured against the pattern list itself, so
+            // no pattern wording is pinned (UC-WPV-3: "die Ablehnung nennt die erlaubten Bereiche")
+            for (var glob : docs.globs()) {
+                assertTrue(message.contains(glob),
+                        "the rejection must name the allowed area " + glob + ", was: " + message);
+            }
         }
     }
 

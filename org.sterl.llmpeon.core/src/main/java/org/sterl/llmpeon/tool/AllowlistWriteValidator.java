@@ -30,10 +30,15 @@ public class AllowlistWriteValidator implements WriteValidator {
                 + ". You may only write to " + globs + ".");
     }
 
+    /** The pattern list as given — the measure the prompt text is checked against (R6 drift test). */
+    public List<String> globs() {
+        return globs;
+    }
+
     /**
-     * Word-for-word the scope Jon's prompt has always carried ({@code DOCS} is this class's only
-     * construction site in the repo), so his prompt stays byte-identical while the wording now comes
-     * from the enforcer rather than a constant the agent quotes.
+     * R6 (org.sterl.llmpeon.core/docs/write-path-validator.md): whoever enforces the scope also words
+     * it. The text has to name every area of {@link #globs()} — the drift test in
+     * {@code WriteValidatorPathScopePromptTest} holds both sides together.
      */
     @Override
     public String pathScopePrompt() {

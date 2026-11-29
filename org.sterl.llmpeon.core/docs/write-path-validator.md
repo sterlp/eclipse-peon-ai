@@ -43,8 +43,9 @@ model better than a wrapping decorator.
   it calls `validateWrite(path)` at the top of each write method (write/edit/replace/insert/delete, and
   both paths of rename). Read tools are never gated.
 - Allowed patterns are also stated in Jon's system prompt so he self-restricts — **der Text kommt aus
-  dem Validator** (R6), nie aus einer zweiten Konstante; die Muster selbst werden später
-  benutzer-editierbar.
+  dem Validator** (R6): Wortlaut und Muster liegen in derselben Klasse, und ein **Drift-Test** hält jedes
+  Muster der Liste im Text fest — ein Muster, das der Prompt nicht nennt, macht rot. Die Muster selbst
+  werden später benutzer-editierbar.
 - **Fehler-Transport (R5):** Das Ergebnis eines UI-Thread-Aufrufs wird über den geteilten Helfer
   `EclipseUtil.await(future, timeout, what)` entpackt — `ExecutionException`/`CompletionException`
   werden auf die echte Ursache zurückgeführt und diese wird weitergeworfen. Nur ein echtes
@@ -131,12 +132,15 @@ die Factory erlaubt den Projekt-Root, der Prompt behauptet „nur `docs/`" — d
 selbst dort ein, wo er schreiben dürfte.
 
 `WriteValidator` trägt dafür `String pathScopePrompt()` (Default: leer). `DOCS` liefert den Scope-Text
-(`JON_PATH_SCOPE_PROMPT`, Wortlaut zu R8), `DENY_ALL` sagt „nur lesen", `DynamicRootsWriteValidator`
+(`JON_PATH_SCOPE_PROMPT`, Wortlaut zu R8) — **Text und Musterliste liegen in derselben Klasse**, damit
+beides zusammen gepflegt wird. `DENY_ALL` sagt „nur lesen", `DynamicRootsWriteValidator`
 nennt seine Roots zur Prompt-Zeit aus derselben Quelle wie `validate`. `AiPoAgent.getSystemPrompt()` fügt
 **nur noch** `getWriteValidator().pathScopePrompt()` ein.
 
 * GIVEN ein Agent mit `DOCS` WHEN sein System-Prompt gebaut wird THEN enthält er den docs-Text und
   keinen anderen Scope.
+* GIVEN ein Muster in `DOCS`, das der Scope-Text nicht nennt WHEN der Drift-Test die Musterliste durchläuft
+  THEN wird er rot — die Liste darf nicht wachsen, ohne dass Jon es im Prompt erfährt.
 * GIVEN ein Agent mit `DynamicRootsWriteValidator` auf zwei Roots WHEN sein System-Prompt gebaut wird
   THEN nennt er genau diese zwei Roots — Prompt und Prüfung sind derselbe Stand.
 * GIVEN ein Agent, dessen Validator keinen Scope formuliert (Default `ALLOW_ALL`) WHEN sein Prompt
@@ -199,8 +203,8 @@ dem Validator selbst (R6).
 
 ```gherkin
 Given der Validator "DOCS"
-When er die Pfade "llmpeon-parent/docs/modell.yml", "homepage/src/setup/intro.mdx", "notizen.txt", "/home/x/.peon/commands/build.yml" und "llmpeon-parent/.agents/skills/build/SKILL.md" prüft
-Then werden alle fünf Pfade zugelassen
+When er die Pfade "llmpeon-parent/docs/modell.yml", "homepage/src/setup/intro.mdx", "notizen.txt", "/home/x/.peon/commands/build.yml", "llmpeon-parent/.agents/skills/build/SKILL.md" und "llmpeon-parent/.github/workflows/release.yml" prüft
+Then werden alle sechs Pfade zugelassen
 
 Given derselbe Validator
 When er die Pfade "llmpeon-parent/build.properties", "llmpeon-parent/OSGI-INF/l10n/bundle.properties" und "llmpeon-parent/.github/deploy.sh" prüft

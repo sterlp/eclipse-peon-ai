@@ -23,9 +23,10 @@ import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.WriteValidator;
 
 /**
- * Jon — a docs-owning agent. Reads freely, writes only under docs/ (via
- * {@link WriteValidator#DOCS}). Unlike {@link AiPlanAgent} he keeps the edit tools (the validator, not
- * a tool filter, scopes him). Uses his own {@link AgentConfig} for provider/model/think.
+ * Jon — a docs-owning agent. Reads freely; his writes are scoped by {@link WriteValidator#DOCS}
+ * (scope: org.sterl.llmpeon.core/docs/write-path-validator.md R8 — not restated here). Unlike
+ * {@link AiPlanAgent} he keeps the edit tools (the validator, not a tool filter, scopes him).
+ * Uses his own {@link AgentConfig} for provider/model/think.
  */
 public class AiPoAgent extends AbstractAgent {
     

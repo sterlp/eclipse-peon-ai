@@ -24,6 +24,15 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   without asking, `Always Required` asks him too.
   (`llmpeon`, [org.sterl.llmpeon.core/docs/agent-tool-filter.md](org.sterl.llmpeon.core/docs/agent-tool-filter.md)
   R-TF-5, [homepage/src/setup/peon-po.md](homepage/src/setup/peon-po.md))
+- **Jon writes his docs *and* his settings.** His write scope was a `docs/` folder plus `*.md`; now every
+  `*.md`, `*.mdx` and `*.txt` is prose he owns, and so are the places settings live — `.peon/`,
+  `.agents/` and the GitHub workflows (`.yml` / `.yaml`). A one-line change in a config file no longer
+  needs a trip through the team. Build and bundle files stay off-limits (`build.properties`,
+  `OSGI-INF/l10n/*.properties`, `releng/`): a silently rewritten build file is the expensive mistake, and
+  Jon was never the one writing it. His system prompt names exactly this scope — same source as the list
+  that enforces it, and a test goes red if the two ever part.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/write-path-validator.md](org.sterl.llmpeon.core/docs/write-path-validator.md)
+  R8)
 - **Jon's delegation rule is now context arithmetic.** A single call he can answer himself is his
   own; anything that reads, searches, builds or rewrites across many files is delegated — the team
   carries its own context, and his stays free for the goal and the conversation.

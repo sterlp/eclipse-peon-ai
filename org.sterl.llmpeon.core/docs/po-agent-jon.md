@@ -16,7 +16,7 @@ lifting. A question he cannot answer from the docs he **escalates to the user** 
 This story is the design; rules are marked **✅** where built, **❌** where still backlog.
 
 **100 % additive.** Jon only *adds* — a new agent, the `poagent` delegate tools, the slave-side
-completion signals (`planComplete` / `planImplemented`) and the write-allowlist decorator. It changes
+completion signals (`planComplete` / `planImplemented`) and the write-path validator. It changes
 **nothing** in the standalone Plan / Dev /
 Scaffold agents or in today's button handoff. Jon lives in the **`core`** module and is therefore
 **fully testable in core** with the headless disk tools; the Eclipse plugin only **injects the
@@ -371,8 +371,8 @@ Historische Namen `jonCreateDevPlan`/`jonAskQuestion`/`jonAskDev` → heute
 - `SearchAgentTool` — one-shot, **stateless** discovery (unchanged). Complements `jonAskQuestion`,
   which reuses Plan's **warm** project context instead of starting cold.
 - **Injected** file tools — Jon gets **no bespoke docs tools**: the **disk** read/write tools in core
-  (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool is wrapped
-  in the **write-path-allowlist decorator** (R3); reads pass through.
+  (and tests), the **Eclipse-workspace** read/write tools in the plugin. Each **write** tool vets the
+  target path through **Jons write validator** (R3); reads pass through.
 
 No plan* tools on Jon himself — `compactSession` **is** available to him, because a PO cycle that steers
 several builds runs long; writing is bounded by the allowlist, not by a custom tool.
@@ -382,7 +382,7 @@ several builds runs long; writing is bounded by the allowlist, not by a custom t
 **BDD:**
 ```
 GIVEN the user switches to Jon
-THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools wrapped in the write-allowlist decorator
+THEN the ToolService has jonCreateDevPlan, jonAskQuestion, jonAskDev, SearchAgentTool and the standard write tools, their target paths vetted by Jons write validator
 AND shellRunCommand is available from the shared tool service
 AND no plan* tools are available
 ```
@@ -942,7 +942,8 @@ shared **und** po:
    Allowlist heißt „alle" und `getToolNameFilter` deckt MCP-Namen ab.
 2. **disk-Gate:** `updateActiveDiskTools` togglet die disk-Familie an **beiden** Registries
    (gleiche Konfiguration `diskToolsEnabled`, Clean Break, kein zweiter Schalter). Jon's
-   Write-Validator (R3, `*/docs/*` + `*.md`) gilt am Choke-Point unverändert — auch für disk-Writes.
+   Write-Validator (R3, scope: [write-path-validator.md](write-path-validator.md) R8) gilt am
+   Choke-Point unverändert — auch für disk-Writes.
 
 **WEIL:** Ein Agent, dessen Registry die User-Konfiguration (MCP-Server, disk-Gate) still ignoriert,
 handelt auf der Überzeugung „Tool existiert nicht" — dieselbe teuerste Fehlerklasse wie ein
@@ -959,7 +960,7 @@ GIVEN diskToolsEnabled = false
 WHEN Jons toolSpecifications gebaut werden
 THEN keine disk*-Tools
 AND WHEN diskToolsEnabled = true gesetzt wird, THEN enthält Jons Set die disk*-Familie
-AND ein disk-Write außerhalb von */docs/* + *.md wird weiterhin vom Write-Validator rejected
+AND ein disk-Write außerhalb von Jons Scope (write-path-validator.md R8) wird weiterhin vom Write-Validator rejected
 ```
 → Tests je Richtung (Connect/Disconnect, Toggle on/off) gegen die po-Registry.
 
@@ -993,9 +994,9 @@ AND ein disk-Write außerhalb von */docs/* + *.md wird weiterhin vom Write-Valid
   poagent delegate tools with `planComplete` / `planImplemented` completion signals (vs. the one-shot button handoff).
 - [ADR-0021](../../docs/adr/0021-po-slave-lifecycle-jit-compaction.md) — team member lifecycle (eager persistent
   singletons) & just-in-time compaction with standing-order survival.
-- [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md) — no bespoke Jon tools; the existing write
-  tools are wrapped in a write-path-allowlist decorator driven by a comma-separated glob config
-  (default `*/docs/*`).
+- [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md) — no bespoke Jon tools: the existing
+  write tools enforce an **agent-provided validator**. First form was a decorator with a glob config;
+  that part is superseded by [write-path-validator.md](write-path-validator.md).
 
 Related: [Plan & Dev Agent](plan-dev-agent-design.md) — the standalone plan→dev handoff Jon builds on;
 [Scaffold Agent](scaffold-agent.md) — the built-in-agent-with-own-ToolService pattern Jon reuses.

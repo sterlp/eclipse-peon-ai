@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,13 @@ class ShellToolTest {
 
     private static List<String> linesOf(String result) {
         return result.lines().toList();
+    }
+
+    /** R-TD-6: exactly one <code>(Ns, HH:mm)</code> suffix per answer — a second one in the body is a
+     *  violation even when the last line is correct. */
+    private static void assertSingleStatsSuffix(String result) {
+        var found = Pattern.compile("\\(\\d+s, \\d{2}:\\d{2}\\)").matcher(result).results().count();
+        assertEquals(1, found, "the stats suffix must appear exactly once, found " + found + " in: " + result);
     }
 
     /** prints the current working directory */
@@ -492,6 +500,7 @@ class ShellToolTest {
                     "body must contain the error message, got: " + result);
             assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
                     "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
+            assertSingleStatsSuffix(result);
         }
     }
 
@@ -528,6 +537,7 @@ class ShellToolTest {
                     "body must contain the output so far section, got: " + result);
             assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
                     "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
+            assertSingleStatsSuffix(result);
 
             assertTrue(Thread.interrupted(), "interrupt flag must be set after the call");
         } finally {
@@ -570,6 +580,7 @@ class ShellToolTest {
             // the stats suffix must measure the FULL duration (30s confirmation + 2s execution)
             assertEquals("(32s, 13:32)", lines.get(lines.size() - 1),
                     "last line must be stats suffix with total duration (32s), got: " + lines.get(lines.size() - 1));
+            assertSingleStatsSuffix(result);
         }
     }
 
