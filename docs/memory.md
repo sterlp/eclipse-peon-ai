@@ -18,11 +18,15 @@
   **je UC**, Regeln ohne UC nach dem Nachweis, den sie selbst verlangen" (GLEICHKLINGEND auch
   „Regel-zu-Test-Abdeckung" → „UC-zu-Test-Abdeckung" im reviewPlanAgent-Punkt — von Jon mitgezogen, Paul
   nur gemeldet) und Autonomie-Skip „von ❌ auf 🚧" statt „zurück auf 🚧".
-- **Offen, wartet auf Paul:** `po-delegation.md:23-51` (Werkzeugliste) in die `@Tool`-Beschreibungen von
-  `PoDelegateTool` portieren — Jons Empfehlung: **Vertrag ja, Rolle nein** (Tool-Texte gelten für jeden
-  Empfänger des Tools, nicht nur für Jon; Tokens spart der Tausch nicht).
-  `doc-method.md` gilt unverändert auch für **Paco** (Architektur-Doc + ADR jetzt dort).
-  Vorschläge: `proposals/po-prompt-2026-11-29.md` (uncommittet).
+- **Werkzeugvertrag portiert (Paul 17:55 freigegeben, gebaut):** die Werkzeugliste aus
+  `po-delegation.md` (alt :23-51) ist raus; `planWithPlanAgent`, `reviewPlanAgent`, `askDev` und
+  `buildWithDev` tragen den Vertrag jetzt in ihren `@Tool`-Descriptions — **Vertrag ans Werkzeug,
+  Rolle im Prompt**, weil ein Tool-Text jeden Empfänger trifft (Tokens spart der Tausch nicht).
+  Im Playbook bleiben vier eigene Punkte: Rückfragen aus den Docs · Zweitmeinung Architektur ·
+  Docs zuerst dann Dev · hasPlan liefert den Pfad → planRead. Nebenbei behoben: `compactPlan`/
+  `compactDev` warben für die Phantom-Werkzeuge `resetPlan`/`resetDev` (ADR-0021 nachgezogen).
+  Bilanz der Prompt-Runde: **413 → 393 Zeilen** (po-delegation 172→153, doc-method 146→145, po.md 95).
+  `doc-method.md` gilt weiter auch für **Paco**. Vorschläge: `proposals/po-prompt-2026-11-29.md`.
 - **langchain4j-Bump, gemessen, nicht gebaut:** IST `1.23.0` / `1.23.0-beta33`, Anker = **nur**
   `pom.xml:14-15`. Central-live `<release>1.24.1</release>`, MCP-Ast `1.24.1-beta34` — **eine 2.x-Linie
   gibt es nicht**. Target-Platform enthält langchain4j nicht, MANIFEST keine Range,
@@ -70,6 +74,26 @@
   sonst Schein-`VERWAIST`.
 - **Uncommitted mit Absicht:** `docs/memory.md` (diese Datei), Root-`AGENTS.md` (Pauls Zeile zu
   `eclipse*`-Pfaden). Pauls `po-delegation.md`/`po.md`-Umbau ist seit `5507d910` **committet**.
+
+## Paul 2026-11-29 17:55 — vier Ansagen, Stand vor dem Release
+
+1. **Freigegeben:** die Werkzeugliste aus `po-delegation.md` (`:23-51`) in die `@Tool`-Descriptions von
+   `PoDelegateTool` portieren und die Descriptions dabei verbessern. Jons Schnitt: **Vertrag an das
+   Werkzeug, Rolle im Prompt** (`:6-13` Rollen-Grenze, `:15-21` „Delegieren oder selbst messen",
+   `:46-47` Themenwechsel, Autonomie-/Zweitmeinungs-Halbsätze bleiben). Review-Abschnitt a)-c),
+   Triage und Mutations-Check bleiben ebenfalls im Prompt — sie beschreiben Jons Vorgehen, nicht das
+   Werkzeug. Erwarteter Gewinn ~18 Zeilen.
+2. **Root-`AGENTS.md` gehört uns** (Paul): Alles unter „## Working agreements that cost us the most to
+   learn" ist von Jon bzw. seinen Agenten — pflegen und committen erlaubt. Richtung: die Punkte wandern
+   schrittweise in **Projekt-Skills**, in `AGENTS.md` bleibt der Auslöser („X → Skill y"). Steht so
+   bereits in `po-delegation.md` Retro. Die ausstehende Zeile zu `eclipse*`-Pfaden damit in den Merge.
+3. **langchain4j 1.24.1 + 1.24.1-beta34 = nächstes Release**, nicht jetzt. Messwerte stehen im
+   „Stand"-Block oben (Anker `pom.xml:14-15`, Target-Platform leer, `includeAllDependencies=false`,
+   Falle = `lib/` → `Bundle-ClassPath` + `build.properties`).
+4. **Maßstab für alle künftigen Prompt-Vorschläge (Paul): jeder Vorschlag muss KÜRZER machen.**
+   P6 kostet eine Zeile, P7 ist neutral — beides wird nachgeschärft, P1-P5 werden auf Rest-Kürzung
+   abgeklopft. Vor dem Release: Review der eigenen Prompt-Änderungen (Klarheit? Skills? Dupletten aus
+   `PoDelegateTool` im Prompt? docs + memory clean?).
 
 ## Offen — nächste Schritte
 

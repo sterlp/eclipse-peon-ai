@@ -100,7 +100,7 @@ public class PoDelegateTool extends AbstractTool {
         reportAction(plan, "reset");
     }
     
-    @Tool("Compact Plan — the SAME task continues but the history got long. Keeps the gist, frees context. Use resetPlan instead when the next task is unrelated.")
+    @Tool("Compact Plan — the SAME task continues but the history got long. Keeps the gist, frees context. Use clearPlan instead when the next task is unrelated.")
     public String compactPlan() {
         return compact(plan);
     }
@@ -108,7 +108,7 @@ public class PoDelegateTool extends AbstractTool {
     @Tool(name = PoDelegateTool.PLAN_WITH_PLAN_AGENT, 
             value = "Have your Plan team member write/refine the plan into "
             + PeonPaths.PLAN_FILE
-            + " with the plan tools (can only write a plan file), it plans continuously and asks you if something is unclear. Returns the team member's reply.")
+            + " with the plan tools — he writes only that plan file, never code or docs, plans continuously and asks you if something is unclear. Returns the team member's reply.")
     public String planWithPlanAgent(@P(name = "prompt") String prompt) {
         var orders = new LinkedList<>(ordersFor.apply(plan));
         orders.add(new SimpleContextItem("Plan instructions", PLAN_WRITE_LOOP));
@@ -118,7 +118,8 @@ public class PoDelegateTool extends AbstractTool {
     @Tool(name = PoDelegateTool.REVIEW_PLAN_AGENT,
             value = "Review team member reviews a plan's implementation. "
                   + "Pass planPath (" + PeonPaths.PLAN_FILE + ") to set the plan — stays sticky across calls. "
-                  + "Omit to reuse the last plan. Use for review questions, feedback, or approval.")
+                  + "Omit to reuse the last plan. "
+                  + "Name the feature-doc paths too: he compares plan, code and docs and reports deviations with a verdict (ACCEPTED/CONCERNS/REJECTED) without fixing anything.")
     public String reviewPlanAgent(@P(name = "prompt") String prompt,
             @P(name = "planPath", required = false) String planPath) {
         if (StringUtil.hasValue(planPath)) this.planPath = planPath.trim(); // sticky across calls
@@ -141,13 +142,13 @@ public class PoDelegateTool extends AbstractTool {
         return compact(review);
     }
 
-    @Tool(name = PoDelegateTool.ASK_DEV, value = "Ask your Dev team member a direct question about the code or its progress — no build is triggered. Use buildWithDev to make it implement the plan. Returns the team member's reply.")
+    @Tool(name = PoDelegateTool.ASK_DEV, value = "Ask your Dev team member a direct question about the code or its progress — no build is triggered. For a small, self-contained change he may write directly; once several files or new behaviour are involved, plan it first with planWithPlanAgent. Returns the team member's reply.")
     public String askDev(@P(name = "prompt") String prompt) {
         return dispatch(dev, prompt, ordersFor.apply(dev));
     }
 
     @Tool(name = PoDelegateTool.BUILD_WITH_DEV, 
-            value = "Have your Dev team member implement the released plan, increment by increment. Pass planPath (" 
+            value = "Have your Dev team member implement the released plan, increment by increment — only what you released, never more or less. Pass planPath (" 
                     + PeonPaths.PLAN_FILE
                     + ") — it stays sticky as a standing order so it survives the team member's compaction. Returns the team member's reply.")
     public String buildWithDev(@P(name = "prompt") String prompt,
@@ -173,7 +174,7 @@ public class PoDelegateTool extends AbstractTool {
         reportAction(dev, "reset");
     }
     
-    @Tool("Compact Dev — the SAME task continues but the history got long. Keeps the gist, frees context. Use resetDev instead when the next task is unrelated.")
+    @Tool("Compact Dev — the SAME task continues but the history got long. Keeps the gist, frees context. Use clearDev instead when the next task is unrelated.")
     public String compactDev() {
         return compact(dev);
     }

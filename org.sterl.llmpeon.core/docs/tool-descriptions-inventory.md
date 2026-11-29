@@ -15,6 +15,10 @@
 
 Alle `@Tool`-Beschreibungen folgen einem einheitlichen Muster:
 - **1 Zeile, imperativ**, 10-25 Wörter
+- **Ausnahme Delegation (Paul 2026-11-29):** die `PoDelegateTool`-Familie trägt den
+  Delegationsvertrag — was jeder der vier Empfänger schreiben darf, was sticky ist, welcher Verdict
+  herauskommt. Das sind 30-50 Wörter pro Tool, bewusst: der Vertrag soll an **einem** Ort stehen,
+  nicht im Playbook nachgezählt. Die Wortzahl ist hier nachrangig, die Klarheit zählt.
 - **Name + Zweck + Schlüssel-Constraint** (was es NICHT ist, wann man es nutzt)
 - Tool-Namen: **camelCase mit Familien-/Klassen-Prefix** (`eclipseReadFile`, `diskGrepFiles`,
   `webGet`, `debugJavaSetBreakpoint` …) — [ADR-0054](../../docs/adr/0054-tool-naming-camelcase-family-prefix.md)

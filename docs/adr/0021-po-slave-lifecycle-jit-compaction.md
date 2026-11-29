@@ -44,5 +44,5 @@ should also run leaner than Jon himself: they are throw-away workers, he is the 
 - **The trigger measures fill level, not relevance.** A topic switch (new plan, unrelated task) leaves
   a team member well below 70 % while its whole context is now ballast. That case stays Jon's manual
   call via the delegate tools: `compactPlan`/`compactDev` when the same task continues but the history
-  grew long, `resetPlan`/`resetDev` when the next task is unrelated and the old state would only create
-  drift.
+  grew long, `clearPlan`/`clearDev` when the next task is unrelated and the old state would only create
+  drift. (Names fixed 2026-11-29: the wipe tools were never called `reset*`.)

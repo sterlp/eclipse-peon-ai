@@ -3,6 +3,19 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-11-29 — Prompt-Runde: Werkzeugvertrag in die Tool-Texte
+
+- ⏳ **Wortzahl-Budget in `tool-descriptions-inventory.md` geöffnet (Jon, wartet auf Paul).** Das SOLL
+  `:17` verlangt „1 Zeile, imperativ, 10-25 Wörter"; die vier `PoDelegateTool`-Descriptions tragen
+  jetzt den Delegationsvertrag und liegen bei 39/44/46/46 Wörtern. Jon hat die Ausnahme im Doc
+  benannt (ein Ort statt Nachzählen; ein Tool-Text gilt jedem Empfänger). **Wenn Paul am Budget
+  festhält:** die vier Texte auf ≤25 Wörter zurück und den Vertragskern ins Playbook — dann wird
+  diese Runde teilweise rückabgewickelt.
+- ❓ **Der Vertrag wirkt heute nur bei Jon** — `PoDelegateTool` ist allein an ihn verdrahtet
+  (`BuildPoAgentComponent.java:109`). Der Gewinn „jeder Empfänger des Tools kennt die Regel" greift
+  erst mit Custom Agents / „eigener Jon" (Backlog R-LSR-7). Kein Fehler, aber die Erwartung stand
+  bisher papierlos im Raum.
+
 ## 2026-11-16 — Befunde aus Pauls erstem Test auf main
 
 - ❓ **Statuszeile `waiting for AI...` verschwindet manchmal bei einem File-Read-Tool** (Paul,

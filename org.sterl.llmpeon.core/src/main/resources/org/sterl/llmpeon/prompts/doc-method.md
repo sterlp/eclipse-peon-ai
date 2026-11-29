@@ -109,8 +109,7 @@ Then wechselt der Status zu "In Zubereitung"
   ein Testname. Wer zitiert, nennt Datei + ID.
 - Jeder Use-Case ist auf **1..n** Tests abgebildet, die seine ID als Marker tragen (`// UC-…`) — das
   Doc nennt die ID, der Marker nennt den Test; umbenennen eines Tests lässt das Doc nie veralten.
-  Regeln ohne UC tragen **keinen** Marker: der Linter prüft nur UC-IDs, ein `// R-…` wäre toter Ballast
-  und `VERWAIST`, sobald das Muster geöffnet wird.
+  Regeln ohne UC tragen **keinen** Marker: der Linter kennt nur UC-IDs, `// R-…` wäre `VERWAIST`.
 - Kein technisches IST im Feature-Doc (außer der technischen Heimat im Kopf): keine Code-Stellen, Commit-Hashes, Messreihen, Vorfälle oder
   Beleg-Tabellen. Ein behobener Defekt wird zur Regel mit BDD, ohne Erzählung.
 - Ein Wechsel auf ✅ zieht den ganzen Regelblock mit, nicht nur den Marker: Sätze über den alten

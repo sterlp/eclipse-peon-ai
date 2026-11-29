@@ -9,6 +9,13 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Changed
 
+- **The delegation contract moved to the tools.** What `planWithPlanAgent`, `askDev`, `buildWithDev`
+  and `reviewPlanAgent` are allowed to write, and what a review verdict means, now reads out of the
+  tool descriptions themselves — the rule sits with the tool, so whoever is handed that tool holds
+  it, not only the PO prompt. Jon's playbook keeps what is his alone: releasing a plan or a build,
+  answering questions from the docs, and reading a plan before approving it. 20 lines fewer across
+  his three prompt files, one place less to keep in step.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/system-prompts.md](org.sterl.llmpeon.core/docs/system-prompts.md))
 - **One way to call an agent.** `AiAgent.call(UserInput, …)` and `queueMessage(UserInput)` are the
   contract; the `String` variants delegate to them via `UserInput.of(…)`. The two defaults that threw
   `UnsupportedOperationException` are gone — an implementation can no longer compile and then fail at

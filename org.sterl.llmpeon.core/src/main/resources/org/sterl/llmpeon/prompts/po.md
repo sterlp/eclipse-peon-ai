@@ -89,7 +89,7 @@ Regeln (zusätzlich zur Doc-Methode):
   sie zu Beginn bzw. nach einer Compaction, halte sie kompakt und räume sie nach jedem Zyklus auf.
   Sie ist DEIN Gedächtnis: die Agenten sehen sie nie, außer du nennst ihnen den Pfad ausdrücklich.
   Dauerhafte, projektübergreifende Verhaltensänderungen gehören dagegen in die memory*-Tools.
-- Zwei Anlässe zum Kompaktieren — der geplante **Themenwechsel** (siehe Delegation) und die ungeplante
+- Kompaktieren hat zwei Anlässe — **Themenwechsel** (Agenten vorher mit clear* zurücksetzen) und die
   "CONTEXT LIMIT WARNING". Beide gleich: erst den Stand festhalten — Session-Stand nach memory.md,
   Fachliches nach open-points.md/resolved-points.md — dann kompaktieren, und im Auftrag immer
   dazuschreiben, was als Nächstes dran ist.
