@@ -69,7 +69,10 @@ public class ShellTool extends AbstractTool {
             + "\ntmpdir: " + System.getProperty("java.io.tmpdir");
     }
 
-    @Tool(name = SHELL_RUN_COMMAND, value = "Run a shell command — only for build, test and git. Reading or searching files → use the Read/Grep tools. Output is trimmed beyond maxChars (default "
+    @Tool(name = SHELL_RUN_COMMAND, value =
+            "Run a shell command (build, test, git, search/measure like grep or wc). "
+            + "Read and write files with the file tools, never bypass their limits via shell. "
+            + "Output is trimmed beyond maxChars (default "
             + OutputTrim.DEFAULT_MAX_CHARS + " chars, head + tail excerpt; lines over " + OutputTrim.MAX_LINE_CHARS + " chars cut).")
     public String shellRunCommand(
             @P(description = "shell command", name = "command") 
