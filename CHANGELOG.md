@@ -42,7 +42,10 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   drift apart. They now live in the doc method alone, which the second product's PO loads as well; his role
   prompt keeps what is his: who decides, who flips a status, which ID he draws next. The same pass merged a
   duplicated increment-sizing rule and a duplicated compaction ritual, and dropped the demand to mark tests
-  with a rule ID — the linter checks use-case IDs only, so `// R-…` was weight without proof.
+  with a rule ID — the linter checks use-case IDs only, so `// R-…` was weight without proof. The review
+  criterion now asks for a test per **use case**; a rule without one is checked against whatever proof it
+  itself demands (a test, a measurement, or the PO's own sign-off), which is what the doc method already
+  allowed for prompts, wording and looks.
   (`llmpeon-core` prompts `po.md`, `doc-method.md`, `po-delegation.md`,
   [org.sterl.llmpeon.core/docs/system-prompts.md](org.sterl.llmpeon.core/docs/system-prompts.md),
   [org.sterl.llmpeon.core/docs/po-agent-jon.md](org.sterl.llmpeon.core/docs/po-agent-jon.md))

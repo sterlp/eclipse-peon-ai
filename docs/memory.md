@@ -6,6 +6,34 @@
 
 ## Stand 2026-11-29 — Zyklus abgenommen
 
+- **Prompt-Umbau „each thing once" (Paul: P1–P5 freigegeben, `3b696d85` gepusht):** Doc-Arten
+  (Architektur-Doc, ADR) von `po.md` nach `doc-method.md` — **gilt damit auch für Paco**; Marker-Regel
+  jetzt nur `// UC-…` (Grund: `DocsLinter:250-252`/`:283-291` kennen keine R-Definitionen, ein
+  `// R-…`-Marker ist toter Ballast); Compaction-Dopplung und Slicing-Dopplung je auf einen Ort.
+  Bilanz ehrlich: **413 → 413 Zeilen** (`po.md` 126→95, `doc-method.md` 115→146, `po-delegation.md` 172)
+  — Umzug spart die Dublette, nicht den Text. Gates: Parity 3 · `AiPoAgentTest` 15 · Scaffold 7 ·
+  `PromptLoaderTest` 3 · `WriteValidatorPathScopePromptTest` 4 · Core-Suite 1646/0/19 · Surefire 1627/0/0
+  · `lintDocsAndTests` **33** = Basis.
+- **P6 + P7 nachgezogen (Paul 17:33 approved):** Review-Kriterium in `po-delegation.md` jetzt „ein Test
+  **je UC**, Regeln ohne UC nach dem Nachweis, den sie selbst verlangen" (GLEICHKLINGEND auch
+  „Regel-zu-Test-Abdeckung" → „UC-zu-Test-Abdeckung" im reviewPlanAgent-Punkt — von Jon mitgezogen, Paul
+  nur gemeldet) und Autonomie-Skip „von ❌ auf 🚧" statt „zurück auf 🚧".
+- **Offen, wartet auf Paul:** `po-delegation.md:23-51` (Werkzeugliste) in die `@Tool`-Beschreibungen von
+  `PoDelegateTool` portieren — Jons Empfehlung: **Vertrag ja, Rolle nein** (Tool-Texte gelten für jeden
+  Empfänger des Tools, nicht nur für Jon; Tokens spart der Tausch nicht).
+  `doc-method.md` gilt unverändert auch für **Paco** (Architektur-Doc + ADR jetzt dort).
+  Vorschläge: `proposals/po-prompt-2026-11-29.md` (uncommittet).
+- **langchain4j-Bump, gemessen, nicht gebaut:** IST `1.23.0` / `1.23.0-beta33`, Anker = **nur**
+  `pom.xml:14-15`. Central-live `<release>1.24.1</release>`, MCP-Ast `1.24.1-beta34` — **eine 2.x-Linie
+  gibt es nicht**. Target-Platform enthält langchain4j nicht, MANIFEST keine Range,
+  `includeAllDependencies=false` → kein p2-Wachstum. Diff 1.23.0→1.24.1 berührt 6 unserer Klassen, keine
+  Signatur bricht. Falle: neue/umbenannte JARs in `org.sterl.llmpeon/lib/` müssen in `Bundle-ClassPath`
+  (heute 56 Einträge) + `build.properties` nachgezogen werden. Offen: eigener Branch von `main` nach
+  Pauls 2.18.0-Squash (Jon-Empfehlung) und Probe-Build-Erlaubnis.
+- **Nebenbefund vom Dev:** `org.sterl.llmpeon/lib/llmpeon-core.jar` ist nicht getrackt und wird von
+  `eclipseBuildProject` **nicht** erneuert → ein Live-PDE-Lauf nutzt die alten Prompts. Für Prompt-Sehtests
+  erst `mvn package` + Refresh.
+
 - **✅ im Branch:** Agent-Vertrag (R-ACT-2) · **R-TD-6 + UC-TD-5** Shell: ein Ausgang, ein Suffix, Uhr
   über Seam · **R-TF-5 + UC-TF-5** Jon hält die geteilte `ShellTool` · **R8 + UC-WPV-3/4** Jons
   Schreib-Scope (8 Muster, Drift-Test, **wurzellose Pfade**) · **R6** in `shell-tool.md`: Shell arbeitet
