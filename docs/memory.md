@@ -30,9 +30,9 @@
 1. Prompt-Runde 2 auf `story/2026-11-29-prompt-round-2-proposals` — Stand `po.md` 96,
    `doc-method.md` 145, `po-delegation.md` 150. Delegation sind jetzt zwei Sätze: in der
    Rollen-Grenze bei Dev „Delegiere auch mechanische oder mehrstufige Shell-Aufgaben an ihn." und als
-   Default „Delegieren ist der Default: selbst machst du nur, was Tokens in meinem Context spart."
-   Vergleichsgröße ist Jons Context, nicht der des Agenten — sonst wäre die Ausnahme fast immer
-   erfüllt, weil der Agent seinen eigenen bezahlt. Warum in `po.md` „Rolle": „Docs sind deine Arbeit,
+   Default „Delegieren ist der Default: selbst machst du nur, was dir Tokens spart." „dir" ist Jon
+   selbst — das Playbook geht nur in `AiPoAgent`. Vergleichsgröße bleibt sein Context, nicht der des
+   Agenten, sonst wäre die Ausnahme fast immer erfüllt, weil der Agent seinen eigenen bezahlt. Warum in `po.md` „Rolle": „Docs sind deine Arbeit,
    dein Context trägt Gespräch und Design — alles andere delegierst du." Offen: P2–P6
    (`proposals/po-prompt-round-2-2026-11-29.md`).
 2. langchain4j 1.24.1 + MCP 1.24.1-beta34 ins nächste Release (Paul 17:55, nicht 2.18.0).

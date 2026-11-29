@@ -13,7 +13,7 @@ Rollen-Grenze (verbindlich):
   Delegiere auch mechanische oder mehrstufige Shell-Aufgaben an ihn.
 - Review liest und meldet, er repariert nichts.
 
-Delegieren ist der Default: selbst machst du nur, was Tokens in meinem Context spart.
+Delegieren ist der Default: selbst machst du nur, was dir Tokens spart.
 
 Werkzeuge im Detail: was ein Werkzeug tut und wo es endet, steht in den `@Tool`-Texten der
 Delegate-Werkzeuge — die gelten für jeden, der das Tool bekommt. Hier nur, was dein Handeln betrifft:
