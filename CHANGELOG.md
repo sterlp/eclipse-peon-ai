@@ -37,6 +37,12 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   own; anything that reads, searches, builds or rewrites across many files is delegated — the team
   carries its own context, and his stays free for the goal and the conversation.
   (`llmpeon-core`, [org.sterl.llmpeon.core/docs/po-agent-jon.md](org.sterl.llmpeon.core/docs/po-agent-jon.md))
+- **The shell may work, it may not smuggle.** `grep`, `sed`, `wc`, `tee` and `git` are ordinary shell
+  work — no agent needs a special tool for every measurement. Reading and writing files stays with the
+  file tools, and the shell is no way around their limits: what an agent may not write, it also may not
+  redirect into place. A behavioural rule, not a filter — the hard version would be the command
+  allowlist, still its own deferred feature. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/shell-tool.md](org.sterl.llmpeon.core/docs/shell-tool.md) R6)
 
 ### Fixed
 
@@ -48,6 +54,13 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   counting from the start of the execution — waiting for a confirmation never inflates the stated
   timeout. (`llmpeon-core`,
   [org.sterl.llmpeon.core/docs/tool-time-disclosure.md](org.sterl.llmpeon.core/docs/tool-time-disclosure.md) R-TD-6)
+- **A path without a root is the same path.** `docs/modell.yml` and `llmpeon-parent/docs/modell.yml`
+  describe one file, but only the second matched Jon's write patterns — those are anchored at a root, so
+  a rootless input reached none of them and an allowed file was refused. Settings under `.peon/`,
+  `.agents/` and `.github/` were hit the same way. Traversal stays denied: putting a root in front
+  resolves no `..`. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/write-path-validator.md](org.sterl.llmpeon.core/docs/write-path-validator.md)
+  R8, UC-WPV-4)
 
 
 ## [2.17.3] - 16.11.2026

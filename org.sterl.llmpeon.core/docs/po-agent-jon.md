@@ -394,15 +394,17 @@ work he does not own. **Reading is not gated** — he must see the IST (code inc
 honest.
 
 **Mechanism, patterns and their tests are [write-path-validator.md](write-path-validator.md)** (R1–R7,
-scope R8 with UC-WPV-3): the validator is `WriteValidator.DOCS`, enforced inside the shared disk and
-Eclipse write tools, and the scope line in Jon's prompt comes from that same validator. This doc does
-**not** restate the globs — they grew twice since the original "decorator + editable config field"
+scope R8 with UC-WPV-3 and UC-WPV-4): the validator is `WriteValidator.DOCS`, enforced inside the shared
+disk and Eclipse write tools, and the scope line in Jon's prompt comes from that same validator. This doc
+does **not** restate the globs — they grew twice since the original "decorator + editable config field"
 design of [ADR-0022](../../docs/adr/0022-write-path-allowlist-decorator.md), and a second copy of them is
 where drift starts.
 
 **The shell is not covered.** `ShellTool` never calls `validateWrite`, so a command can write
 anywhere ([agent-tool-filter.md](agent-tool-filter.md) R-TF-5). The validator is role guidance, not a
-security boundary — it never stopped Jon from delegating to Dev, who has an unfiltered shell.
+security boundary — it never stopped Jon from delegating to Dev, who has an unfiltered shell. What the
+shell may do anyway is ruled in [shell-tool.md](shell-tool.md) R6: work with it, never past the file
+tools' limits.
 
 **BDD:**
 ```

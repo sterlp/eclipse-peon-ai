@@ -137,6 +137,12 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 #### UC-TF-5 — jonSharesTheConfirmedShellInstance ✅
 - GIVEN der PO-ToolService und der geteilte ToolService WHEN beide `getTool(ShellTool.class)`
   liefern THEN ist es dieselbe Instanz, und Jons Tool-Namen enthalten `shellRunCommand`.
+  *(Test: `PeonAiServiceTest.jonSharesTheConfirmedShellInstance` — Instanz-Identität, Sichtbarkeit und
+  dass der Agent-Filter `shellRunCommand` wirklich durchlässt.)*
+- Der Fall „Modus `ALWAYS` fragt auch Jon" ist durch die beiden Together gedeckt, nicht durch einen
+  dritten Test: `PeonAiServiceTest.jonSharesTheConfirmedShellInstance` (Jons Dienst hält die geteilte
+  Instanz) + `ShellApprovalServiceTest.always_alwaysPrompts` (Modus `always` fragt bei einem aktiven
+  `AiPoAgent` und verweigert bei „No"). Eine zweite Variante wäre dieselbe Aussage mit mehr Setup.
 
 ## BDD-Test-Mapping
 
@@ -146,7 +152,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 | R-TF-2 | `PeonAiServiceTest` — SearchAgent plan*-frei |
 | R-TF-3 | Compile-Bindung + Konstanten-Referenz (implizit über R-TF-1/2) |
 | R-TF-4 | dieselben Tests wie R-TF-1/2 |
-| R-TF-5 | UC-TF-5 — Jon hält dieselbe ShellTool-Instanz wie die Sklaven |
+| R-TF-5 | UC-TF-5 — Jon hält dieselbe ShellTool-Instanz wie die Sklaven; Bestätigung im Modus `ALWAYS` gegen Jon: `ShellApprovalServiceTest.always_alwaysPrompts` (Composition aus beiden, siehe UC-TF-5) |
 
 ## Out of Scope
 

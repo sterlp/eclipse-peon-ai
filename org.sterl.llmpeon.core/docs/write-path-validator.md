@@ -219,7 +219,7 @@ Then wird jeder dieser Pfade abgelehnt
   And die Ablehnung nennt die erlaubten Bereiche
 ```
 
-#### UC-WPV-4 — jonWritesRootRelativeSettingsToo ❌
+#### UC-WPV-4 — jonWritesRootRelativeSettingsToo ✅
 
 ```gherkin
 Given der Validator "DOCS"

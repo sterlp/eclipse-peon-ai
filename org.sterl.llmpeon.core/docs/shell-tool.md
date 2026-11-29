@@ -204,6 +204,11 @@ Then nutzt er nicht die Shell als Umweg
   And er meldet die blockierte Stelle
 ```
 
+**Was der Test belegt und was nicht:** die Regel sitzt im Prompt, die Shell selbst prüft nichts.
+`AiPoAgentTest.systemPrompt_carriesTheDelegationPlaybook` hält den Satz über die Grenze fest — er wird
+rot, wenn die Regel aus dem Prompt verschwindet, nie wenn ein Modell sie ignoriert. Dass ein Agent sie
+hält, ist Verhalten und bleibt ohne Automaten.
+
 ## Notes
 
 - Das alte Zeilen-Modell (`tailLines`, Default 60, Hard-Cap 3000, `<=0 = all`) ist mit

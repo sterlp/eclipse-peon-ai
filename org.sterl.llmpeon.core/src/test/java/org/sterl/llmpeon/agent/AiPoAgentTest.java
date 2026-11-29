@@ -64,6 +64,9 @@ class AiPoAgentTest {
                 .contains("Dev (Dev-Agent) hat grundsätzlich Schreibtools")
                 .contains("Review (dein Review-Agent)");
         assertThat(p).contains("Plan vor Build"); // core rule
+        // R6 (org.sterl.llmpeon.core/docs/shell-tool.md): the shell-boundary sentence in the prompt — it holds
+        // the rule's presence only, never that a model keeps it (the shell itself checks nothing).
+        assertThat(p).contains("die Shell ist kein Umweg um deren Grenzen");
         assertThat(p).doesNotContain("${"); // no unresolved placeholders
     }
 
