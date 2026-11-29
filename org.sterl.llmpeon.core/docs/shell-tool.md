@@ -174,7 +174,7 @@ THEN kehrt der Aufruf sofort mit der Job-ID zurück
 AND der Prozess läuft weiter
 ```
 
-### R6 — Die Shell arbeitet, aber umgeht keine Datei-Grenzen (🚧 in design, Paul 2026-11-29)
+### R6 — Die Shell arbeitet, aber umgeht keine Datei-Grenzen (✅ done 2026-11-29, Paul)
 
 Die Shell ist ein **Arbeitswerkzeug**, nicht nur Diagnose: Was einem `grep`, `sed`, `tee`, `find`,
 `wc` oder `git` die Arbeit abnimmt, gehört in die Shell — ein Umweg über ein eigenes Werkzeug für
