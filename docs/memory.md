@@ -1,7 +1,8 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `60ff307a`). Lokale `main` =
+> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`**, alles gepusht (`HEAD` = letzter
+> Docs-Commit der Runde). Lokale `main` =
 > `798ff56d`, unangetastet; Merge, Release-Schnitt 2.18.0 und Tag macht Paul.
 
 ## Stand 2026-11-29 — Zyklus abgenommen
