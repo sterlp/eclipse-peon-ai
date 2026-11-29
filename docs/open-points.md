@@ -3,6 +3,24 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-11-21 — Befunde: Modell-Combo (Chat) + Delegation
+
+- ❓ **Eingabe verschwindet, wenn die Liste aufpoppt** (Paul, Live-Befund, Geste bisher nicht
+  gezielt reproduzierbar). Der geteilte Loader hält den Feldtext nach `setItems`
+  (`ModelComboWidget.java:154`/`158`) und Reload-Button wie Wegklicken verlieren nichts — der
+  Rest ist natives Popup-Verhalten oder eine noch unbekannte Geste. **Nur mit reproduzierbarer
+  Geste** wird daraus eine Story (Widget-Test auf der Geste, nicht im Harness erraten). Der
+  abgeschlossene Teil steht in `docs/adr/0080-chat-model-select-vs-settings-modal.md`.
+- ❓ **Zwei `askDev`-Aufrufe liefen 2026-11-21 in `AI stream idle for 180 s (timeout)`** — beide auf
+  Mini-Aufträge (Datei löschen + Build, danach `git status` lesen); beim ersten hatte Dev real
+  gearbeitet und die Datei gelöscht, nur die Antwort fiel aus. Kette:
+  `StreamingBridge.checkStopOrTimeout:209` ← `ApiRetry.call:65` ← `PoDelegateTool.dispatch:227` —
+  R-AEM-4 (Stream-Deadline) tut also genau das Richtige. Offen ist, **warum ein Sklaven-Stream
+  zweimal kurz hintereinander komplett nichts liefert** (Modell/Provider des Sklaven, Prompt-Größe
+  nach dem langen Tag, oder Cancel-Klassifikation in `ApiRetry`). Erst messen (Rohschnitt des
+  Sklaven-Streams), dann SOLL. Verwandt: Backlog-Punkt „ApiRetry-Fehlerklassen".
+
+
 ## 2026-11-16 — Befunde aus Pauls erstem Test auf main
 
 - ❓ **Statuszeile `waiting for AI...` verschwindet manchmal bei einem File-Read-Tool** (Paul,
@@ -348,3 +366,6 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   bewusst nur ein **Hotfix**. Pauls Idee (2026-11-09): „später erweitern wir die Tools, Skill-Writes
   gehen an den Scaffold, das Refresh kommt ins Tool" — Proper fix = eigenes Tool-Extension-Inkrement
   (Refresh ins Tool / Skill-Writes an den Scaffold). Kein Core-Bug-Fix jetzt.
+
+
+

@@ -1,7 +1,16 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit läuft auf **main** (== `origin/main`, `a5de911d`); Paul committet und released selbst.
+> Arbeit läuft auf **main** (== `origin/main` + lokaler `clean commit`); Paul committet und released selbst.
+
+## Laufend 2026-11-29 — WIP-Sichtung
+
+- `git pull --rebase`-Konflikt betraf nur `docs/memory.md` — von Jon gelöst, Rebase abgeschlossen.
+- Ungestaged WIP (Paul, 11-16…11-29): `AiAgent`-Vertrag (typed `call`/`queueMessage` werden Pflicht),
+  `ShellTool` ein Ausgang für alle Pfade inkl. Suffix, Jons `ShellTool` aus der geteilten Instanz,
+  neue Core-Docs (`agent-contract`, `async-tool-contract`, `shell-command-allowlist`).
+- Auftrag an Jon: Konflikt lösen + Tests laufen lassen + Sichtung → `peon-plan/change-list-2026-11-29.md`.
+  **Über Konfliktlösung und Testlauf hinaus nichts ändern, nichts committen** (Paul-Vorgabe).
 
 Befund zur Kürzungs-Ökonomie: Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen
 geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
@@ -30,10 +39,10 @@ geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
 
 ## Offen für Paul (je eine Frage / Bestätigung)
 
-1. ❓ **Flush der offenen Modell-Combo-Eingabe:** nur vor dem Agentenwechsel (heutiges SOLL und
-   Code, ein Aufrufer `AIChatView.java:502`) oder vor **jedem** `refreshModelSelector()`
-   (`442/483/505/538/545` = Config-Apply, Reload, Handoff)? Jon-Empfehlung: jeder Pfad → dann
-   `R-ML5` in `model-loading.md` je Pfad präzisieren und einen Test je Pfad.
+1. ❓ **ADR-0080 (Modell-Combo) ist weg, die Entscheidung gilt weiter:** Code flusht die offene
+   Combo-Eingabe nur vor dem Agentenwechsel (`AIChatView.java:502` = einziger Aufrufer von
+   `commitPendingModel()`, `refreshModelSelector()` flusht bewusst nicht). Jon-Frage: ADR-0080
+   wiederherstellen (wurde gegen Jon-Empfehlung entschieden) oder verloren lassen?
 2. ❓ Altbestand Reparatur-Zyklus: Edit-Tool-Falle (upstream melden?), manuelle Nachweise.
 3. ❓ Status-Bug „waiting for AI... verschwindet bei File-Read" → open-points.md, erst messen.
 

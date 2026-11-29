@@ -84,6 +84,8 @@ isn't clear from a rule/BDD.
 | [0077](0077-agent-config-file-first-eclipse-fallback.md) | Agent-Config: `agents/<id>/AGENT.md` sticht, Eclipse-Prefs nur noch `@Deprecated`-Lese-Fallback; Speichern schreibt immer komplett in die Datei (Migration nur durch Speichern, kein Migrationslauf) | Accepted |
 | [0078](0078-origin-in-core-owner-monitor.md) | Origin im Core: `OwnerMonitor`-Decorator am Turn-Besitzer (`AbstractAgent` doCall/asyncCall/runCompact, fill-if-null), `origin` = Core-Id immer gestempelt; `ToolLoopRequest` `agent`+`agentConfig` → `LoopOwner`; kein zweiter Abschluss-/Delegations-Kanal; Anzeige-Policy beim Consumer — löst Teile von AF-ADR-002 ab, setzt agent-origin-proposal §7a um | Accepted (2026-10-29) |
 | [0079](0079-display-names-without-ork-names.md) | Anzeigenamen ohne Ork-Namen (V1 vorgezogen): Jon · Plan · Dev · Review, Sub-Loops `Search`/`Compact`; Config-Ids bleiben bis V2; History-Dateinamen folgen dem Namen (Clean Break, Release-Note) | Accepted (2026-10-30) |
+| [0080](0080-chat-model-select-vs-settings-modal.md) | Chat-Modell-Combo ohne Flush im Refresh-Einstiegspunkt: die Preferences-Box ist modal → „unbestätigte Eingabe + Settings-Schreiben" ist per Geste unerreichbar; Harness-Messung (programmatischer `prefs.flush()`) prüfte einen nicht existenten Zustand; Fokus ist im PDE-Harness nicht beobachtbar | Accepted (2026-11-21) |
+
 
 
 
