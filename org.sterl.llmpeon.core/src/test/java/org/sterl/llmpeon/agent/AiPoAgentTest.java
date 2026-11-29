@@ -18,6 +18,8 @@ import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.poagent.AiPoAgent;
 import org.sterl.llmpeon.poagent.tools.PoDelegateTool;
+import org.sterl.llmpeon.prompt.PeonPaths;
+import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.WriteValidator;
 
@@ -42,32 +44,20 @@ class AiPoAgentTest {
         assertSame(WriteValidator.DOCS, newAgent().getWriteValidator());
     }
 
+    /**
+     * Paul 2026-11-29: no test pins prompt <b>wording</b> — the prompts are rewritten together with him.
+     * What is tested is the seam only: every part must actually be inserted, compared against the
+     * resolved resource so any re-wording stays green, and no placeholder may leak (see
+     * systemPrompt_resolvesPathPlaceholders). Doc: org.sterl.llmpeon.core/docs/system-prompts.md.
+     */
     @Test
-    void systemPrompt_carriesTheMethodology() {
+    void systemPrompt_insertsEveryPromptPart() {
         var p = newAgent().getSystemPrompt();
-        assertThat(p).contains("IST").contains("SOLL").contains("WEIL");
-        assertThat(p).contains("GIVEN").contains("WHEN").contains("THEN");
-        assertThat(p).contains("docs/");
-    }
 
-    /** The appended (German) delegation playbook steers the plan/build loop: Plan → Abnahme → Build → Review. */
-    @Test
-    void systemPrompt_carriesTheDelegationPlaybook() {
-        var p = newAgent().getSystemPrompt();
-        // Structural checks — proves po-delegation.md was loaded, without duplicating tool names
-        assertThat(p).contains("Bauen delegieren"); // section header from po-delegation.md
-        assertThat(p).contains("Rollen-Grenze"); // section header
-        // the three team roles, pinned by their playbook sentence (Rollen-Grenze, tool list) — never by
-        // a bare display name, which a rename could satisfy vacuously
-        assertThat(p).as("Plan · Dev · Review named in the playbook")
-                .contains("Plan (Plan-Agent) hat schreibend nur das Plantool")
-                .contains("Dev (Dev-Agent) hat grundsätzlich Schreibtools")
-                .contains("Review (dein Review-Agent)");
-        assertThat(p).contains("Plan vor Build"); // core rule
-        // R6 (org.sterl.llmpeon.core/docs/shell-tool.md): the shell-boundary sentence in the prompt — it holds
-        // the rule's presence only, never that a model keeps it (the shell itself checks nothing).
-        assertThat(p).contains("die Shell ist kein Umweg um deren Grenzen");
-        assertThat(p).doesNotContain("${"); // no unresolved placeholders
+        assertThat(p).contains(
+                PeonPaths.resolve(PromptLoader.loadWithDefault("po.md")),
+                PeonPaths.resolve(PromptLoader.loadWithDefault("doc-method.md")),
+                PeonPaths.resolve(PromptLoader.load("po-delegation.md")));
     }
 
     /** Docs/plan paths are filled from PeonPaths — no unresolved ${...} placeholder leaks into the prompt. */

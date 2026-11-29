@@ -10,7 +10,7 @@
 | Prompt | Agent | Rolle | Wann / Warum |
 |---|---|---|---|
 | [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. |
-| [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird in `po.md` injiziert (`${plan}`/`${docs}`-Platzhalter). Operative Delegation an Plan/Dev/Review, Themenwechsel-Ritual. |
+| [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird dem Jon-Prompt angehängt (`${plan}`/`${docs}`-Platzhalter werden aufgelöst). Operative Delegation an Plan/Dev/Review, Themenwechsel-Ritual. |
 | [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift ([R-PC-7](../../aifactory/docs/paco.md)). |
 | [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals ([R-PC-7](../../aifactory/docs/paco.md)). |
 | [`planner.md`](../src/main/resources/org/sterl/llmpeon/prompts/planner.md) | **Plan** | Plan-Mode, read-only | Vor jedem Build: Ziel → Architektur → Plan. Kein Schreibzugriff. |
@@ -34,3 +34,17 @@
 | [`scaffold-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/scaffold-agent.md) | Scaffold-Agent | Code-Generierung | Erstellt automatisch neue Skills/Prompts/Docs-Struktur (noch ausstehend für Jon-Skills). |
 | [`scaffold-tutorial.md`](../src/main/resources/org/sterl/llmpeon/prompts/scaffold-tutorial.md) | Scaffold-Agent | Tutorial-Mode | Geführt durch das Scaffold-Feature (Struktur-Anleitung). |
 | [`search-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/search-agent.md) | Search-Agent | Recherche | Wegwerf-Recherche-Agent für mehrschrittige Nachschlagen (rein lesend, kein Edit). |
+
+## Was ein Prompt-Test prüfen darf (Paul 2026-11-29)
+
+Kein Test prüft den **Wortlaut** eines Prompts. Der Prompt entsteht gemeinsam mit dem User und wird
+fortlaufend umformuliert; ein Satz-Pin beweist nur, dass ein Satz dasteht, und macht jede Umformung
+rot — ohne jedes Verhalten. Geprüft wird allein die Nahtstelle:
+
+1. **Eingesetzt** — der Prompt steht tatsächlich im System-Prompt des Agenten, verglichen mit der
+   Ressource selbst, nicht mit einem abgeschrieben Satz.
+2. **Kein offener Platzhalter** — im ausgelieferten Prompt steht kein `${…}` mehr.
+
+Assembly und Byte-Parität hält
+[`AiPoAgentPromptParityTest`](../src/test/java/org/sterl/llmpeon/poagent/AiPoAgentPromptParityTest.java);
+er vergleicht gegen die geladenen Ressourcen und bleibt bei jeder Umformung grün.
