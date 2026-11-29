@@ -1,7 +1,7 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `3477b2da`). Lokale `main` =
+> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `01316aaf`). Lokale `main` =
 > `798ff56d`, unangetastet; Merge, Release-Schnitt und Tag macht Paul.
 
 ## Stand 2026-11-29 — Zyklus abgenommen
@@ -10,35 +10,42 @@
   über Seam · **R-TF-5 + UC-TF-5** Jon hält die geteilte `ShellTool` · **R8 + UC-WPV-3/4** Jons
   Schreib-Scope (8 Muster, Drift-Test, **wurzellose Pfade**) · **R6** in `shell-tool.md`: Shell arbeitet
   (`grep`, `sed`, `wc`, `tee`, `git`), aber umgeht keine Datei-Grenze · Regel 14b geschlossen.
+- **Keine Prompt-Tests mehr (Paul 2026-11-29, Regel jetzt in
+  [`system-prompts.md`](../org.sterl.llmpeon.core/docs/system-prompts.md) „Was ein Prompt-Test prüfen
+  darf" + memory-Tool):** `AiPoAgentTest` prüft keinen Satz mehr. Die Nahtstelle hält
+  `AiPoAgentPromptParityTest.pluginPromptIsByteIdentical` (byte-exakt gegen die geladenen Ressourcen →
+  bei jeder Umformung grün), Platzhalterfreiheit `systemPrompt_resolvesPathPlaceholders`.
+  `systemPrompt_carriesTheMethodology` und `systemPrompt_carriesTheDelegationPlaybook` sind raus.
 - **Nach der Review-Runde (Paul + externes PR-Review) gebaut:** `AllowlistWriteValidator` setzt die
   Wurzel vor den normalisierten Pfad — vorher liefen `.peon/…`, `.agents/…`, `docs/modell.yml` gegen die
-  Wand, weil `*/docs/*` ein literals `/` verlangt (`9c3b3f78`, Test `jonWritesRootRelativeSettingsToo`).
-  Prompt `po-delegation.md`: pauschales „suchen" aus der Delegation genommen, ein Shell-Satz dafür,
-  „Rutscht der Chat voll …" gestrichen; `AiPoAgentTest:66-69` pinnt die Grenzlinie des Satzes
-  (Mutation bewiesen) · `async-tool-contract.md`: fehlender ` ```mermaid `-Fence und zwei klebende
-  `sequenceDiagram`-Blöcke → eines, `wait()` statt `awaitResult()`.
+  Wand, weil `*/docs/*` ein literals `/` verlangt (`9c3b3f78`) · `async-tool-contract.md`:
+  fehlender ` ```mermaid `-Fence und zwei klebende `sequenceDiagram`-Blöcke → eines, `wait()` statt
+  `awaitResult()`.
 - **Doku-Hausarbeit:** alte `@Tool`-Zitate ersetzt (`shell-command-allowlist.md`,
-  `output-trim-service.md` → Verweis auf R6), `po-agent-jon.md` R3 auf UC-WPV-4 + R6 nachgezogen,
-  UC-TF-5 hält fest, dass der `ALWAYS`-Fall durch **Composition** gedeckt ist
-  (`jonSharesTheConfirmedShellInstance` + `ShellApprovalServiceTest.always_alwaysPrompts`) — kein
-  dritter Test.
-- **Gates:** Core **1649/0** (Surefire **1630**) · Plugin-Suite 501/0/67 skipped · Build 0 Errors ·
+  `output-trim-service.md` → Verweis auf R6) · **tote Querverweise auf das ausgestiegene
+  `aifactory/`-Verzeichnis** in fünf Core-Docs zu Text-Verweisen `aifactory-parent: …` gemacht (Ordner
+  existiert im Repo nicht mehr) · UC-TF-5 hält fest, dass der `ALWAYS`-Fall durch **Composition**
+  gedeckt ist (`jonSharesTheConfirmedShellInstance` + `ShellApprovalServiceTest.always_alwaysPrompts`).
+- **Gates:** Core **1647/0/19** (Surefire **1628**) · Plugin-Suite 501/0/67 skipped · Build 0 Errors ·
   Eclipse-Warnungen **4** (alle Absprache) · `lintDocsAndTests` UC-only (`UC-[A-Z]+-\d+[a-z]?`)
-  **33 = neue Basis** (UC-WPV-4 bringt `UC_OHNE_REGEL` wie UC-WPV-1…3), kein `VERWAIST`, kein
-  `UNBELEGT_ERLEDIGT`. Lint braucht **alle drei** `docRoots`, sonst Schein-`VERWAIST`.
-- **Uncommitted mit Absicht:** `docs/memory.md` (diese Datei), Root-`AGENTS.md` (Pauls Date i.S. Zeile
-  zu `eclipse*`-Pfaden), `shell-tool.md` R6-Marker auf ✅ (Folgcommit).
+  **33 = Basis**, kein `VERWAIST`, kein `UNBELEGT_ERLEDIGT`. Lint braucht **alle drei** `docRoots`,
+  sonst Schein-`VERWAIST`.
+- **Uncommitted mit Absicht:** `docs/memory.md` (diese Datei), Root-`AGENTS.md` (Pauls Zeile zu
+  `eclipse*`-Pfaden), `po-delegation.md` (**Pauls eigene Fassung, seine Hand**).
 
 ## Offen — nächste Schritte
 
-1. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
+1. ⏳ **Restliche Wortlaut-Pins,** Regel gilt, Bestand noch nicht nachgezogen:
+   `AiScaffoldAgentTest.systemPromptRecommendsAgentsUserRoot` pinnt Fettkopf-Phrasen des
+   Scaffold-Prompts. Paul entscheidet, ob die auch auf „eingesetzt + kein `${}`" umgestellt werden.
+2. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
    zeigt noch darauf → Live-PDE-Launch startet **0 Tests**, SWT-Tests laufen nur im Headless-Skip.
    Runtime-Workspace neu anlegen oder löschen lassen?
-2. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
+3. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
    danach Sicherungs-Ref `backup/pre-rebase-main-2026-11-29` löschen.
-3. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
+4. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
    `shell-command-allowlist.md` 🚧. Harte Grenze gegen „Shell schreibt überall" gibt es erst damit.
-4. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
+5. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
    commit" — Datei ist committet), `AsyncMonitor.java`, `ShellTool.java` (seine `@Tool`-Fassung), fünf
    Core-Dateien mit je `-@SuppressWarnings("null")`.
 
@@ -55,9 +62,10 @@
 3. ❓ Nicht angefasst, bewusst: `po-delegation.md` Schritt 4 (37 Z. Fließtext) und `po.md` ADR-Absatz —
    Bestand, separat und gemessen angehen.
 4. ❓ `review-agent.md` (161 Z.) nach einigen Zyklen auf tote Checklistenpunkte messen.
-5. ❓ **Prompt-Vertauscher fällt nicht auf**: `review-agent.md` wurde in `b2b38974` mit dem Inhalt von
-   `developer.md` überschrieben (kein Build-Signal), geheilt in `a5de911d`. Vorschlag: Test, der je
-   Prompt-Datei ihre Rollen-Kennzeile prüft (der `po-delegation`-Pin aus C16 ist der erste Baustein).
+5. ❓ **Prompt-Vertauscher**: `review-agent.md` wurde in `b2b38974` mit dem Inhalt von `developer.md`
+   überschrieben (gleicher Dateikopf, kein Build-Signal), geheilt in `a5de911d`. **Kein Test** (Paul);
+   Schutz bleibt der gemeinsame Blick auf die Diff — offene Frage, ob `docs/system-prompts.md` je Datei
+   ihre Rolle festschreibt, damit ein Reviewer den Kopf vergleichen kann.
 
 ## Offen für Paul (je eine Frage / Bestätigung)
 
@@ -73,14 +81,15 @@
   Anker vor dem Edit per Grep auf Eindeutigkeit prüfen, nach dem Edit Zähl-Check.
 - Ungeklärt (nicht gefixt): Insert-Meldung „newContent required" am Dateiende und ReplaceLines
   „fügt ein" — erst messen.
-- PDE-Messgrößen stehen im Skill `peon-build-test` (History-**mtime** schlägt Dateiname;
-  `started` ≠ `tests`; Einzelklassen-Launch meldet „No tests found").
+- Einzelner `eclipseRunJavaTests`-Aufruf auf eine Klasse lief einmal in den 5-min-Timeout ohne
+  JUnit-Prozess; derselbe Aufruf danach grün. PDE-Messgrößen stehen im Skill `peon-build-test`
+  (History-**mtime** schlägt Dateiname; `started` ≠ `tests`; Einzelklassen-Launch meldet „No tests found").
 
 ## Bekannte Lint-Altlasten (Bestand)
 
 - Voll-Lint: ~260 `VERWAIST` R-*-Marker (Linter kennt R-Definitionen nicht), `DOPPELT_DEFINIERT`/
   `PRAEFIX_*` in tool-confirmation, default-inheritance/model-config-widget, compact-architektur;
-  `UNBELEGT` UC-BAP-1…5, UC-CT-3/5; `UC_OHNE_REGEL` UC-WPV-1…3 (Doc nummeriert `R1…R8`). Kandidat für
+  `UNBELEGT` UC-BAP-1…5, UC-CT-3/5; `UC_OHNE_REGEL` UC-WPV-1…4 (Doc nummeriert `R1…R8`). Kandidat für
   einen Lint-Aufräumzyklus.
 - `ZU_LANG`: `docs-linter.md` 1129 Z. · `po-agent-jon.md` 1004 Z. — Split bei Gelegenheit fragen.
 
@@ -102,10 +111,11 @@
 ## Notizen
 
 - **Kürzungs-Ökonomie:** Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen geladen),
-  nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.
-- **Prompt-Pins über Zeilengrenzen hinweg schlagen fehl** — `contains` pinnt eine Zeile, nicht einen
-  Satz, der im Markdown umbricht (C16-Nebenbefund).
-- **AI Factory** lebt im eigenen Projekt `/aifactory-parent` — `llmpeon-parent/aifactory/` = Reste.
+  nur Pflege. Kürzen lohnt nur INNERHALB eines Prompt-Texts.
+- **Prompt = Absprache, nicht Automat** (Paul): kein Test auf Prompt-Wortlaut — siehe
+  `system-prompts.md` „Was ein Prompt-Test prüfen darf".
+- **AI Factory** lebt im eigenen Projekt `/aifactory-parent`; das Verzeichnis ist aus diesem Repo
+  entfernt, Verweise stehen dort als Text.
 - Commit: EXPLIZITE Pfadliste, **kein `Co-Authored-By` und kein KI-Autor**; Pauls WIP nie
   (`AGENTS*.md` Root, `README.md`, `ai-e2e-test/**`, `bugs/**`, `homepage/**` nur auf Ansage);
   `peon-plan/**` ist ungepinnt und wird nach dem Zyklus leer gehalten.
@@ -113,6 +123,6 @@
   echte `findings:`-Zeile melden; `idPattern` UC-only **mit** `[a-z]?`; Überschriften in Notiz-Docs nie
   mit einer Regel-ID.
 - Agentennamen Jon (PO) · Plan · Dev · Review — Ork-Namen nur Synonym im Glossar; Übersicht der
-  System-Prompts `core/docs/system-prompts.md`, Prompt-Edits macht Jon selbst.
+  System-Prompts `core/docs/system-prompts.md`, Prompt-Edits macht Jon nur zusammen mit Paul.
 - Build/Test- und SWT-Fallen stehen in den Skills (`peon-build-test`, `eclipse-dpe`,
   `eclipse-preferences`), nicht hier.

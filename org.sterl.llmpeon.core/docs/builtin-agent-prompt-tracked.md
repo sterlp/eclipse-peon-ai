@@ -24,7 +24,7 @@ Format wie Custom Agents heute. Kein Sonderformat, keine Sonderwurst für Built-
     Prefs nur noch `@Deprecated`-Lese-Fallback; **Speichern schreibt immer komplett in die Datei**
     (Konverter Eclipse → Datei beim Speichern) — [ADR-0077](../../docs/adr/0077-agent-config-file-first-eclipse-fallback.md).
     Der Default gilt für alle, je Agent per „überschreiben" abweichend (Web: Checkbox im Config-UI,
-    Abwählen löscht die Config-Werte aus der Datei — [R-WP-23](../../aifactory/docs/config.md)).
+    Abwählen löscht die Config-Werte aus der Datei — R-WP-23 (aifactory-parent: `docs/config.md`)).
 - **Web/OAF:** nur File-Config, der Agenten-Ordner ist Teil des git-sicherbaren Config-Verzeichnisses.
 - **Kein Staleness-Schutz:** wer einen Built-in überschreibt, übernimmt ihn — Verbesserungen am
   eingebauten Prompt erreichen ihn nicht, es gibt keinen Hinweis und kein Merge. Vergleich über git.
@@ -76,7 +76,7 @@ Then ist es der eingebaute Prompt
 ### R-BAP-2 — Der Core liefert den eingebauten Prompt je Id ❌
 
 Der Core stellt den eingebauten Prompt-Text jedes Built-ins je Id bereit — genau den Text, den R-BAP-1
-ersetzt. **WEIL** die Fabrik ihn beim Überschreiben als Startwert zeigt ([Agenten](../../aifactory/docs/agents.md))
+ersetzt. **WEIL** die Fabrik ihn beim Überschreiben als Startwert zeigt (aifactory-parent: `docs/agents.md`)
 und ein zweiter Text nicht auseinanderlaufen darf.
 
 #### UC-BAP-4 — builtinPromptIsReadable ❌
@@ -120,7 +120,7 @@ andere Agenten aufrufbar und wandert damit ins generische Agent-Tool-System
 | `review` | Review | ✓ | im Plugin auch direkt im UI wählbar |
 | `search` | Search | ✓ | heute `SearchAgentTool`, kein Agent |
 | `scaffold` | Scaffold | – | heute ohne Config-Slot |
-| `paco` | Paco | – | fachlicher PO; Prompt im Core, aktiv nur im Web ([aifactory/docs/paco.md](../../aifactory/docs/paco.md)) |
+| `paco` | Paco | – | fachlicher PO; Prompt im Core, aktiv nur im Web (aifactory-parent: `docs/paco.md`) |
 
 **Vorgezogen (Paul 2026-10-30, V1 — [ADR-0079](../../docs/adr/0079-display-names-without-ork-names.md)):**
 die Team-Namen **Da Thinka · Da Mek · Da Dok · Da Sniffa entfallen jetzt**, nicht erst in V2 — die

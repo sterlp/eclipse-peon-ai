@@ -105,7 +105,7 @@ to the prompt file instead of a BDD. Full 12-file inventory + loader mechanics:
 | File | Loaded by | When | Why it exists |
 |---|---|---|---|
 | `default.md` | `PromptLoader` (static base) | always — prepended via `loadWithDefault` | shared base behaviour for all built-in agents (and custom-agent bodies) |
-| `doc-method.md` ❌ | `AiPoAgent` + Paco (static) | always — right after Jon's/Paco's own prompt (`default` + `po`/`paco` + `doc-method`, both say "Doc-Methode unten"); `${docs}` resolved like `po.md` | the shared docs-first method (SOLL/IST/WEIL, GIVEN/WHEN/THEN, symbols/status markers, conflict check, one-question interviews) — one source so Jon and Paco never drift ([aifactory R-PC-7](../../aifactory/docs/paco.md)) |
+| `doc-method.md` ❌ | `AiPoAgent` + Paco (static) | always — right after Jon's/Paco's own prompt (`default` + `po`/`paco` + `doc-method`, both say "Doc-Methode unten"); `${docs}` resolved like `po.md` | the shared docs-first method (SOLL/IST/WEIL, GIVEN/WHEN/THEN, symbols/status markers, conflict check, one-question interviews) — one source so Jon and Paco never drift (aifactory-parent: R-PC-7, `docs/paco.md`) |
 | `po.md` | `AiPoAgent` (static) | always — Jon's system prompt | Jon's `## Charakter` + build role (IDs/`nextIds`, ADRs, architecture docs, status flips, team) |
 | `po-delegation.md` | `AiPoAgent` (static) | always — appended after the path-white-list line | the delegation playbook (plan → sign-off → build → one review → retro, cycle/branch discipline) — split out so the identity stays clean and the playbook evolves on its own |
 | `po-tutorial.md` | plugin `PeonAiService` | first activation in a session (R4) | onboarding message, like Scaffold |
@@ -852,7 +852,7 @@ jederzeit anders entscheiden, und Jon denkt mit, wann ein Default nicht passt:
 - `CHANGELOG.md` ist nur das Release-Log für den User, keine Zweitschrift der Commits.
 
 **WEIL** auf einem frischen Fabrik-Node alles Ungepushte weg ist
-([aifactory R-CR-8](../../aifactory/docs/config-repo.md)) und die History ohne Diffs lesbar sein soll.
+(aifactory-parent: R-CR-8, `docs/config-repo.md`) und die History ohne Diffs lesbar sein soll.
 
 **Kein Prompt-BDD:** operativ in `dev-build-loop.md` + `developer.md` (Dev: Commit/Push) und
 `po-delegation.md` (Jon: Branch, Merge) — gleicher Text für Plugin und Fabrik.

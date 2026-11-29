@@ -11,8 +11,8 @@
 |---|---|---|---|
 | [`po.md`](../src/main/resources/org/sterl/llmpeon/prompts/po.md) | **Jon** | Business-Owner, Hüter der Docs | Immer wenn das WAS festgelegt wird: Stories, Regeln, BDD, Release-Freigabe. Einziger Ansprechpartner für den User. |
 | [`po-delegation.md`](../src/main/resources/org/sterl/llmpeon/prompts/po-delegation.md) | **Jon** (Ergänzung) | Delegations-Playbook | Wird dem Jon-Prompt angehängt (`${plan}`/`${docs}`-Platzhalter werden aufgelöst). Operative Delegation an Plan/Dev/Review, Themenwechsel-Ritual. |
-| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift ([R-PC-7](../../aifactory/docs/paco.md)). |
-| [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals ([R-PC-7](../../aifactory/docs/paco.md)). |
+| [`doc-method.md`](../src/main/resources/org/sterl/llmpeon/prompts/doc-method.md) ❌ | **Jon** + **Paco** | gemeinsame Doc-Methode | Von beiden geladen: IST/SOLL/WEIL, GIVEN/WHEN/THEN, Symbole/Status-Marker, Konfliktcheck — ein Pflegeort, kein Drift (aifactory-parent: R-PC-7, `docs/paco.md`). |
+| [`paco.md`](../src/main/resources/org/sterl/llmpeon/prompts/paco.md) ❌ | **Paco** (nur Web) | fachlicher PO je Nutzer | Rolle & Identität: Grill me, Projektfragen, Stories/Proposals (aifactory-parent: R-PC-7, `docs/paco.md`). |
 | [`planner.md`](../src/main/resources/org/sterl/llmpeon/prompts/planner.md) | **Plan** | Plan-Mode, read-only | Vor jedem Build: Ziel → Architektur → Plan. Kein Schreibzugriff. |
 | [`developer.md`](../src/main/resources/org/sterl/llmpeon/prompts/developer.md) | **Dev** | Dev-Mode, macht Änderungen | Implementierung nach Plan. Build+Tests, Test-Honesty, Skill-Footer. |
 | [`review-agent.md`](../src/main/resources/org/sterl/llmpeon/prompts/review-agent.md) | **Review** | Review-Mode, read-only | Review jedes Inkrements gegen den Plan. Meldet Skill-Evolution-Outcome + Evidence. |
@@ -42,7 +42,7 @@ fortlaufend umformuliert; ein Satz-Pin beweist nur, dass ein Satz dasteht, und m
 rot — ohne jedes Verhalten. Geprüft wird allein die Nahtstelle:
 
 1. **Eingesetzt** — der Prompt steht tatsächlich im System-Prompt des Agenten, verglichen mit der
-   Ressource selbst, nicht mit einem abgeschrieben Satz.
+   Ressource selbst, nicht mit einem abgeschriebenen Satz.
 2. **Kein offener Platzhalter** — im ausgelieferten Prompt steht kein `${…}` mehr.
 
 Assembly und Byte-Parität hält

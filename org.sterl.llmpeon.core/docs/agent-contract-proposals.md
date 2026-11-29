@@ -118,7 +118,7 @@ unbekannte Agent in [UC-AT-2](agents-tool.md).
    seinen Key, statt anzuhängen.
 2. **Keine Historie, keine Revision.** Wer zuletzt setzt, gewinnt — es gibt keinen Schutz gegen
    zwei Jons, die demselben Dev widersprechende Anweisungen geben. In der Fabrik gibt es je Projekt
-   genau einen Jon ([PR-5](../../../aifactory/docs/index.md)), also heute kein Problem; mit async
+   genau einen Jon (PR-5 — `aifactory-parent/docs/index.md`), also heute kein Problem; mit async
    Agenten ([async-tool-contract.md](async-tool-contract.md)) muss das neu betrachtet werden.
 
 ## Was ich empfehle
