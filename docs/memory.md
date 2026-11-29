@@ -1,8 +1,8 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `dcd9a840`). Lokale `main` =
-> `798ff56d`, unangetastet; Merge, Release-Schnitt und Tag macht Paul.
+> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `60ff307a`). Lokale `main` =
+> `798ff56d`, unangetastet; Merge, Release-Schnitt 2.18.0 und Tag macht Paul.
 
 ## Stand 2026-11-29 — Zyklus abgenommen
 
@@ -72,30 +72,24 @@
   Eclipse-Warnungen **4** (alle Absprache) · `lintDocsAndTests` UC-only (`UC-[A-Z]+-\d+[a-z]?`)
   **33 = Basis**, kein `VERWAIST`, kein `UNBELEGT_ERLEDIGT`. Lint braucht **alle drei** `docRoots`,
   sonst Schein-`VERWAIST`.
-- **Arbeitsbaum nach dieser Runde:** clean bis auf `?? proposals/po-prompt-2026-11-29.md`
-  (Vorschlagsdatei, bewusst ungetrackt). Gepusht: `dce4be8a` (Werkzeugvertrag → `@Tool`, Prompt
-  413→393, Doku nachgezogen) und `f4a75039` (`AGENTS.md`, von Paul freigegeben).
-
-## Paul 2026-11-29 17:55 — vier Ansagen, abgearbeitet (`dce4be8a`, `f4a75039`)
-
-1. **Werkzeugliste → `@Tool`-Descriptions:** gebaut (Block oben). Rollentext bewusst im Prompt
-   geblieben: Rollen-Grenze, „Delegieren oder selbst messen", Review-Abschnitt a)-c), Triage,
-   Mutations-Check, Autonomie-Halbsätze.
-2. **Root-`AGENTS.md` gehört uns:** `eclipse*`-Pfad-Zeile committet. Richtung bleibt: die Punkte
-   wandern schrittweise in **Projekt-Skills**, in `AGENTS.md` steht nur der Auslöser.
-3. **langchain4j = nächstes Release**, nicht gebaut — Messwerte im „Stand"-Block oben.
-4. **Maßstab: jeder Prompt-Vorschlag muss KÜRZER machen.** Diese Runde endet **413 → 393**. Review
-   über alle vier Seiten gelaufen (CONCERNS, keine BUGs/HIGH), Befunde mit committet. Eine
-   Entscheidung steht aus: ⏳ Wortzahl-Budget „10-25" in `tool-descriptions-inventory.md` gegen
-   39-46 Wörter in `PoDelegateTool` → see open-points.md.
+- **Pauls vier Ansagen 17:55 — alle vier gesetzt:** Werkzeugvertrag in die `@Tool`-Descriptions
+  gebaut, Rollentext bewusst im Prompt geblieben · Root-`AGENTS.md` gehört uns, `eclipse*`-Zeile
+  committet, Richtung bleibt „Punkte wandern in Skills, Auslöser bleibt in `AGENTS.md`" ·
+  langchain4j ins nächste Release · Maßstab „jeder Prompt-Vorschlag muss KÜRZER machen" gilt, diese
+  Runde endet **413 → 393**. Wortzahl-Budget in `tool-descriptions-inventory.md` hat jetzt eine
+  benannte Ausnahme für die `PoDelegateTool`-Familie — **von Paul bestätigt**.
+  Review über alle vier Seiten: CONCERNS, keine BUGs/HIGH, Befunde mit committet.
+- **Gepusht in dieser Runde:** `dce4be8a` (Vertrag → `@Tool`, Prompts 413→393, Doku nachgezogen) ·
+  `f4a75039` (`AGENTS.md`) · `60ff307a` (Skill `peon-build-test` + Ledger + memory-Stand).
 
 ## Offen — nächste Schritte
 
 1. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
    zeigt noch darauf → Live-PDE-Launch startet **0 Tests**, SWT-Tests laufen nur im Headless-Skip.
    Runtime-Workspace neu anlegen oder löschen lassen?
-2. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
-   danach Sicherungs-Ref `backup/pre-rebase-main-2026-11-29` löschen.
+2. **Paul: Release 2.18.0 — läuft.** `[Unreleased]` im Changelog auf Version schneiden, Branch
+   squash-mergen, danach Sicherungs-Ref `backup/pre-rebase-main-2026-11-29` löschen. Nächster Zyklus
+   startet von der gemergten `main` (Branch-Hygiene), nicht von diesem Branch.
 3. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
    `shell-command-allowlist.md` 🚧. Harte Grenze gegen „Shell schreibt überall" gibt es erst damit.
 4. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
