@@ -3,16 +3,25 @@
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
 > Arbeit läuft auf **main** (== `origin/main` + lokaler `clean commit`); Paul committet und released selbst.
 
-## Laufend 2026-11-29 — WIP-Sichtung, wartet auf Paul
+## Laufend 2026-11-29 — Story-Branch läuft, Release-Arbeit offen
 
-- `git pull --rebase` war abgestürzt (Konflikt `docs/memory.md` + dirty tree) → von Jon gelöst und
-  manuell fertiggestellt: **HEAD `798ff56d`** auf main, ahead 1; Sicherung `backup/pre-rebase-main-2026-11-29`.
-- Gates grün: Core 1647/0 (Surefire 1628), Plugin 501/0/67 skipped, Lint ohne neue Finding.
-  Achtung: `eclipseRunJavaTests` meldete beim Plugin „239/0" bei `tests=501` — History-XML gegenprüfen.
-- Sichtung + Freigabeliste: **`peon-plan/change-list-2026-11-29.md`** (Review-Fulltext: `peon-plan/overview.md`,
-  Verdict CONCERNS, kein BUG). Nichts am WIP geändert, kein Commit, kein Push.
-- Offen (Paul): Jon-Shell freigeben inkl. `homepage/`? · H4-Widerspruch `!`-Bug ·
-  Nachzieh-Runde (H3/L1/L2/M2/M4/M5) in einem Auftrag · Backup-Ref löschen?
+- **Branch `story/2026-11-29-agent-contract-and-shell`** (gepusht): `fc0aef8a` Agent-Vertrag ·
+  `588223c8` Shell-Ausgang · `4595ed26` Jon-Shell · `dfafe26a` Prompt+Register · `a7210963` agents-Spec.
+  Gates grün (Core 1647/0, Plugin + Fragment 0 Errors). Lokale `main` = `798ff56d`, unangetastet;
+  Sicherung `backup/pre-rebase-main-2026-11-29`.
+- **Entschieden:** Jon-Shell bleibt autonom, nur `always` fragt — homepage muss das in zwei Sätzen
+  sagen, Command-Allowlist folgt im nächsten Zyklus. Smoke-Test gemessen: `!` und normale Nachricht
+  kommen beide erst an der Turn-Grenze an, nichts verloren → **Regel 14b ✅ geschlossen**,
+  Rundenlimits ausdrücklich kein SOLL (`resolved-points.md`).
+- **Noch offen für Release:** Changelog-Zeilen Jon-Shell + Prompt · `homepage/`-Abschnitt Jon-Shell ·
+  Docs-Cleanup vor dem Release (Paul: Jons Aufgabe) · Reparatur-Layer H3 (`async-tool-contract.md`
+  R-ASY-6 behauptet eine Job-ID, die es nicht gibt), L1 (ADR-Bereich 0001–0079), L2
+  (`ShellTool.resultWithSuffix` misst live, `stop()` fehlt → zwei Dauern möglich), M4 (Evidenz aus
+  `agent-contract.md` + Register raus).
+- **Uncommitted gehalten:** ADR-0080-Löschung + `adr/index.md` + `resolved-points.md`-Teil — wartet auf
+  Pauls Entscheidung.
+- **Frage offen:** `po-agent-jon.md` sagt „kein compact für Jon", Code gibt ihm `CompactSessionTool`
+  (`BuildPoAgentComponent.java:126`) — Doc folgt dem Code oder Code dem Doc?
 
 Befund zur Kürzungs-Ökonomie: Doppelungen ÜBER Prompts hinweg kosten keine Tokens (nie zusammen
 geladen), nur Pflege. Kürzen lohnt nur INNERHALB eines Prompts.

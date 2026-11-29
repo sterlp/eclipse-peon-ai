@@ -376,34 +376,31 @@ oder wird dir an die Antwort des Agenten angehängt, also dein Tool-Result drain
 queue. Meine Nachricht an dich darf nie wo anders landen. Die laufenden Agenten bleiben unberührt und
 laufen einfach weiter."*
 
-Daraus drei Festlegungen:
+Daraus zwei Festlegungen:
 
 * **14a — Ein Empfänger, eine Queue ✅ (gilt heute).** Eine Nachricht an Agent X wird ausschließlich
   aus **X's** Queue zugestellt. Kein Sub-Loop, kein Werkzeug und kein anderer Agent entnimmt sie.
   *Belegt:* ein Sub-Loop ohne besitzenden Agenten (`LoopOwner.named(…)`) steigt in
   `ToolService.attachUrgentMessages` an der `agent == null`-Prüfung aus und drained nichts — der
   Such-Agent kann Jons Nachricht gar nicht sehen.
-* **14b — Die Arbeit eines anderen Agenten ist kein Zustellhindernis ❌.** Dass Jons Werkzeug gerade
-  einen anderen Agenten (oder einen Sub-Loop) laufen lässt, darf die Zustellung an Jon nicht
-  verzögern. **IST:** sie tut es.
+* **14b — Zustellung folgt der Turn-Grenze ✅ (bewusst, kein Defekt).** Solange ein Werkzeug den
+  Turn-Thread hält, gibt es keinen Zustellpunkt: die dringende Nachricht erreicht das Modell am
+  ersten Tool-Result des nächsten Modell-Calls, die normale nach dem Turn. Ein lang laufendes
+  Werkzeug verzögert beide gleich stark — `!` wechselt nur den **Anheftpunkt** innerhalb derselben
+  Zustellung und kauft keine Zeit. Paul 2026-11-29: dieses Verhalten ist gewollt.
 
-  **Warum das kein Einzeiler ist (gemessen 2026-11-27):** Der dringende Block reist als Anhang an
-  einem **Tool-Result**, und Tool-Results erreichen das Modell erst gemeinsam nach der **ganzen**
-  Runde (`ToolService.executeLoop` ruft `runAllTools`, erst danach den nächsten Modell-Call). Den
-  Drain früher in die Schleife zu ziehen, hängt den Block zwar eher an ein Ergebnis — **zugestellt**
-  wird er dadurch keine Sekunde früher. Solange ein Werkzeug den Turn-Thread hält, gibt es schlicht
-  keinen Modell-Call, an dem etwas ankommen könnte.
+  *Belegt:* `ToolServiceQueuedUserMessageTest#urgentMessagesRideOnTheFirstToolResultOfTheRound`,
+  `#agentLessLoopLeavesTheUrgentLaneAlone`, `#askUserOnlyRoundLeavesLateUrgentEntriesQueued`,
+  `AbstractAgentTest#urgentEntryWithoutToolUseBecomesTheNextTurn`.
 
-  Diese Regel ist damit **nicht** mit einer Zeilenverschiebung einlösbar. Sie braucht einen der
-  beiden echten Hebel, und beide sind eigene Entscheidungen:
-  1. eine **Obergrenze** für die Runden eines geschachtelten Loops (offener Punkt im
-     [Repo-Register](../../docs/open-points.md)) — begrenzt die Wartezeit, beseitigt sie nicht;
-  2. **async Werkzeuge** ([async-tool-contract.md](async-tool-contract.md), ❌ specified) — dann hält
-     ein lang laufender Job den Turn gar nicht erst fest, und der Loop dreht weiter.
-
-  Bis einer davon gebaut ist, bleibt 14b ❌ und ist ein bewusst offener Mangel, keine stille Lücke.
-*(Ein dritter Befund — ein Sub-Loop ohne Rundenobergrenze — ist **kein** Teil dieser Regel und steht
-als offener Punkt im [Repo-Register](../../docs/open-points.md).)*
+  **Kein Loop hat ein Rundenlimit — das ist SOLL.** `ToolService.MAX_STUCK_ITERATIONS` greift nur bei
+  *stuck*-Zuständen (Think-only, kaputter Tool-Call), produktive Runden werden nicht gezählt. Der
+  Druck auf einen langen Lauf ist die **Kontextgrenze**: bei vollem Fenster bringt
+  `ToolService.COMPACT_HINT` den Auftrag zu komprimieren, und ein Sub-Loop hat mit eigenem
+  `LoopOwner` sein eigenes Memory, das er selbst verdichten darf.
+  [async-tool-contract.md](async-tool-contract.md) (❌ specified) wäre der einzige Hebel, der einen
+  langen Job gar nicht erst den Turn halten lässt — er ändert nichts an 14b, er macht den Fall
+  seltener.
 
 ```gherkin
 Given Jon lässt über ein Werkzeug einen anderen Agenten arbeiten

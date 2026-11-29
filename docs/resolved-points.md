@@ -160,19 +160,12 @@ der Block wurde bei der Referenz-Hygiene (INC-3/4) entfernt.
 **Begründung:** Der Mechanismus, den der BETA-Block vorantreiben wollte, ist durch den
 Plan-Archiv-Fluss (planImplemented) und memory.md seit 2026-10 realisiert.
 
-## Issue #178 — Ollama ≥ 0.34.2 lehnt parameterlose Tools ab: Upstream gemeldet (2026-11-21)
+## `!`-Zustellung und Rundenlimits — geschlossen (Paul 2026-11-29, Live-Smoke)
 
-**Punkt:** `{"error":"JSON schema error at #: properties must be an object"}` ab Ollama 0.34.2 —
-unser Fehler, Ollamas oder langchain4js?
-**Entscheidung:** `langchain4j-ollama`. `InternalOllamaHelper.toOllamaParameters` lässt bei einem
-`ToolSpecification` ohne Parameter den `parameters`-Key komplett weg, während
-`OpenAiUtils.toOpenAiParameters` für denselben Kern `{"type":"object","properties":{},"required":[]}`
-sendet. Two mappers, one model — Ollama 0.34.2 validiert nur strenger. Upstream-Issue angelegt
-(2026-11-21, Paul), Downstream
-[sterlp/eclipse-peon-ai#178](https://github.com/sterlp/eclipse-peon-ai/issues/178) mit dem
-37-Tool-Request-Dump (7 Tools ohne `parameters`).
-**Begründung, warum wir keinen Workaround bauen:** ein leeres Schema, das wir unseren parameterlosen
-Tools nachträglich unterbauen, versteckt den Mapper-Fehler dauerhaft und macht den Upstream-Fix
-unsichtbar. Repro ist nur Linux (0.34.2 / 0.35 / 0.40); auf macOS mit aktuellem Ollama gelang er
-nicht — meldet sich der Nutzer nach dem Upstream-Fix erneut, ist zuerst die Ollama-Version prüfenswert.
-
+**Punkt:** Bleibt eine `!`-Nachricht liegen, während ein anderes Werkzeug läuft, und braucht ein Loop
+eine Obergrenze an produktiven Runden?
+**Entscheidung:** beides ist SOLL, kein Defekt. Zustellung gibt es nur an der Turn-Grenze
+(`queued-user-messages.md` 14b ✅), und **kein** Agent und kein Loop hat ein Rundenlimit — der Druck
+auf einen langen Lauf ist die Kontextgrenze über `ToolService.COMPACT_HINT`. Das von Paul beobachtete
+Dev-Timeout war das Backend, nicht unser Code. Wiederaufmachen würde async-Werkzeuge brauchen
+(`async-tool-contract.md` ❌) und ändert damit nichts an dieser Festlegung.

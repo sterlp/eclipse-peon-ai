@@ -101,7 +101,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
   `plan*`-Methoden; Search bleibt `plan*`-frei; Plan/Dev behalten alle 4 `plan*`-Methoden.
   *(Tests: `PeonAiServiceTest.daDokMatrixKeepsShellAndWorkTools` (marker UC-TF-1 + UC-TF-4).)*
 
-### R-TF-5 ❌ — Jon erhält das ShellTool, aus der geteilten Instanz
+### R-TF-5 ✅ — Jon erhält das ShellTool, aus der geteilten Instanz
 
 - Jons kuratierter `ToolService` bekommt `ShellTool` — **nicht** als eigenes `new ShellTool()`,
   sondern als dieselbe Instanz aus dem geteilten `ToolService` (Präzedenz: `SearchAgentTool` in
@@ -133,7 +133,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
   Provider)
 - GIVEN Modus `UNSET` WHEN irgendwer ein Kommando absetzt THEN keine Rückfrage
 
-#### UC-TF-5 — jonSharesTheConfirmedShellInstance ❌
+#### UC-TF-5 — jonSharesTheConfirmedShellInstance ✅
 - GIVEN der PO-ToolService und der geteilte ToolService WHEN beide `getTool(ShellTool.class)`
   liefern THEN ist es dieselbe Instanz, und Jons Tool-Namen enthalten `shellRunCommand`.
 
