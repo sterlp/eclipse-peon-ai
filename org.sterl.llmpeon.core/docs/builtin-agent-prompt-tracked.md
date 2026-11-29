@@ -24,7 +24,7 @@ Format wie Custom Agents heute. Kein Sonderformat, keine Sonderwurst für Built-
     Prefs nur noch `@Deprecated`-Lese-Fallback; **Speichern schreibt immer komplett in die Datei**
     (Konverter Eclipse → Datei beim Speichern) — [ADR-0077](../../docs/adr/0077-agent-config-file-first-eclipse-fallback.md).
     Der Default gilt für alle, je Agent per „überschreiben" abweichend (Web: Checkbox im Config-UI,
-    Abwählen löscht die Config-Werte aus der Datei — R-WP-23 (aifactory-parent: `docs/config.md`)).
+    Abwählen löscht die Config-Werte aus der Datei — R-WP-23 (aifactory-parent: `docs/config.md`).
 - **Web/OAF:** nur File-Config, der Agenten-Ordner ist Teil des git-sicherbaren Config-Verzeichnisses.
 - **Kein Staleness-Schutz:** wer einen Built-in überschreibt, übernimmt ihn — Verbesserungen am
   eingebauten Prompt erreichen ihn nicht, es gibt keinen Hinweis und kein Merge. Vergleich über git.

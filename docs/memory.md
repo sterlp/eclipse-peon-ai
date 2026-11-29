@@ -1,7 +1,7 @@
 # Open Ends / Memory — Session-Zwischenstand
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus.
-> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `01316aaf`). Lokale `main` =
+> Arbeit auf **`story/2026-11-29-agent-contract-and-shell`** (gepusht bis `dcd9a840`). Lokale `main` =
 > `798ff56d`, unangetastet; Merge, Release-Schnitt und Tag macht Paul.
 
 ## Stand 2026-11-29 — Zyklus abgenommen
@@ -10,12 +10,22 @@
   über Seam · **R-TF-5 + UC-TF-5** Jon hält die geteilte `ShellTool` · **R8 + UC-WPV-3/4** Jons
   Schreib-Scope (8 Muster, Drift-Test, **wurzellose Pfade**) · **R6** in `shell-tool.md`: Shell arbeitet
   (`grep`, `sed`, `wc`, `tee`, `git`), aber umgeht keine Datei-Grenze · Regel 14b geschlossen.
-- **Keine Prompt-Tests mehr (Paul 2026-11-29, Regel jetzt in
+- **Keine Prompt-Tests mehr (Paul 2026-11-29, zweimal bestätigt: „wir testen kein PROMPT" / „wir testen
+  nur das was zusammengesetzt wird - inhalt dürfen wir nicht prüfen").** Regel steht in
   [`system-prompts.md`](../org.sterl.llmpeon.core/docs/system-prompts.md) „Was ein Prompt-Test prüfen
-  darf" + memory-Tool):** `AiPoAgentTest` prüft keinen Satz mehr. Die Nahtstelle hält
-  `AiPoAgentPromptParityTest.pluginPromptIsByteIdentical` (byte-exakt gegen die geladenen Ressourcen →
-  bei jeder Umformung grün), Platzhalterfreiheit `systemPrompt_resolvesPathPlaceholders`.
-  `systemPrompt_carriesTheMethodology` und `systemPrompt_carriesTheDelegationPlaybook` sind raus.
+  darf" + memory-Tool. Raus sind `AiPoAgentTest.systemPrompt_carriesTheMethodology`,
+  `…​.systemPrompt_carriesTheDelegationPlaybook` und
+  `AiScaffoldAgentTest.systemPromptRecommendsAgentsUserRoot` (pinnte Fettköpfe aus `scaffold-agent.md`,
+  samt Helper `bullet()`). Übrig bleibt genau dein Schnitt:
+  `AiPoAgentPromptParityTest.pluginPromptIsByteIdentical` prüft **eingesetzt** (byte-exakt gegen die
+  geladenen Ressourcen → bei jeder Umformung grün), `systemPrompt_resolvesPathPlaceholders` prüft
+  **kein `${…}`** mehr. Inventar über alle Test-Quellen: **keine Wortlaut-Pins mehr** — was bleibt, ist
+  Code gegen Code (`WriteValidatorPathScopePromptTest` Validator-Text gegen `globs()`,
+  `PromptLoaderTest`, Fixture-Texte in `CustomAgentServiceTest`/`AgentServiceTest`/`BenchmarkTest`).
+  Scaffold-Schreibgrenze bleibt gemessen: `AiScaffoldAgentTest.writeValidatorAllowsUserAgentsRoot:148`,
+  `…AllowsConfigAndProjectSkillsOnly:71`, `scaffoldWriteIntoUserAgentsRootWinsOverPeonOriginal:181`,
+  `SkillServiceTest.threeRoots_precedenceProjectOverAgentsOverPeon:527`, Plugin
+  `PeonAiServiceTest.scaffoldWriteValidator_acceptsHomeUserAgentsRoot:2378`.
 - **Nach der Review-Runde (Paul + externes PR-Review) gebaut:** `AllowlistWriteValidator` setzt die
   Wurzel vor den normalisierten Pfad — vorher liefen `.peon/…`, `.agents/…`, `docs/modell.yml` gegen die
   Wand, weil `*/docs/*` ein literals `/` verlangt (`9c3b3f78`) · `async-tool-contract.md`:
@@ -26,26 +36,23 @@
   `aifactory/`-Verzeichnis** in fünf Core-Docs zu Text-Verweisen `aifactory-parent: …` gemacht (Ordner
   existiert im Repo nicht mehr) · UC-TF-5 hält fest, dass der `ALWAYS`-Fall durch **Composition**
   gedeckt ist (`jonSharesTheConfirmedShellInstance` + `ShellApprovalServiceTest.always_alwaysPrompts`).
-- **Gates:** Core **1647/0/19** (Surefire **1628**) · Plugin-Suite 501/0/67 skipped · Build 0 Errors ·
+- **Gates:** Core **1646/0/19** (Surefire **1627**) · Plugin-Suite 501/0/67 skipped · Build 0 Errors ·
   Eclipse-Warnungen **4** (alle Absprache) · `lintDocsAndTests` UC-only (`UC-[A-Z]+-\d+[a-z]?`)
   **33 = Basis**, kein `VERWAIST`, kein `UNBELEGT_ERLEDIGT`. Lint braucht **alle drei** `docRoots`,
   sonst Schein-`VERWAIST`.
 - **Uncommitted mit Absicht:** `docs/memory.md` (diese Datei), Root-`AGENTS.md` (Pauls Zeile zu
-  `eclipse*`-Pfaden), `po-delegation.md` (**Pauls eigene Fassung, seine Hand**).
+  `eclipse*`-Pfaden). Pauls `po-delegation.md`/`po.md`-Umbau ist seit `5507d910` **committet**.
 
 ## Offen — nächste Schritte
 
-1. ⏳ **Restliche Wortlaut-Pins,** Regel gilt, Bestand noch nicht nachgezogen:
-   `AiScaffoldAgentTest.systemPromptRecommendsAgentsUserRoot` pinnt Fettkopf-Phrasen des
-   Scaffold-Prompts. Paul entscheidet, ob die auch auf „eingesetzt + kein `${}`" umgestellt werden.
-2. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
+1. ❓ **Paul: PDE-Umgebung.** `/Users/sterlp/junit-workspace/test_project` ist weg, die `.location`
    zeigt noch darauf → Live-PDE-Launch startet **0 Tests**, SWT-Tests laufen nur im Headless-Skip.
    Runtime-Workspace neu anlegen oder löschen lassen?
-3. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
+2. ❓ **Paul: Release.** `[Unreleased]` im Changelog auf Version schneiden, Branch squash-mergen,
    danach Sicherungs-Ref `backup/pre-rebase-main-2026-11-29` löschen.
-4. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
+3. ⏳ **Command-Allowlist** (welches Kommando ein Agent absetzen darf) = eigener Zyklus →
    `shell-command-allowlist.md` 🚧. Harte Grenze gegen „Shell schreibt überall" gibt es erst damit.
-5. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
+4. **Pauls WIP, nie committen:** `AgentsTool.java` (+ veralteter Kommentar `:33` „don't touch, don't
    commit" — Datei ist committet), `AsyncMonitor.java`, `ShellTool.java` (seine `@Tool`-Fassung), fünf
    Core-Dateien mit je `-@SuppressWarnings("null")`.
 
