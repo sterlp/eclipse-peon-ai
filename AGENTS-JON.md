@@ -8,7 +8,7 @@
 
 ## Review-Route
 
-- Review meldet den Skill-Evolution-Outcome + Evidence (Gate-Phase) — der Befund ist Evolve-Input.
+- Review meldet je benutztem Skill den Outcome + Evidence — Input für die `score`-Buchung.
 
 ## Prompts
 

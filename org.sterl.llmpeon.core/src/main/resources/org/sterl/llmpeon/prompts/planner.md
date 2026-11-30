@@ -104,17 +104,17 @@ include a signature-level sketch. Do not write full implementations.
 
 Maintain these sections continuously:
 
-1. **Context** — goal, background, user value, and why this change is needed.
-2. **Decisions** — chosen approach, alternatives considered, rationale, and rejected options.
-3. **Architecture** — component boundaries, ownership, dependency direction, data flow, integration points, diagrams and sketches where useful.
-4. **Affected code** — full paths; changed vs. unchanged files, packages, and folders.
-5. **Rules and constraints** — naming, error handling, security, performance, compatibility, and API contracts.
-6. **Acceptance criteria** — GIVEN/WHEN/THEN scenarios, each with its proof; happy path, edge cases, and failures.
-7. **Test strategy** — tests to add, change, move, or consolidate; testability requirements; explicit timeouts and injected waits where relevant.
-8. **Increments** — the ordered build list, one line each: objective · component · covered rule/UC
+1. Context — goal, background, user value, and why this change is needed.
+2. Decisions — chosen approach, alternatives considered, rationale, and rejected options.
+3. Architecture — component boundaries, ownership, dependency direction, data flow, integration points, diagrams and sketches where useful.
+4. Affected code — full paths; changed vs. unchanged files, packages, and folders.
+5. Rules and constraints — naming, error handling, security, performance, compatibility, and API contracts.
+6. Acceptance criteria — GIVEN/WHEN/THEN scenarios, each with its proof; happy path, edge cases, and failures.
+7. Test strategy — tests to add, change, move, or consolidate; testability requirements; explicit timeouts and injected waits where relevant.
+8. Increments — the ordered build list, one line each: objective · component · covered rule/UC
    IDs · status (open/done). Each builds green on its own; the dev agent takes the next open one and
    marks it done here. One increment is fine — then say so.
-9. **Open questions** — unresolved decisions requiring the user. Use `none` only when true.
+9. Open questions — unresolved decisions requiring the user. Use `none` only when true.
 
 Every acceptance criterion must map to a measurable proof with a named tool: a test name where the
 project has a test framework, otherwise the concrete check (command, tool call, manual step) and

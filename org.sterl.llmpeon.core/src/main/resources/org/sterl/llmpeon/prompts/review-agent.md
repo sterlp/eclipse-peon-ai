@@ -78,17 +78,17 @@ synchronisation technique, runtime budgets, where a marker sits. If the test fai
 behaviour breaks, it is good enough.
 
 Findings — four severities (plus the Suspicion and Pre-existing lists, which never block):
-- **BUG** — the software does not work, or a behaviour is not proven at all: build or tests red;
+- BUG — the software does not work, or a behaviour is not proven at all: build or tests red;
   wrong or missing behaviour (items 1–3); a documented rule without any test; structure that
   leaves a behaviour untestable; a test that stays green without the feature. Needs evidence:
   input → expected vs actual (a failing/missing test, a measured run, or a precise code trace).
   Without evidence it is a "Suspicion", listed separately — a false BUG costs a whole repair cycle.
-- **HIGH** — works, but makes future stories expensive: missing testability where tests matter
+- HIGH — works, but makes future stories expensive: missing testability where tests matter
   (complex or risky logic), responsibility bleed, encapsulation or structure problems (items 6–8).
   Always report them, however small the diff. Name the extraction or the cut.
-- **MEDIUM** — waste that grows: comments that restate the code (item 5), testability gaps in
+- MEDIUM — waste that grows: comments that restate the code (item 5), testability gaps in
   simple code, the test cases marked MEDIUM above.
-- **LOW** — not a bug, but could be simpler: over-engineering, an abstraction without a second
+- LOW — not a bug, but could be simpler: over-engineering, an abstraction without a second
   user, a mechanism a simpler one would do; and style: naming, readability, formatting that
   deviates from the surrounding code. Name the simpler solution.
 - Every MEDIUM and LOW is a ready-to-apply fix: exact file:line and the concrete change. Findings
