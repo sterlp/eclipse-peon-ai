@@ -5,9 +5,9 @@ Lebenszyklus (Create/Read/Update/Delete), und der Loop selbst kann reifen. Jedes
 entwickelt seine eigenen Skills unter `.agents/skills` (siehe [project-skills.md](project-skills.md));
 generische Passagen aus AGENTS*.md wandern schrittweise dorthin.
 
-**Basis:** Grund-Loop im Built-in-Prompt `po-delegation.md` (R6). Optional der Skill
-`skill-evolution` mit Wiki `.agents/skills/wiki/` (Patterns + accepted/rejected History in
-`skill-impact.md`); projekt-lokale Zusätze in `AGENTS-JON.md`/`AGENTS-DEV.md`.
+**Basis:** Grund-Loop im Built-in-Prompt `po-delegation.md` (R6). Optional das Wiki
+`.agents/skills/wiki/` (Patterns + accepted/rejected History in `skill-impact.md`);
+projekt-lokale Zusätze in `AGENTS-JON.md`/`AGENTS-DEV.md`.
 
 ## Business Rules
 
@@ -21,32 +21,33 @@ generische Passagen aus AGENTS*.md wandern schrittweise dorthin.
 - **R2 ✅** Read-only-Agenten (Plan, Review) reporten den Outcome **im Reply**;
   Schreibende (Dev, `ALLOW_ALL`) können zusätzlich in-place fixen — liest Dev via
   `skillRead`, fixt er im selben Turn. *(AGENTS-JON.md/AGENTS-DEV.md 2026-09-09)*
-- **R3 ✅** Jon wendet nach jedem Review-Zyklus den skill-evolution-Loop an — genau ein
-  CRUD-Outcome pro Iteration, mit Evidence:
-  - **Create:** schwierige, gelöste Aufgaben werden zu einem neuen Skill, wenn die Lösung
-    wiederverwendbar ist (nicht Project-Spezifisch-dokumentiertes).
-  - **Update:** bewährte Skills werden verbessert — **kurz halten** (Prozedur, keine Traces);
-    Wächst ein Skill, wird gestrafft statt erweitert.
-  - **Delete:** Skills, die mehr schaden als nutzen (falsch, veraltet, missbraucht, nie genutzt
-    trotz Chance) werden gelöscht — Löschung braucht dieselbe Evidence-Pflicht wie eine Änderung.
-  - Umsetzung (Create/Update/Delete) delegiert Jon an **Dev**; Scaffold bleibt für künftige
-    Global-Skills (Config-Dir) reserviert. Ledger-Eintrag (`wiki/skill-impact.md`) je Outcome.
-  - GIVEN Review-Feedback zu einem Skill WHEN Jon den Loop anwendet THEN genau ein CRUD-Outcome
-    wird festgehalten und ggf. an Dev delegiert
-- **R4 ✅** Review meldet im Review den Skill-Evolution-Outcome + Evidence (Gate-Phase
-  des skill-evolution-Skills) — ein Checklist-Punkt, kein eigener Loop. *(AGENTS-JON.md)*
+- **R3 ❌** Was hilft, wird gelernt — ein Zähler je Skill: Frontmatter `score` in der SKILL.md,
+  ein neuer Skill startet mit `1`. In der Retro bucht Jon je Zyklus und benutztem Skill
+  höchstens ±1 nach den Footer-Meldungen der Agenten (R1): geholfen +1, hinderlich −1.
+  `0` → umschreiben (bleibt `0`), `−1` → löschen. Korrekturen sind jederzeit erlaubt und ändern
+  den Zähler nicht. Neu angelegt wird nur eine gelöste, wiederkehrende Aufgabe, nie ein
+  Fehlschlag ohne Lösung; kurz halten (Prozedur, keine Traces). Den Inhalt schreibt Dev, den
+  `score` bucht Jon (Paul 2026-11-30, ersetzt „genau ein CRUD-Outcome je Zyklus").
+  - GIVEN ein Skill mit `score: 1` WHEN ihn ein Agent im Zyklus zweimal als hilfreich meldet
+    THEN steht nach der Retro `score: 2`
+  - GIVEN ein Skill mit `score: 1` WHEN ihn ein Agent als hinderlich meldet THEN steht nach der
+    Retro `score: 0` und Jon lässt ihn umschreiben
+  - GIVEN ein umgeschriebener Skill mit `score: 0` WHEN er wieder als hinderlich gemeldet wird
+    THEN wird er gelöscht
+- **R4 ✅** Review meldet im Review je benutztem Skill den Outcome (R1) + Evidence — ein
+  Checklist-Punkt, kein eigener Loop. *(AGENTS-JON.md)*
 - **R5 ✅** Änderungen an Skills (Create/Update/Delete inkl. Begründung in einer Zeile)
   nimmt Jon in das **Iteration-End-Summary** auf — kurzer Abschnitt „Skill-Evolution" als
   Management-Summary für den User nach jedem Zyklus.
   - GIVEN ein Zyklus endet WHEN Jon das Summary schreibt THEN enthält es bei Skill-Änderungen
     den kurzen Abschnitt; ohne Änderungen entfällt er
-- **R6 ✅ done (2026-11-09, gebaut mit `88b81a8c`)** Der Grund-Loop (je Zyklus genau ein Skill-Ergebnis; Quellen: Skill-Vorschläge und
-  -Probleme der Agenten sowie generische AGENTS*.md-Passagen, die schrittweise in Projekt-Skills
-  unter `.agents/skills` wandern) steht im Built-in-Prompt `po-delegation.md` (Retro). Er läuft
-  damit in jedem Projekt, auch ohne den Skill `skill-evolution` und ohne Wiki (Paul, 2026-11-09).
-  Projekt-lokal in `AGENTS-JON.md`/`AGENTS-DEV.md` bleibt nur, was darüber hinausgeht.
-  - GIVEN ein Projekt ohne Skill `skill-evolution` und ohne `.agents/skills/wiki` WHEN Jon die
-    Retro eines Zyklus macht THEN hält er genau ein Skill-Ergebnis fest und lässt es von Dev in
+- **R6 ❌** Der Grund-Loop (R3; Quellen: Skill-Meldungen der Agenten sowie generische
+  AGENTS*.md-Passagen, die schrittweise in Projekt-Skills unter `.agents/skills` wandern) steht im
+  Built-in-Prompt `po-delegation.md` (Retro). Er läuft damit in jedem Projekt, auch ohne Wiki
+  (Paul, 2026-11-09). Projekt-lokal in `AGENTS-JON.md`/`AGENTS-DEV.md` bleibt nur, was darüber
+  hinausgeht.
+  - GIVEN ein Projekt ohne `.agents/skills/wiki` WHEN Jon die Retro eines Zyklus macht THEN bucht
+    er den `score` jedes benutzten Skills und lässt neue oder umzuschreibende Skills von Dev in
     `.agents/skills` schreiben
 - **R7 ✅** Retro-Relation („memory vs. Skill"): cross-projekt-dauerhafte
   Verhaltensregeln → memory*-Tools; projekt-lokale, wiederverwendbare Prozeduren → Skill. Keine
@@ -56,7 +57,7 @@ generische Passagen aus AGENTS*.md wandern schrittweise dorthin.
 
 - R1 ✅ = `SkillTool`-Footer (inc-1).
 - R2–R5, R7 ✅ = AGENTS-JON.md (neu, 2026-09-09) + AGENTS-DEV.md-Ergänzung — kein Java.
-- R6 ❌ = Prompt-Text in `po-delegation.md` (Retro), kein Java.
+- R3, R6 = Prompt-Text in `po-delegation.md` (Retro), kein Java; `score` wertet kein Code aus.
 - Ledger-Pfad konventionsgetreu: `<repo>/.agents/skills/wiki/skill-impact.md` (seit Story B
   tatsächlich dort; `wiki/` hat kein SKILL.md → wird vom Scan ignoriert, bleibt als Ledger-Dir).
 - Token-Budget: Footer ~2 Zeilen; Loop-Anwendung kostet nur im Review-Schritt — kein per-Turn

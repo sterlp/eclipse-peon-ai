@@ -5,10 +5,6 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-11-29 — Prompt-Runde: Werkzeugvertrag in die Tool-Texte
 
-- 🔒 **Wortzahl-Budget mit Ausnahme** (Paul 2026-11-29 bestätigt): das SOLL in
-  `org.sterl.llmpeon.core/docs/tool-descriptions-inventory.md` („1 Zeile, imperativ, 10-25 Wörter")
-  gilt für Blatt-Werkzeuge; die `PoDelegateTool`-Familie trägt dort den Delegationsvertrag und darf
-  30-50 Wörter haben. Regel samt Begründung steht in diesem Doc.
 - ❓ **Der Vertrag wirkt heute nur bei Jon** — `PoDelegateTool` ist allein an ihn verdrahtet
   (`BuildPoAgentComponent.java:109`). Der Schritt „jeder Empfänger des Tools kennt die Regel" fällt
   erst mit Custom Agents / „eigener Jon" (R-LSR-7, 🚧).

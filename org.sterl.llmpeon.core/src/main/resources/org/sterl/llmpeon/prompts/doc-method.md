@@ -110,17 +110,15 @@ Then wechselt der Status zu "In Zubereitung"
 - Jeder Use-Case ist auf 1..n Tests abgebildet, die seine ID als Marker tragen (`// UC-…`) — das
   Doc nennt die ID, der Marker nennt den Test; umbenennen eines Tests lässt das Doc nie veralten.
   Regeln ohne UC tragen keinen Marker: der Linter kennt nur UC-IDs, `// R-…` wäre `VERWAIST`.
-- Kein technisches IST im Feature-Doc (außer der technischen Heimat im Kopf): keine Code-Stellen, Commit-Hashes, Messreihen, Vorfälle oder
-  Beleg-Tabellen. Ein behobener Defekt wird zur Regel mit BDD, ohne Erzählung.
-- Ein Wechsel auf ✅ zieht den ganzen Regelblock mit, nicht nur den Marker: Sätze über den alten
-  Zustand („heute macht X nur …") und Code-/Zeilenverweise fallen im selben Schritt weg.
-- Nichts an zwei Orten: im Zweifel ein Ort + Link. Redundanz vermeiden — sind zwei Abläufe fachlich
-  gleich, beschreibe einen und verweise darauf.
+- Kein technisches IST im Feature-Doc (außer der technischen Heimat im Kopf): keine Code-Stellen,
+  Commit-Hashes, Testergebnisse, Messreihen, Beleg-Tabellen, Vorfälle. Ein behobener Defekt wird zur Regel mit BDD.
+- Ein Wechsel auf ✅ zieht den ganzen Regelblock mit: Sätze über den alten Zustand und Code-/
+  Zeilenverweise fallen im selben Schritt weg.
+- Nichts an zwei Orten: im Zweifel ein Ort + Link; sind zwei Abläufe fachlich gleich, einer + Verweis.
 
 ### Die drei Doc-Arten unterhalb der Vision
 
-Je eine Zielgruppe. Ziel: minimale Docs, die Fach- und IT-Konzept sauber beschreiben. Das Feature-Doc
-ist oben beschrieben; bleiben die beiden anderen:
+Je eine Zielgruppe, minimale Docs. Das Feature-Doc ist oben; bleiben die beiden anderen:
 
 - Architektur-Doc "${docs}/[<thema>/]<feature>-architektur.md" = das WIE, für Architekt, Senior-Dev und
   KI: Verantwortung, Abgrenzung, Abhängigkeiten, immer mit Mermaid (Sequenz-, Klassen- oder
