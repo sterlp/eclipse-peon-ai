@@ -5,8 +5,8 @@ Lebenszyklus (Create/Read/Update/Delete), und der Loop selbst kann reifen. Jedes
 entwickelt seine eigenen Skills unter `.agents/skills` (siehe [project-skills.md](project-skills.md));
 generische Passagen aus AGENTS*.md wandern schrittweise dorthin.
 
-**Basis:** Grund-Loop im Built-in-Prompt `po-delegation.md` (R6). Optional das Wiki
-`.agents/skills/wiki/` (Patterns + accepted/rejected History in `skill-impact.md`);
+**Basis:** Grund-Loop im Built-in-Prompt `po-delegation.md` (R6). Optional der globale Skill
+`skill-evolution` (`~/.agents/skills`) und das Wiki `.agents/skills/wiki/` (Patterns + accepted/rejected History in `skill-impact.md`);
 projekt-lokale Zusätze in `AGENTS-JON.md`/`AGENTS-DEV.md`.
 
 ## Business Rules
@@ -25,9 +25,12 @@ projekt-lokale Zusätze in `AGENTS-JON.md`/`AGENTS-DEV.md`.
   ein neuer Skill startet mit `1`. In der Retro bucht Jon je Zyklus und benutztem Skill
   höchstens ±1 nach den Footer-Meldungen der Agenten (R1): geholfen +1, hinderlich −1.
   `0` → umschreiben (bleibt `0`), `−1` → löschen. Korrekturen sind jederzeit erlaubt und ändern
-  den Zähler nicht. Neu angelegt wird nur eine gelöste, wiederkehrende Aufgabe, nie ein
-  Fehlschlag ohne Lösung; kurz halten (Prozedur, keine Traces). Den Inhalt schreibt Dev, den
-  `score` bucht Jon (Paul 2026-11-30, ersetzt „genau ein CRUD-Outcome je Zyklus").
+  den Zähler nicht. Neu angelegt wird höchstens ein Skill je Zyklus und nur für eine gelöste,
+  wiederkehrende Aufgabe, nie für einen Fehlschlag ohne Lösung; kurz halten (Prozedur, keine
+  Traces), lieber straffen als anhängen. Den Inhalt schreibt Dev, den `score` bucht Jon (Paul
+  2026-11-30; der Zähler steuert Umschreiben/Löschen, die Obergrenze verhindert das Verstopfen).
+  - GIVEN zwei Agenten schlagen im selben Zyklus je einen neuen Skill vor WHEN Jon die Retro macht
+    THEN entsteht höchstens einer, der andere wird verworfen oder bleibt für einen späteren Zyklus
   - GIVEN ein Skill mit `score: 1` WHEN ihn ein Agent im Zyklus zweimal als hilfreich meldet
     THEN steht nach der Retro `score: 2`
   - GIVEN ein Skill mit `score: 1` WHEN ihn ein Agent als hinderlich meldet THEN steht nach der
@@ -43,8 +46,9 @@ projekt-lokale Zusätze in `AGENTS-JON.md`/`AGENTS-DEV.md`.
     den kurzen Abschnitt; ohne Änderungen entfällt er
 - **R6 ❌** Der Grund-Loop (R3; Quellen: Skill-Meldungen der Agenten sowie generische
   AGENTS*.md-Passagen, die schrittweise in Projekt-Skills unter `.agents/skills` wandern) steht im
-  Built-in-Prompt `po-delegation.md` (Retro). Er läuft damit in jedem Projekt, auch ohne Wiki
-  (Paul, 2026-11-09). Projekt-lokal in `AGENTS-JON.md`/`AGENTS-DEV.md` bleibt nur, was darüber
+  Built-in-Prompt `po-delegation.md` (Retro). Er läuft damit in jedem Projekt, auch ohne den
+  optionalen Skill `skill-evolution` und ohne Wiki (Paul, 2026-11-09); gibt es den Skill, folgt Jon
+  ihm — er setzt denselben Loop um und ergänzt Wiki, Ledger und Evidenz-Gate. Projekt-lokal in `AGENTS-JON.md`/`AGENTS-DEV.md` bleibt nur, was darüber
   hinausgeht.
   - GIVEN ein Projekt ohne `.agents/skills/wiki` WHEN Jon die Retro eines Zyklus macht THEN bucht
     er den `score` jedes benutzten Skills und lässt neue oder umzuschreibende Skills von Dev in

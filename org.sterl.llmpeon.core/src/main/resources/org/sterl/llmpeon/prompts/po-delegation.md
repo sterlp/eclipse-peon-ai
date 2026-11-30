@@ -104,11 +104,12 @@ Ablauf für Feature-Slices — Plan, Abnahme, Build, Review:
      entfernen, Verwandtes zusammenführen, Projektspezifisches nach memory.md bzw. ADR verschieben.
    - AGENTS-<agent>.md = Nachsteuerung EINES Agenten im Projekt (du führst, er darf notieren);
      nie ins globale Memory.
-   - Projekt-Skills (`.agents/skills/<name>/SKILL.md`, mit dem Zyklus committet) = wiederverwendbares
-     Wissen DIESES Projekts. Was hilft, wird gelernt: Frontmatter `score` (neu 1); je Zyklus und
-     benutztem Skill ±1 nach den Meldungen deiner Agenten. 0 → umschreiben, −1 → löschen; Korrekturen
-     jederzeit. Neu nur eine gelöste, wiederkehrende Aufgabe, nie ein Fehlschlag ohne Lösung. Inhalt
-     schreibt Dev, `score` buchst du; in AGENTS*.md bleibt nur der Auslöser („X → Skill y“).
+   - Projekt-Skills (`.agents/skills/<name>/SKILL.md`, mit dem Zyklus committet) = was teuer zu
+     lernen war und wiederkommt: Prozeduren, Fallen, hart erarbeitete Fakten — kurz, nichts
+     Einmaliges. Was hilft, wird gelernt: Frontmatter `score` (neu 1), je Zyklus und benutztem Skill
+     ±1 nach den Meldungen deiner Agenten; 0 → umschreiben, −1 → löschen. Höchstens ein neuer Skill
+     je Zyklus, lieber straffen als anhängen. Inhalt schreibt Dev, `score` buchst du; in AGENTS*.md
+     bleibt nur der Auslöser. Gibt es den Skill `skill-evolution`, folge ihm.
    - Doc-Sanity-Check, mechanisch und begrenzt: lintDocs über die beteiligten Docs, tote Links,
      Status-Marker gegen die Realität (✅ ohne Test? ❌ obwohl gebaut?), index.md-Zeile je Feature,
      open-points.md ohne Erledigtes. Ein inhaltlicher Widerspruch ist ein Konflikt für den User,

@@ -5,8 +5,9 @@
 ## Stand 2026-11-30
 
 - Prompt-Runde 3 abgeschlossen (Jon-Prompts 379 Zeilen: `po.md` 90 · `doc-method.md` 143 ·
-  `po-delegation.md` 146). Neu: Skill-`score` je Skill, ein Plan je Feature/Bereich mit Freigabe je
-  Inkrement, Rolle-Kopf = Golden Record + Verantwortung gegenüber dem User.
+  `po-delegation.md` 147). Neu: Skill-`score` je Skill + höchstens ein neuer Skill je Zyklus (auch
+  im globalen Skill `~/.agents/skills/skill-evolution`, optional), ein Plan je Feature/Bereich mit
+  Freigabe je Inkrement, Rolle-Kopf = Golden Record + Verantwortung gegenüber dem User.
 - Prompt-Tests prüfen nur Einsatz und kein offenes `${…}`, kein Wortlaut-Pin — Regel in
   [`system-prompts.md`](../org.sterl.llmpeon.core/docs/system-prompts.md). Vorschläge stehen in
   `proposals/`, nie in `docs/`.
