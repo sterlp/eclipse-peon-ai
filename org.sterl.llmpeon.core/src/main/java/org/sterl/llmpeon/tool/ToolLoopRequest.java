@@ -3,8 +3,11 @@ package org.sterl.llmpeon.tool;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.agent.AiAgent;
@@ -130,6 +133,31 @@ public class ToolLoopRequest {
             return copy;
         }
     }
+
+    /**
+     * Round completion states keyed by {@link ToolRoundKey}. Created lazily per round;
+     * never inherited by {@code toBuilder()}.
+     */
+    private final Map<ToolRoundKey<?>, ToolRoundCompletion> roundStates = new LinkedHashMap<>();
+
+    /**
+     * Returns the round-scoped completion state for the given key, creating it once
+     * via the factory on first access in this round.
+     */
+    @SuppressWarnings("unchecked")
+    public synchronized <S extends ToolRoundCompletion> S roundState(ToolRoundKey<S> key, Supplier<S> factory) {
+        return (S) roundStates.computeIfAbsent(key, k -> factory.get());
+    }
+
+    /** Package-private: drains the registered states for the owning {@link ToolService}. */
+    Map<ToolRoundKey<?>, ToolRoundCompletion> drainRoundStates() {
+        synchronized (roundStates) {
+            var copy = new LinkedHashMap<>(roundStates);
+            roundStates.clear();
+            return copy;
+        }
+    }
+
 
     public LlmConfig getConfig() {
         return chatModel.getConfig();

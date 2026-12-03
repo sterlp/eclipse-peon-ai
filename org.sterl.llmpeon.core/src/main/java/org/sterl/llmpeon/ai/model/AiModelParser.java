@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.sterl.llmpeon.ai.ModelLoadFailedException;
 import org.sterl.llmpeon.shared.StringUtil;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,47 +29,49 @@ public class AiModelParser {
         "reasoning",            AiCapability.REASONING
     );
 
+    private static final String INVALID_RESPONSE_MSG = "unreadable model response";
+
+    private static ModelLoadFailedException invalidResponse() {
+        return new ModelLoadFailedException(INVALID_RESPONSE_MSG,
+                ModelLoadFailedException.FailureKind.INVALID_RESPONSE, null);
+    }
+
     /**
      * Parses the GitHub Copilot catalog API response (flat JSON array).
      * Only returns models that support tool calling.
      */
     public static List<AiModel> parseGithubModels(String json) {
-        try {
-            var root = MAPPER.readTree(json);
-            var result = new ArrayList<AiModel>();
-            if (!root.isArray()) return result;
+        var root = parseRoot(json);
+        if (!root.isArray()) throw invalidResponse();
+        var result = new ArrayList<AiModel>();
 
-            for (var item : root) {
-                var idNode = item.get("id");
-                if (idNode == null) continue;
+        for (var item : root) {
+            var idNode = item.get("id");
+            if (idNode == null) continue;
 
-                String modelId = idNode.asText();
-                int slash = modelId.indexOf('/');
-                if (slash >= 0) modelId = modelId.substring(slash + 1);
-                String name = getNodeString(item, "name", modelId);
+            String modelId = idNode.asText();
+            int slash = modelId.indexOf('/');
+            if (slash >= 0) modelId = modelId.substring(slash + 1);
+            String name = getNodeString(item, "name", modelId);
 
-                Integer maxInputTokens = null;
-                var limits = item.get("limits");
-                if (limits != null) {
-                    maxInputTokens = getNodeNumber(limits, "max_input_tokens");
-                }
-
-                var model = AiModel.builder()
-                        .id(modelId)
-                        .name(StringUtil.formatModelName(name, maxInputTokens))
-                        .maxInputTokens(maxInputTokens)
-                        .capabilities(parseCapabilityArray(item.get("capabilities")))
-                        .build();
-
-                if (model.supportsToolCalling()) result.add(model);
+            Integer maxInputTokens = null;
+            var limits = item.get("limits");
+            if (limits != null) {
+                maxInputTokens = getNodeNumber(limits, "max_input_tokens");
             }
 
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
+            var model = AiModel.builder()
+                    .id(modelId)
+                    .name(StringUtil.formatModelName(name, maxInputTokens))
+                    .maxInputTokens(maxInputTokens)
+                    .capabilities(parseCapabilityArray(item.get("capabilities")))
+                    .build();
+
+            if (model.supportsToolCalling()) result.add(model);
         }
+
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
     }
 
     /**
@@ -77,96 +80,86 @@ public class AiModelParser {
      * and /chat/completions is listed in supported_endpoints (LangChain4j uses OpenAI-compatible calls).
      */
     public static List<AiModel> parseCopilotApiModels(String json) {
-        try {
-            var root = MAPPER.readTree(json);
-            var data = root.get("data");
-            var result = new ArrayList<AiModel>();
-            if (data == null || !data.isArray()) return result;
+        var root = parseRoot(json);
+        var data = root.get("data");
+        if (data == null || !data.isArray()) throw invalidResponse();
+        var result = new ArrayList<AiModel>();
 
-            for (var item : data) {
-                var pickerEnabled = item.get("model_picker_enabled");
-                if (pickerEnabled == null || !pickerEnabled.asBoolean()) continue;
+        for (var item : data) {
+            var pickerEnabled = item.get("model_picker_enabled");
+            if (pickerEnabled == null || !pickerEnabled.asBoolean()) continue;
 
-                // LangChain4j OpenAiChatModel only calls /chat/completions
-                var endpoints = item.get("supported_endpoints");
-                if (endpoints != null && endpoints.isArray()) {
-                    boolean hasChatCompletions = false;
-                    for (var ep : endpoints) {
-                        if ("/chat/completions".equals(ep.asText())) { hasChatCompletions = true; break; }
-                    }
-                    if (!hasChatCompletions) continue;
+            // LangChain4j OpenAiChatModel only calls /chat/completions
+            var endpoints = item.get("supported_endpoints");
+            if (endpoints != null && endpoints.isArray()) {
+                boolean hasChatCompletions = false;
+                for (var ep : endpoints) {
+                    if ("/chat/completions".equals(ep.asText())) { hasChatCompletions = true; break; }
                 }
-
-                var idNode = item.get("id");
-                if (idNode == null) continue;
-                String id = idNode.asText();
-                String name = getNodeString(item, "name", id);
-
-                var policy = item.get("policy");
-                if (policy != null) {
-                    var state = policy.get("state");
-                    if (state != null) name += " (" + state.asText() + ")";
-                }
-
-                Integer maxInputTokens = null;
-                boolean toolCalls = false;
-                var caps = item.get("capabilities");
-                if (caps != null) {
-                    var limits = caps.get("limits");
-                    if (limits != null) {
-                        maxInputTokens = getNodeNumber(limits, "max_context_window_tokens");
-                    }
-                    var supports = caps.get("supports");
-                    if (supports != null) {
-                        var tc = supports.get("tool_calls");
-                        toolCalls = tc != null && tc.asBoolean();
-                    }
-                }
-                if (!toolCalls) continue;
-
-                result.add(AiModel.builder()
-                        .id(id)
-                        .name(StringUtil.formatModelName(name, maxInputTokens))
-                        .maxInputTokens(maxInputTokens)
-                        .capabilities(Set.of(AiCapability.TOOL_CALLING))
-                        .build());
+                if (!hasChatCompletions) continue;
             }
 
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
+            var idNode = item.get("id");
+            if (idNode == null) continue;
+            String id = idNode.asText();
+            String name = getNodeString(item, "name", id);
+
+            var policy = item.get("policy");
+            if (policy != null) {
+                var state = policy.get("state");
+                if (state != null) name += " (" + state.asText() + ")";
+            }
+
+            Integer maxInputTokens = null;
+            boolean toolCalls = false;
+            var caps = item.get("capabilities");
+            if (caps != null) {
+                var limits = caps.get("limits");
+                if (limits != null) {
+                    maxInputTokens = getNodeNumber(limits, "max_context_window_tokens");
+                }
+                var supports = caps.get("supports");
+                if (supports != null) {
+                    var tc = supports.get("tool_calls");
+                    toolCalls = tc != null && tc.asBoolean();
+                }
+            }
+            if (!toolCalls) continue;
+
+            result.add(AiModel.builder()
+                    .id(id)
+                    .name(StringUtil.formatModelName(name, maxInputTokens))
+                    .maxInputTokens(maxInputTokens)
+                    .capabilities(Set.of(AiCapability.TOOL_CALLING))
+                    .build());
         }
+
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
     }
 
     /**
      * Parses the OpenAI models API response ({ "data": [...] }).
      */
     public static List<AiModel> parseOpenApiModels(String json) {
-        try {
-            var root = MAPPER.readTree(json);
-            var data = root.get("data");
-            var result = new ArrayList<AiModel>();
-            if (data == null || !data.isArray()) return result;
+        var root = parseRoot(json);
+        var data = root.get("data");
+        if (data == null || !data.isArray()) throw invalidResponse();
+        var result = new ArrayList<AiModel>();
 
-            for (var item : data) {
-                var idNode = item.get("id");
-                if (idNode == null) continue;
-                String id = idNode.asText();
+        for (var item : data) {
+            var idNode = item.get("id");
+            if (idNode == null) continue;
+            String id = idNode.asText();
 
-                result.add(AiModel.builder()
-                        .id(id)
-                        .name(id)
-                        .build());
-            }
-
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
+            result.add(AiModel.builder()
+                    .id(id)
+                    .name(id)
+                    .build());
         }
+
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
     }
 
     /**
@@ -174,39 +167,34 @@ public class AiModelParser {
      * Only returns LLM models that support tool calling.
      */
     public static List<AiModel> parseLmStudioModels(String json) {
-        try {
-            var root = MAPPER.readTree(json);
-            var modelsNode = root.get("models");
-            var result = new ArrayList<AiModel>();
-            if (modelsNode == null || !modelsNode.isArray()) return result;
+        var root = parseRoot(json);
+        var modelsNode = root.get("models");
+        if (modelsNode == null || !modelsNode.isArray()) throw invalidResponse();
+        var result = new ArrayList<AiModel>();
 
-            for (var item : modelsNode) {
-                var typeNode = item.get("type");
-                if (typeNode == null || !"llm".equals(typeNode.asText())) continue;
+        for (var item : modelsNode) {
+            var typeNode = item.get("type");
+            if (typeNode == null || !"llm".equals(typeNode.asText())) continue;
 
-                var keyNode = item.get("key");
-                if (keyNode == null) continue;
-                String id = keyNode.asText();
+            var keyNode = item.get("key");
+            if (keyNode == null) continue;
+            String id = keyNode.asText();
 
-                String name = getNodeString(item, "display_name", id);
-                Integer maxInputTokens = getNodeNumber(item, "max_context_length");
+            String name = getNodeString(item, "display_name", id);
+            Integer maxInputTokens = getNodeNumber(item, "max_context_length");
 
-                var model = AiModel.builder()
-                        .id(id)
-                        .name(StringUtil.formatModelName(name, maxInputTokens))
-                        .maxInputTokens(maxInputTokens)
-                        .capabilities(parseCapabilityObject(item.get("capabilities")))
-                        .build();
+            var model = AiModel.builder()
+                    .id(id)
+                    .name(StringUtil.formatModelName(name, maxInputTokens))
+                    .maxInputTokens(maxInputTokens)
+                    .capabilities(parseCapabilityObject(item.get("capabilities")))
+                    .build();
 
-                if (model.supportsToolCalling()) result.add(model);
-            }
-
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
+            if (model.supportsToolCalling()) result.add(model);
         }
+
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
     }
 
     /**
@@ -215,43 +203,38 @@ public class AiModelParser {
      * Deduplicates by display name, preferring entries whose ID ends with "-latest".
      */
     public static List<AiModel> parseMistralModels(String json) {
-        try {
-            var root = MAPPER.readTree(json);
-            var data = root.get("data");
-            if (data == null || !data.isArray()) return List.of();
+        var root = parseRoot(json);
+        var data = root.get("data");
+        if (data == null || !data.isArray()) throw invalidResponse();
 
-            // name → best model seen so far; "-latest" IDs take priority
-            var byName = new LinkedHashMap<String, AiModel>();
+        // name → best model seen so far; "-latest" IDs take priority
+        var byName = new LinkedHashMap<String, AiModel>();
 
-            for (var item : data) {
-                var idNode = item.get("id");
-                if (idNode == null) continue;
-                String id = idNode.asText();
-                String name = getNodeString(item, "name", id);
+        for (var item : data) {
+            var idNode = item.get("id");
+            if (idNode == null) continue;
+            String id = idNode.asText();
+            String name = getNodeString(item, "name", id);
 
-                Integer maxInputTokens = getNodeNumber(item, "max_context_length");
-                var model = AiModel.builder()
-                        .id(id)
-                        .name(StringUtil.formatModelName(name, maxInputTokens))
-                        .maxInputTokens(maxInputTokens)
-                        .capabilities(parseCapabilityObject(item.get("capabilities")))
-                        .build();
+            Integer maxInputTokens = getNodeNumber(item, "max_context_length");
+            var model = AiModel.builder()
+                    .id(id)
+                    .name(StringUtil.formatModelName(name, maxInputTokens))
+                    .maxInputTokens(maxInputTokens)
+                    .capabilities(parseCapabilityObject(item.get("capabilities")))
+                    .build();
 
-                if (!model.supportsToolCalling()) continue;
+            if (!model.supportsToolCalling()) continue;
 
-                var existing = byName.get(name);
-                if (existing == null || id.endsWith("-latest")) {
-                    byName.put(name, model);
-                }
+            var existing = byName.get(name);
+            if (existing == null || id.endsWith("-latest")) {
+                byName.put(name, model);
             }
-
-            var result = new ArrayList<>(byName.values());
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
         }
+
+        var result = new ArrayList<>(byName.values());
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
     }
 
     /**
@@ -260,36 +243,45 @@ public class AiModelParser {
      * Claude models support tool use, so no filtering is applied.
      */
     public static List<AiModel> parseAnthropicModels(String json) {
+        var root = parseRoot(json);
+        var data = root.get("data");
+        if (data == null || !data.isArray()) throw invalidResponse();
+        var result = new ArrayList<AiModel>();
+
+        for (var item : data) {
+            var idNode = item.get("id");
+            if (idNode == null) continue;
+            String id = idNode.asText();
+
+            String name = getNodeString(item, "display_name", id);
+            Integer maxToken = getNodeNumber(item, "max_input_tokens");
+
+            result.add(AiModel.builder()
+                    .id(id)
+                    .name(StringUtil.formatModelName(name, maxToken))
+                    .maxInputTokens(maxToken)
+                    .capabilities(Set.of(AiCapability.TOOL_CALLING))
+                    .build());
+        }
+
+        Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
+        return result;
+    }
+
+    /** Parses the JSON body; rejects blank, null or invalid JSON. */
+    private static JsonNode parseRoot(String json) {
+        if (json == null || json.isBlank()) throw invalidResponse();
         try {
             var root = MAPPER.readTree(json);
-            var data = root.get("data");
-            var result = new ArrayList<AiModel>();
-            if (data == null || !data.isArray()) return result;
-
-            for (var item : data) {
-                var idNode = item.get("id");
-                if (idNode == null) continue;
-                String id = idNode.asText();
-
-                String name = getNodeString(item, "display_name", id);
-                Integer maxToken = getNodeNumber(item, "max_input_tokens");
-
-                result.add(AiModel.builder()
-                        .id(id)
-                        .name(StringUtil.formatModelName(name, maxToken))
-                        .maxInputTokens(maxToken)
-                        .capabilities(Set.of(AiCapability.TOOL_CALLING))
-                        .build());
-            }
-
-            Collections.sort(result, (a, b) -> a.getId().compareTo(b.getId()));
-            return result;
+            if (root == null || root.isNull()) throw invalidResponse();
+            return root;
+        } catch (ModelLoadFailedException e) {
+            throw e;
         } catch (Exception e) {
-            e.printStackTrace();
-            return List.of();
+            throw invalidResponse();
         }
     }
-    
+
     private static Integer getNodeNumber(JsonNode node, String path) {
         var result = getNodeString(node, path);
         if (result == null) return null;
@@ -299,13 +291,13 @@ public class AiModelParser {
             return null;
         }
     }
-    
+
     private static String getNodeString(JsonNode node, String path, String defaultValue) {
         var result = getNodeString(node, path);
         if (StringUtil.hasValue(result)) return result;
         return defaultValue;
     }
-    
+
     private static String getNodeString(JsonNode node, String path) {
         var result = node.get(path);
         if (result == null || result.isNull()) return null;

@@ -7,6 +7,17 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ## [Unreleased]
 
+### Added
+
+- **Memory tool and guideline for the Core.** `MemoryTool`, `MemoryContextItem`, `MemoryStore` port, and
+  `MemoryChange` operations — a shared memory model for agent guidelines, with capacity control,
+  stale-target safety (revision-based), and round-scoped batching. The `ToolLoopRequest` now supports
+  per-round completion hooks (`ToolRoundCompletion`, `ToolRoundKey`), called by `ToolService` once at
+  the end of every tool round via finally (success, cancel, or error). No harness wiring yet — the
+  adapter and factory integration follow in the next increment.
+  (`llmpeon-core`, `org.sterl.llmpeon.memory.guideline`)
+  (R-MEM-1…5, UC-MEM-1…4)
+
 ### Changed
 
 - **The delegation contract moved to the tools.** What `planWithPlanAgent`, `askDev`, `buildWithDev`

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -248,22 +249,114 @@ public class ToolService {
 
     private List<ToolExecutionResultMessage> runAllTools(ChatResponse response, ToolLoopRequest req) {
         var toolResults = new ArrayList<ToolExecutionResultMessage>();
+        Throwable primaryCancel = null;
+        List<Exception> completionErrors = List.of();
 
-        for (var tr : response.aiMessage().toolExecutionRequests()) {
-            try {
-                var trResult = execute(tr, req);
-                toolResults.add(trResult);
-            } catch (Exception e) {
-                if (ExceptionUtil.isCanceled(e)) throw e;
-                log.error("Tool {} with args {} failed", tr.name(), tr.arguments(), e);
-                req.getMonitor().onProblem(StringUtil.toolFailureLine(tr.name(), e, Clock.systemDefaultZone()));
-                toolResults.add(ToolExecutionResultMessage.from(tr.id(), tr.name(),
-                        "Tool failed - check why and inform user " + StringUtil.getStackTrace(e)));
+        try {
+            for (var tr : response.aiMessage().toolExecutionRequests()) {
+                try {
+                    var trResult = execute(tr, req);
+                    toolResults.add(trResult);
+                } catch (Exception e) {
+                    if (ExceptionUtil.isCanceled(e)) {
+                        primaryCancel = e;
+                        break;
+                    }
+                    log.error("Tool {} with args {} failed", tr.name(), tr.arguments(), e);
+                    req.getMonitor().onProblem(StringUtil.toolFailureLine(tr.name(), e, Clock.systemDefaultZone()));
+                    toolResults.add(ToolExecutionResultMessage.from(tr.id(), tr.name(),
+                            "Tool failed - check why and inform user " + StringUtil.getStackTrace(e)));
+                }
             }
+        } finally {
+            // R-MEM-5: completeToolRound in finally — runs even on Error, before result handling
+            completionErrors = completeToolRound(req, toolResults);
         }
+
+        if (primaryCancel != null) {
+            // R-MEM-5: report completion errors via onProblem in cancel path (not silent)
+            for (var ce : completionErrors) {
+                req.getMonitor().onProblem("Completion failed: "
+                        + StringUtil.stripToNull(ce.getMessage()));
+            }
+            // Attach completion errors to the innermost CancellationException,
+            // not to an outer wrapper (e.g. ToolExecutionException) that the
+            // executor may have wrapped around it.
+            var cancelCause = primaryCancel;
+            while (cancelCause.getCause() != null
+                    && cancelCause.getCause() != cancelCause
+                    && !(cancelCause instanceof CancellationException)) {
+                cancelCause = cancelCause.getCause();
+            }
+            if (!(cancelCause instanceof CancellationException)) {
+                cancelCause = primaryCancel;
+            }
+            for (var ce : completionErrors) cancelCause.addSuppressed(ce);
+            if (primaryCancel instanceof RuntimeException re) throw re;
+            throw new RuntimeException(primaryCancel);
+        }
+
+        for (var ce : completionErrors) {
+            req.getMonitor().onProblem("Completion failed: "
+                    + StringUtil.stripToNull(ce.getMessage()));
+        }
+
+        // R-MEM-5: urgent messages after completions, only when no cancel
         attachUrgentMessages(toolResults, req);
 
         return toolResults;
+    }
+
+    /**
+     * R-MEM-5: Runs every registered {@link ToolRoundCompletion} exactly once, appends
+     * completion text to the last result of its group, and returns any errors
+     * (never thrown — every completion runs, failures do not skip the rest).
+     */
+    private List<Exception> completeToolRound(ToolLoopRequest req, List<ToolExecutionResultMessage> toolResults) {
+        var states = req.drainRoundStates();
+        if (states.isEmpty()) return List.of();
+
+        var errors = new ArrayList<Exception>();
+        for (var entry : states.entrySet()) {
+            var key = entry.getKey();
+            var completion = entry.getValue();
+            try {
+                var text = completion.complete();
+                if (text.isEmpty()) continue;
+
+                var targetIndex = lastToolResultForGroup(toolResults, key);
+                if (targetIndex < 0) continue;
+
+                var at = toolResults.get(targetIndex);
+                toolResults.set(targetIndex, ToolExecutionResultMessage.from(
+                        at.id(), at.toolName(), at.text() + "\n" + text.get()));
+            } catch (Throwable e) {
+                log.error("Completion for {} failed", key, e);
+                errors.add(e instanceof Exception ex ? ex : new RuntimeException(e));
+
+                // Append a short error note to the group's last result
+                var errorIndex = lastToolResultForGroup(toolResults, key);
+                if (errorIndex >= 0) {
+                    var at = toolResults.get(errorIndex);
+                    var errorNote = "\nCompletion error: "
+                            + StringUtil.stripToNull(e.getMessage());
+                    toolResults.set(errorIndex, ToolExecutionResultMessage.from(
+                            at.id(), at.toolName(), at.text() + errorNote));
+                }
+            }
+        }
+        return errors;
+    }
+
+    /** Finds the index of the last tool result whose name is in the key's group. */
+    private static int lastToolResultForGroup(
+            List<ToolExecutionResultMessage> toolResults, ToolRoundKey<?> key) {
+        for (int i = toolResults.size() - 1; i >= 0; i--) {
+            if (key.toolNames().contains(toolResults.get(i).toolName())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**

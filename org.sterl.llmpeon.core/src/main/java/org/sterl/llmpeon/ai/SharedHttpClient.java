@@ -35,20 +35,29 @@ public class SharedHttpClient {
      * duplicate needs for one connection are deduplicated upstream in {@link ModelListCache}
      * (single-flight).
      */
-    public static List<AiModel> getModels(HttpRequest.Builder request, 
+    public static List<AiModel> getModels(HttpRequest.Builder request,
             Function<String, List<AiModel>> handler) {
         var built = request.timeout(MODEL_TIMEOUT).GET().build();
         var future = getHttpClient().sendAsync(built, HttpResponse.BodyHandlers.ofString());
         try {
-            return handler.apply(future.get(MODEL_TIMEOUT.plusSeconds(10).toMillis(), TimeUnit.MILLISECONDS).body());
+            var response = future.get(MODEL_TIMEOUT.plusSeconds(10).toMillis(), TimeUnit.MILLISECONDS);
+            if (response.statusCode() < 200 || response.statusCode() > 299) {
+                throw new ModelLoadFailedException(
+                        "Failed to load models from " + ModelFailureUri.safeDisplay(built.uri())
+                                + ": HTTP " + response.statusCode(),
+                        ModelLoadFailedException.FailureKind.HTTP_ERROR, response.statusCode());
+            }
+            return handler.apply(response.body());
+        } catch (ModelLoadFailedException e) {
+            throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return List.of();
         } catch (ExecutionException e) {
-            throw new ModelLoadFailedException("Failed to load models from " + built.uri(), 
+            throw new ModelLoadFailedException("Failed to load models from " + built.uri(),
                     e.getCause() == null ? e : e.getCause());
         } catch (TimeoutException e) {
-            throw new ModelLoadFailedException("Timeout loading models from " + built.uri() + " after " + MODEL_TIMEOUT, 
+            throw new ModelLoadFailedException("Timeout loading models from " + built.uri() + " after " + MODEL_TIMEOUT,
                     e.getCause() == null ? e : e.getCause());
         }
     }
