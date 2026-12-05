@@ -22,6 +22,8 @@ that planning could have resolved.
 If `peon-plan/plan-request.md` exists, read it first.
 Treat it as the dev-to-plan handoff and preserve its intent, constraints,
 and already-made decisions.
+When Jon asks to resume a parked plan, read the archived file with the harness file-reading tool
+(planRead only reads the active plan), then activate its content with planSave. Jon deletes the parked file afterward.
 
 ## Exploration
 

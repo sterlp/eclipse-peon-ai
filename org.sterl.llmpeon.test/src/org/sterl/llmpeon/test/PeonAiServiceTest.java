@@ -52,7 +52,8 @@ import org.sterl.llmpeon.parts.shared.JdtUtil;
 import org.sterl.llmpeon.parts.tools.AskUserTool;
 import org.sterl.llmpeon.parts.tools.EclipseGrepTool;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
-import org.sterl.llmpeon.parts.tools.PlanTool;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
+import org.sterl.llmpeon.plan.PlanFiles;
 import org.sterl.llmpeon.parts.tools.debug.JavaDebugTool;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.poagent.AiPoAgent;
@@ -327,7 +328,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         var messages = aiService.getActiveAgent().getMemory().getCopy();
         assertHasUserMessageWith(messages, "Very good plan");
         // AND no plan ref
-        assertHasNoUserMessageWith(messages, PlanTool.OVERVIEW_FILE);
+        assertHasNoUserMessageWith(messages, PlanFiles.ACTIVE_PLAN);
         
     }
 
@@ -420,7 +421,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                 asdasddas
                 """;
         aiService.setActiveAgent(AiPlanAgent.NAME);
-        aiService.getToolService().getTool(PlanTool.class).get().planSave(plan);
+        aiService.getToolService().getTool(ProjectPlanTool.class).get().planSave(plan);
 
         // WHEN: handoff occurs
         boolean handedOff = aiService.onHandoff();
@@ -435,7 +436,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         var firstMsg = aiService.getActiveAgent().getMemory().getCopy().get(0);
         assertTrue("first message must be a UserMessage", firstMsg instanceof UserMessage);
         var firstText = ChatMessageUtil.toString(firstMsg);
-        assertContains(firstText, "peon-plan/overview.md"); // plan path
+        assertContains(firstText, "peon-plan/active-plan.md"); // plan path
         assertContains(firstText, "# Test Plan");           // plan content
 
         // AND: first get() returns the handoff standing order (rendered)
@@ -446,7 +447,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         streamMock.assertCount(plan, 1);
         streamMock.assertCount("Handover from", 1);
 // Count messages, not path mentions: unchanged project info is deduped; the first message retains the handoff and plan.
-        streamMock.assertCount("peon-plan/overview.md", 1);
+        streamMock.assertCount("peon-plan/active-plan.md", 1);
     }
 
     /**
@@ -460,7 +461,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         // GIVEN: plan agent active with a saved plan, its memory empty (no chat-plan fallback)
         aiService.setActiveAgent(AiPlanAgent.NAME);
-        var planTool = aiService.getToolService().getTool(PlanTool.class).orElseThrow();
+        var planTool = aiService.getToolService().getTool(ProjectPlanTool.class).orElseThrow();
         planTool.planSave("# Test Plan\nhandoff must stay honest\n");
         var devAgent = aiService.getAgents().stream()
                 .filter(a -> AiDevAgent.NAME.equals(a.getName())).findFirst().orElseThrow();
@@ -473,9 +474,9 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             assertFalse("an archived plan must not hand off", aiService.onHandoff());
             assertEquals(AiPlanAgent.NAME, aiService.getActiveAgent().getName());
             assertHasUserMessageWith(devAgent.getMemory().getCopy(), "KEEP ME");
-            assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanTool.OVERVIEW_FILE);
+            assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanFiles.ACTIVE_PLAN);
         } finally {
-            eclipseDeleteResource("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.PLAN_DIR);
+            eclipseDeleteResource("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.PLAN_DIR);
         }
     }
 
@@ -490,12 +491,12 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         // GIVEN: a live plan reference whose file is then deleted without planImplemented
         aiService.setActiveAgent(AiPlanAgent.NAME);
-        var planTool = aiService.getToolService().getTool(PlanTool.class).orElseThrow();
+        var planTool = aiService.getToolService().getTool(ProjectPlanTool.class).orElseThrow();
         planTool.planSave("# Test Plan\nnever delivered\n");
         var devAgent = aiService.getAgents().stream()
                 .filter(a -> AiDevAgent.NAME.equals(a.getName())).findFirst().orElseThrow();
         devAgent.getMemory().add(UserMessage.from("KEEP ME"));
-        eclipseDeleteResource("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.OVERVIEW_FILE);
+        eclipseDeleteResource("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.ACTIVE_PLAN);
         var planRef = ((AgentContextComponent) readField(aiService, "agentContext")).planRef();
         assertNotNull("the reference must still be live, otherwise the ghost is not the case under test", planRef);
         assertFalse("the plan file must be gone", planRef.exists());
@@ -507,12 +508,12 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assertFalse("an empty plan must never report a successful handoff", handedOff);
         assertEquals(AiPlanAgent.NAME, aiService.getActiveAgent().getName());
         assertHasUserMessageWith(devAgent.getMemory().getCopy(), "KEEP ME");
-        assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanTool.OVERVIEW_FILE);
+        assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanFiles.ACTIVE_PLAN);
     }
 
     /**
      * R-PT-4 hardening: the reference header of readPlan() must not turn an empty plan into a real
-     * one — the raw file body decides, so an empty overview.md hands off like "no plan" too.
+     * one — the raw file body decides, so an empty active-plan.md hands off like "no plan" too.
      */
     // R-PT-4
     // UC-PT-4
@@ -521,12 +522,12 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         // GIVEN: a live plan reference whose file exists but holds nothing but whitespace
         aiService.setActiveAgent(AiPlanAgent.NAME);
-        var planTool = aiService.getToolService().getTool(PlanTool.class).orElseThrow();
+        var planTool = aiService.getToolService().getTool(ProjectPlanTool.class).orElseThrow();
         planTool.planSave("# Test Plan\nnever delivered\n");
         var devAgent = aiService.getAgents().stream()
                 .filter(a -> AiDevAgent.NAME.equals(a.getName())).findFirst().orElseThrow();
         devAgent.getMemory().add(UserMessage.from("KEEP ME"));
-        eclipseWriteFile("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.OVERVIEW_FILE, "   \n");
+        eclipseWriteFile("/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.ACTIVE_PLAN, "   \n");
         var planRef = ((AgentContextComponent) readField(aiService, "agentContext")).planRef();
         assertTrue("the file must exist and be blank, otherwise the header case is not the one under test",
                 planRef.exists() && planRef.readString().isBlank());
@@ -538,7 +539,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assertFalse("an empty plan file must never report a successful handoff", handedOff);
         assertEquals(AiPlanAgent.NAME, aiService.getActiveAgent().getName());
         assertHasUserMessageWith(devAgent.getMemory().getCopy(), "KEEP ME");
-        assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanTool.OVERVIEW_FILE);
+        assertHasNoUserMessageWith(devAgent.getMemory().getCopy(), PlanFiles.ACTIVE_PLAN);
     }
 
 
@@ -824,12 +825,12 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         aiService.setActiveAgent(AiPoAgent.NAME);
 
-        var names = aiService.getActiveAgent().getToolService().toolSpecifications().stream()
-                .map(ToolSpecification::name).toList();
+        var names = activeToolNames(aiService.getActiveAgent());
         assertTrue("memoryAdd (write) expected", names.contains("memoryAdd"));
         assertTrue("planRead expected", names.contains("planRead"));
         assertTrue("hasPlan expected", names.contains("hasPlan"));
         assertTrue("planImplemented expected", names.contains("planImplemented"));
+        assertTrue("planPark expected", names.contains("planPark"));
         // Jon delegates planning — he must not be able to write the plan himself
         assertFalse("planSave must not be Jon's tool", names.contains("planSave"));
         assertFalse("planUpdate must not be Jon's tool", names.contains("planUpdate"));
@@ -1069,21 +1070,21 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                     "eclipseBuildProject", "lintDocs", "lintDocsAndTests")) {
                 assertTrue("Da Dok needs " + workTool, names.contains(workTool));
             }
-            long activePlanMethods = dok.getToolService().getExecutors().stream()
-                    .filter(e -> e.getTool() instanceof PlanTool)
+            var activePlanMethods = dok.getToolService().getExecutors().stream()
+                    .filter(e -> e.getTool() instanceof ProjectPlanTool)
                     .filter(dok::isToolActive)
-                    .count();
-            assertEquals("Da Dok keeps all 4 plan* methods", 4, activePlanMethods);
+                    .map(e -> e.getSpec().name()).collect(java.util.stream.Collectors.toSet());
+            assertEquals(java.util.Set.of("planRead", "planSave", "planUpdate"), activePlanMethods);
         }
 
-        // R-TF-2: Da Thinka / Da Mek plan*-visibility unchanged — all 4 plan* methods stay active.
+        // R-PLN-5: the team keeps read, save and update.
         for (var agent : List.of(aiService.getAgent(AiPlanAgent.NAME).orElseThrow(),
                 aiService.getAgent(AiDevAgent.NAME).orElseThrow())) {
-            long activePlanMethods = agent.getToolService().getExecutors().stream()
-                    .filter(e -> e.getTool() instanceof PlanTool)
+            var activePlanMethods = agent.getToolService().getExecutors().stream()
+                    .filter(e -> e.getTool() instanceof ProjectPlanTool)
                     .filter(agent::isToolActive)
-                    .count();
-            assertEquals(agent.getName() + " keeps all 4 plan* methods", 4, activePlanMethods);
+                    .map(e -> e.getSpec().name()).collect(java.util.stream.Collectors.toSet());
+            assertEquals(java.util.Set.of("planRead", "planSave", "planUpdate"), activePlanMethods);
         }
     }
 
@@ -1144,9 +1145,10 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         var searchAgent = shared.getTool(SearchAgentTool.class).orElseThrow();
 
         var planExecutors = shared.getExecutors().stream()
-                .filter(e -> e.getTool() instanceof PlanTool)
+                .filter(e -> e.getTool() instanceof ProjectPlanTool)
                 .toList();
-        assertEquals("shared service carries all 4 plan* methods", 4, planExecutors.size());
+        assertEquals(java.util.Set.of("planRead", "planSave", "planUpdate", "hasPlan", "planImplemented", "planPark"),
+                planExecutors.stream().map(e -> e.getSpec().name()).collect(java.util.stream.Collectors.toSet()));
         for (var exec : planExecutors) {
             assertFalse("SearchAgent must not see " + exec.getSpec().name(),
                     searchAgent.getFilter().test(exec));
@@ -1755,7 +1757,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
 
     /**
      * SOLL (truncateMiddle survival): a Jon-Tool dispatch that references a plan must land the plan
-     * (content + path) in the slave's FIRST user message — together with the prompt, not as a
+     * content in the slave's FIRST user message — together with the prompt, not as a
      * separate/later message — so the plan survives a truncateMiddle compaction in the kept prefix.
      */
     @Test
@@ -1765,7 +1767,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.setActiveAgent(AiPoAgent.NAME);
         var delegate = aiService.getActiveAgent().getToolService().getTool(PoDelegateTool.class).orElseThrow();
         String planContent = "# Build Plan\n- step 1\n- step 2";
-        aiService.getSharedToolService().getTool(PlanTool.class).get().planSave(planContent);
+        aiService.getSharedToolService().getTool(ProjectPlanTool.class).get().planSave(planContent);
 
         // AND: LLM mock for the slave's call
         aiService.updateConfig(aiService.getConfig().toBuilder()
@@ -1774,14 +1776,13 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("build done"));
 
         // WHEN: Jon dispatches to his dev slave with the plan referenced
-        delegate.buildWithDev("implement the plan", PlanTool.OVERVIEW_FILE);
+        delegate.buildWithDev("implement the plan");
 
-        // THEN: the dev slave's FIRST user message holds prompt AND plan (content + path)
+        // THEN: the dev slave's FIRST user message holds prompt AND plan content
         var firstMsg = delegate.getDevSlave().getMemory().getCopy().get(0);
         assertTrue("first message must be a UserMessage", firstMsg instanceof UserMessage);
         var firstText = ChatMessageUtil.toString(firstMsg);
         assertContains(firstText, "implement the plan");    // the prompt
-        assertContains(firstText, "peon-plan/overview.md"); // the plan path
         assertContains(firstText, "# Build Plan");          // the plan content
     }
 
@@ -1943,7 +1944,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     /**
      * issue-01 (NPE-Pfad): ohne ausgewähltes Projekt darf der Turn-Context-Pfad
      * ({@code PeonAiService.get()}, {@code _handoffLine == null}-Zweig mit
-     * {@code getProject().getFile(PlanTool.OVERVIEW_FILE)}) nicht mit NPE abbrechen —
+     * {@code getProject().getFile(PlanFiles.ACTIVE_PLAN)}) nicht mit NPE abbrechen —
      * der Turn läuft einfach ohne Plan-Reference durch.
      * Erwartet RED (NPE) = Reproduktion des Issues, kein Fehler im Test.
      */
@@ -2472,7 +2473,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     public void planUpdate_leadingSpacesInNewString_notTrimmed_noDuplication() {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         // GIVEN a saved plan with a single target token
-        var planTool = aiService.getSharedToolService().getTool(PlanTool.class).orElseThrow();
+        var planTool = aiService.getSharedToolService().getTool(ProjectPlanTool.class).orElseThrow();
         planTool.planSave("alpha\nbeta\n");
         try {
             // WHEN the token is replaced by an indented form whose newString still contains oldString
@@ -2482,7 +2483,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             // token appears once (no duplication), old form gone
             assertEquals("alpha\n    beta\n", planTool.planRead());
         } finally {
-            eclipseDeleteResource("/test_project/" + PlanTool.OVERVIEW_FILE);
+            eclipseDeleteResource("/test_project/" + PlanFiles.ACTIVE_PLAN);
         }
     }
 
@@ -2491,13 +2492,13 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     public void diskWrittenPlanVisibleInTurnContextThroughTheService() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
-        var planDir = PeonTestFixture.dir().toPath().resolve(PlanTool.PLAN_DIR);
+        var planDir = PeonTestFixture.dir().toPath().resolve(PlanFiles.PLAN_DIR);
         Files.createDirectories(planDir);
-        var overview = planDir.resolve("overview.md");
+        var overview = planDir.resolve("active-plan.md");
         Files.writeString(overview, "# disk written plan\n", StandardCharsets.UTF_8);
         try {
             assertFalse("fixture must leave the workspace tree stale",
-                    project.getFile(PlanTool.OVERVIEW_FILE).exists());
+                    project.getFile(PlanFiles.ACTIVE_PLAN).exists());
 
             aiService.call("Ping", null);
 
@@ -2511,8 +2512,8 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
 
             assertTrue("block must contain Plan line: " + block,
                     block.contains("Plan: "));
-            assertTrue("block must contain overview.md path: " + block,
-                    block.contains(PlanTool.OVERVIEW_FILE));
+            assertTrue("block must contain active-plan.md path: " + block,
+                    block.contains(PlanFiles.ACTIVE_PLAN));
             assertTrue("block must contain project head: " + block,
                     block.contains(UserContext.PROJECT_TAG + project.getName()));
 
@@ -2527,7 +2528,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         } finally {
             Files.deleteIfExists(overview);
             Files.deleteIfExists(planDir);
-            project.getFolder(PlanTool.PLAN_DIR).refreshLocal(IResource.DEPTH_INFINITE, new NullProgressMonitor());
+            project.getFolder(PlanFiles.PLAN_DIR).refreshLocal(IResource.DEPTH_INFINITE, new NullProgressMonitor());
         }
     }
 // R-ATC-8: the preview target prefers the PO-Team slave (stricter class filter) over the
@@ -2636,7 +2637,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
         // GIVEN: the user picked Plan (the key is the fixture here) and the project holds a plan
-        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.OVERVIEW_FILE;
+        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.ACTIVE_PLAN;
         eclipseWriteFile(planFile, "# plan\nR-PT-5-DISK-MARKER\n");
         aiService.setActiveAgent(AiPlanAgent.NAME);
         assertEquals(AiPlanAgent.NAME, InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID)
@@ -2657,7 +2658,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                     restarted.onHandoff());
             assertEquals(AiDevAgent.NAME, restarted.getActiveAgent().getName());
             var messages = restarted.getActiveAgent().getMemory().getCopy();
-            assertHasUserMessageWith(messages, PlanTool.OVERVIEW_FILE);
+            assertHasUserMessageWith(messages, PlanFiles.ACTIVE_PLAN);
             assertHasUserMessageWith(messages, "R-PT-5-DISK-MARKER");
             assertHasNoUserMessageWith(messages, "Handover from Plan:");
         } finally {
@@ -2676,7 +2677,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
         // GIVEN: Jon remembered (not Plan) while the project does hold a plan
-        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.OVERVIEW_FILE;
+        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.ACTIVE_PLAN;
         eclipseWriteFile(planFile, "# plan\nnever handed off\n");
         aiService.setActiveAgent(AiPoAgent.NAME);
 
@@ -2684,8 +2685,8 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         try {
             assertEquals(AiPoAgent.NAME, restarted.getActiveAgent().getName());
             restarted.setProject(project);
-            assertTrue("the plan must be there, otherwise the empty reference proves nothing",
-                    restarted.getSharedToolService().getTool(PlanTool.class).orElseThrow().hasPlan());
+            assertNotNull("the plan must be there, otherwise the empty reference proves nothing",
+                    restarted.visiblePlan());
 
             // THEN
             assertNull("only an active plan agent may hold the plan reference",
@@ -2708,7 +2709,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
         // GIVEN: fixture project bound, plan agent active, its plan reference live
-        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanTool.OVERVIEW_FILE;
+        var planFile = "/" + PeonTestFixture.PROJECT_NAME + "/" + PlanFiles.ACTIVE_PLAN;
         eclipseWriteFile(planFile, "# plan\nmust survive the phantom\n");
         aiService.setActiveAgent(AiPlanAgent.NAME);
         var agentContext = (AgentContextComponent) readField(aiService, "agentContext");

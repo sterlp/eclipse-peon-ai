@@ -13,13 +13,12 @@ import org.sterl.llmpeon.agent.AiReviewAgent;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.context.AgentsMdContextItem;
 import org.sterl.llmpeon.context.ContextItem;
-import org.sterl.llmpeon.context.EclipseFileContextItem;
 import org.sterl.llmpeon.parts.tools.AskUserTool;
 import org.sterl.llmpeon.parts.tools.EclipseGrepTool;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceReadFileTool;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
-import org.sterl.llmpeon.parts.tools.PlanReadTool;
-import org.sterl.llmpeon.parts.tools.PlanTool;
+import org.sterl.llmpeon.plan.PlanFiles;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.poagent.AiPoAgent;
 import org.sterl.llmpeon.poagent.tools.PoDelegateTool;
@@ -38,16 +37,18 @@ public class BuildPoAgentComponent {
     private final ToolService sharedToolService;
     /** Directory holding Jon's {@code <agent>-history.jsonl} directly (ADR-0041 R2); null = RAM-only. */
     private final Path historyStateDir;
+    private final PlanFiles planFiles;
 
     public BuildPoAgentComponent(ConfiguredChatModel configuredModel,
             Supplier<IProject> projectRef,
-            SharedToolsComponent sharedTools, Path historyStateDir) {
+            SharedToolsComponent sharedTools, Path historyStateDir, PlanFiles planFiles) {
         super();
         this.configuredModel = configuredModel;
         this.projectRef = projectRef;
         this.sharedTools = sharedTools;
         this.sharedToolService = sharedTools.toolService();
         this.historyStateDir = historyStateDir;
+        this.planFiles = planFiles;
     }
 
     public AiPoAgent build() {
@@ -67,9 +68,7 @@ public class BuildPoAgentComponent {
         // ADR-0032 Rev).
         var wmt = sharedToolService.getTool(WorkspaceMemoryTool.class).get();
         poToolService.addTool(wmt);
-        // Read-only plan access: hasPlan (returns the path) + planRead. Jon reviews & hands the path
-        // to buildWithDev but never writes the plan himself — that is his Plan agent's job.
-        poToolService.addTool(new PlanReadTool(sharedToolService.getTool(PlanTool.class).get()));
+        poToolService.addTool(sharedToolService.getTool(ProjectPlanTool.class).get());
         // askUser (R17): Jon may block on a direct user decision — the same instance as the shared
         // service (one presenter, same widget + queue-safety as the other agents). Absent in
         // headless builds (no presenter → not in the shared service).
@@ -102,13 +101,12 @@ public class BuildPoAgentComponent {
 
         // Slaves also need the same relevant context as the active agent (Jon gets it via userContext).
         // The shared memory rides in their system prompt (static context — re-baked by
-        // PeonAiService.initStaticContext); the turn orders below carry the plan file
-        // + AGENTS.md (base + agent-specific AGENTS-<agent>.md, ADR-0029)
+        // PeonAiService.initStaticContext); the turn orders below carry:
+        // AGENTS.md (base + agent-specific AGENTS-<agent>.md, ADR-0029)
         // + the live Workspace-Memory snapshot (ADR-0032).
         // Slaves compact at 70 % via PoDelegateTool before a new task.
-        var jonDelegateTool = new PoDelegateTool(planSlave, reviewSlave, devSlave, target -> {
+        var jonDelegateTool = new PoDelegateTool(planSlave, reviewSlave, devSlave, planFiles, target -> {
             var orders = new LinkedList<ContextItem>();
-            orders.add(new EclipseFileContextItem(PlanTool.OVERVIEW_FILE, projectRef));
             orders.addAll(AgentsMdContextItem.itemsFor(target.getName(), projectRef));
             // Shared memory live per delegation (ADR-0032): the function runs lazy per dispatch(),
             // so the slaves always read the current snapshot (dedupKey carries the entries-hash).

@@ -2,6 +2,7 @@ package org.sterl.llmpeon.parts.ai;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +32,7 @@ import org.sterl.llmpeon.parts.AIChatView;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.component.AgentContextComponent;
 import org.sterl.llmpeon.parts.ai.component.BuildPoAgentComponent;
+import org.sterl.llmpeon.parts.ai.component.PlanWorkspaceListener;
 import org.sterl.llmpeon.parts.ai.component.SharedToolsComponent;
 import org.sterl.llmpeon.parts.config.ActiveAgentPreference;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
@@ -38,7 +40,9 @@ import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.shared.EclipseUtil;
 import org.sterl.llmpeon.parts.shared.JdtUtil;
 import org.sterl.llmpeon.parts.tools.AskUserTool;
-import org.sterl.llmpeon.parts.tools.PlanTool;
+import org.sterl.llmpeon.parts.tools.PlanFileView;
+import org.sterl.llmpeon.plan.PlanFiles;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.poagent.AiPoAgent;
 import org.sterl.llmpeon.scaffold.AiScaffoldAgent;
@@ -105,10 +109,10 @@ public class PeonAiService {
     /** ADR-0068: built-in Codegraph connection — own MCP group, failure-isolated from the user MCP group. */
     private CodegraphConnectionService codegraph;
 
-    private PlanTool planTool;
-
     private ReloadConfigTool reloadConfigTool;
 
+    private final PlanFileView planFileView = new PlanFileView();
+    private final PlanWorkspaceListener planListener;
     private SharedToolsComponent sharedTools;
     private WorkspaceMemoryTool workspaceMemoryTool;
     private AgentContextComponent agentContext;
@@ -164,10 +168,10 @@ public class PeonAiService {
         sharedToolService.getTool(ShellTool.class)
                 .ifPresent(t -> t.setDefaultWorkingDir(this::projectWorkDir));
         workspaceMemoryTool     = sharedTools.workspaceMemoryTool();
-
-        planTool = new PlanTool(this);
-        sharedToolService.addTool(planTool);
-
+        planListener = new PlanWorkspaceListener(this::getProject, this::onPlanSaved, this::onPlanArchived, planFileView,
+                () -> sharedToolService.getTool(ProjectPlanTool.class).orElseThrow().getMonitor());
+        var planFiles = new PlanFiles(this::projectWorkDir, Clock.systemDefaultZone(), planListener);
+        sharedToolService.addTool(new ProjectPlanTool(planFiles));
         // askUser (R17): one tool instance for ALL agents — the view's question widget is the
         // presenter, so Jon, dev/plan agents and custom agents share the same widget + queue-safety.
         // Null in headless builds → no agent gets the tool (empty = unset).
@@ -203,7 +207,7 @@ public class PeonAiService {
         // Add scaffold as persistent agent (survives clearAgents on reload)
         agentService.addPersistentAgent(scaffoldAgent);
 
-        var poAgent = new BuildPoAgentComponent(configuredModel, this::getProject, sharedTools, stateDir)
+        var poAgent = new BuildPoAgentComponent(configuredModel, this::getProject, sharedTools, stateDir, planFiles)
                 .build();
 
         agentService.addPersistentAgent(poAgent);
@@ -222,7 +226,7 @@ public class PeonAiService {
         // wired with values + lazy suppliers only (no service dependency). The codegraph item
         // (R-CG-7 / R-CG-12) reads the live state + instructions and is the single codegraph line.
         var codegraphItem = new CodegraphContextItem(codegraph::state);
-        agentContext = new AgentContextComponent(this::getProject, planTool::visiblePlan,
+        agentContext = new AgentContextComponent(this::getProject, this::visiblePlan,
                 workspaceMemoryTool, userContext,
                 scaffoldAgent, sharedToolService,
                 this::getActiveAgent, configuredModel::getConfig, this::getAgents,
@@ -414,8 +418,8 @@ public class PeonAiService {
         String planPath;
         var plan = agentContext.planRef();
         if (plan != null) { // workspace plan ref — not disk, avoids stale project reference
-            // R-PT-4: the raw file body decides — readPlan() prefixes its header, so an empty
-            // overview.md would never look empty when judged through it
+            // R-PT-4: the raw file body decides — readPlan() prefixes its header,
+            // which would make an empty plan look non-empty.
             planText = agentContext.planContent().isBlank() ? null : agentContext.readPlan();
             planPath = JdtUtil.pathOf(plan);
         } else {
@@ -486,9 +490,7 @@ public class PeonAiService {
         return configuredModel.getConfig();
     }
 
-    public PlanTool getAgentModeTools() {
-        return planTool;
-    }
+    public IFile visiblePlan() { return planFileView.visible(getProject(), null, planListener::onProblem); }
 
     public ToolService getToolService() {
         var active = getActiveAgent();
@@ -716,9 +718,8 @@ public class PeonAiService {
     private void preloadPlanIfNeeded() {
         if (!(getActiveAgent() instanceof AiPlanAgent)) return; // UC-PT-5: no plan I/O for Dev/Jon
         if (agentContext.planRef() != null) return;
-        if (!planTool.hasPlan()) return;
-
-        agentContext.setPlan(getProject().getFile(PlanTool.OVERVIEW_FILE));
+        var plan = visiblePlan();
+        if (plan != null) agentContext.setPlan(plan);
     }
 
     public void onPlanSaved(IFile planFile) {

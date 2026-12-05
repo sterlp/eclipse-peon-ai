@@ -219,8 +219,8 @@ public class CustomAgent extends AbstractAgent {
 
     @Override
     protected Predicate<SmartToolExecutor> getToolFilter() {
-        return exec -> allowed(exec.getSpec().name())
-                && (!isReadOnly() || !exec.getTool().isEditTool());
+        return classFilter().and(exec -> allowed(exec.getSpec().name())
+                && (!isReadOnly() || !exec.getTool().isEditTool()));
     }
 
     @Override

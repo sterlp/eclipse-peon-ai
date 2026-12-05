@@ -3,6 +3,13 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-04 — Plan-Werkzeug im Core (Nachtzyklus, Jon)
+
+- ❓ **Übergröße im Plugin (Bestand):** `PeonAiService.java` 767 Z., `PeonAiServiceTest.java` 2851 Z.
+  (Regel: >600 splitten, >1000 ist ein Bug). Das Plan-Werkzeug-Inkrement fasst beide nur an (Plan-Logik
+  raus) und splittet nicht, weil die OSGi-Tests hier nicht laufen — ein Split ohne Testlauf ist blind.
+  Eigener Plugin-Zyklus mit Testlauf in Eclipse.
+
 ## 2026-11-29 — Prompt-Runde: Werkzeugvertrag in die Tool-Texte
 
 - ❓ **Der Vertrag wirkt heute nur bei Jon** — `PoDelegateTool` ist allein an ihn verdrahtet

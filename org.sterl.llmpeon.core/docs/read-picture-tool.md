@@ -124,6 +124,39 @@ GIVEN `eclipseReadPicture("/llmpeon-parent/homepage/src/assets/install.png")` TH
 Compact-Platzhalter nennen denselben Pfad. GIVEN dieselbe Datei ist 7 MB THEN nennt
 `picture too large` ebenfalls den Workspace-Pfad. (Automatisiert im Core über den Anzeige-Pfad.)
 
+### R-RP-8 — Nur ein echtes Bild kommt ins Gedächtnis ✅ (Paul 2026-12-04, Werkzeug-Test der Fabrik)
+
+Vor dem Anhängen prüft das Werkzeug, ob der Inhalt zur Endung passt — an der Signatur der ersten Bytes:
+PNG, JPEG, GIF oder WEBP (RIFF…WEBP). Eine leere Datei oder ein Inhalt ohne passende Signatur wird
+abgelehnt wie R-RP-3: ein Text-Result `not a valid <ext> picture — <Pfad>`, **keine** Bild-Sequenz. Kein
+Dekodieren (kein ImageIO, siehe Backlog „Downscale").
+
+**WEIL** ein Bild, das der Provider nicht lesen kann, im Gedächtnis jeden Folge-Request mit 400 scheitern
+lässt — gemessen 2026-12-04: eine 1-Byte-`.png` legte eine Fabrik-Lane bis zum Compact lahm. Ehrlich
+ablehnen ist billiger als ein vergiftetes Gedächtnis (wie R-RP-2).
+
+#### UC-RP-9 — Kaputtes Bild wird abgelehnt ✅
+
+```gherkin
+Given "pixel.png" enthält nur das Zeichen "x"
+When ein Agent "diskReadPicture" damit aufruft
+Then ist das Ergebnis ein Text "not a valid png picture — <Pfad>"
+  And im Gedächtnis liegt kein Bild
+```
+
+```gherkin
+Given "leer.png" ist 0 Bytes groß
+When ein Agent "diskReadPicture" damit aufruft
+Then ist das Ergebnis ein Text "not a valid png picture — <Pfad>"
+  And im Gedächtnis liegt kein Bild
+```
+
+```gherkin
+Given "foto.jpg" ist ein echtes PNG
+When ein Agent "diskReadPicture" damit aufruft
+Then ist das Ergebnis ein Text "not a valid jpg picture — <Pfad>"
+```
+
 ## Abschalten für Modelle ohne Vision
 
 Kein Automatismus: der User nimmt die Tools über die Tool Allowlist raus, z. B. `*, !*ReadPicture`

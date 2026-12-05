@@ -53,12 +53,34 @@ public final class PictureFile {
                         "picture too large: %.1f MB, max 4 MB — %s", size / (1024.0 * 1024.0), displayPath));
             }
             var bytes = Files.readAllBytes(abs);
+            if (!validSignature(bytes, extension(abs))) {
+                throw new IllegalArgumentException("not a valid " + extension(abs) + " picture — " + displayPath);
+            }
             return new Picture(displayPath, mime, Base64.getEncoder().encodeToString(bytes), bytes.length);
         } catch (NoSuchFileException e) {
             throw new IllegalArgumentException("File not found: " + displayPath);
         } catch (IOException e) {
             throw new IllegalArgumentException("cannot read picture: " + displayPath + " (" + e.getMessage() + ")");
         }
+    }
+
+    private static boolean validSignature(byte[] bytes, String ext) {
+        return switch (ext) {
+            case "png" -> matches(bytes, 0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+            case "jpg", "jpeg" -> matches(bytes, 0, 0xff, 0xd8, 0xff);
+            case "gif" -> matches(bytes, 0, 'G', 'I', 'F', '8', '7', 'a')
+                    || matches(bytes, 0, 'G', 'I', 'F', '8', '9', 'a');
+            case "webp" -> matches(bytes, 0, 'R', 'I', 'F', 'F') && matches(bytes, 8, 'W', 'E', 'B', 'P');
+            default -> false;
+        };
+    }
+
+    private static boolean matches(byte[] bytes, int offset, int... signature) {
+        if (bytes.length < offset + signature.length) return false;
+        for (int i = 0; i < signature.length; i++) {
+            if (Byte.toUnsignedInt(bytes[offset + i]) != signature[i]) return false;
+        }
+        return true;
     }
 
     private static String extension(Path file) {

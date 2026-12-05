@@ -34,7 +34,7 @@ import org.sterl.llmpeon.parts.ai.component.AgentContextComponent;
 import org.sterl.llmpeon.parts.ai.component.SharedToolsComponent;
 import org.sterl.llmpeon.parts.shared.JdtUtil;
 import org.sterl.llmpeon.parts.tools.PlanFileView;
-import org.sterl.llmpeon.parts.tools.PlanTool;
+import org.sterl.llmpeon.plan.PlanFiles;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.skill.SkillService;
 import org.sterl.llmpeon.scaffold.AiScaffoldAgent;
@@ -230,9 +230,9 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
     public void diskWrittenPlanVisibleInTurnContext() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
-        var planDir = PeonTestFixture.dir().toPath().resolve(PlanTool.PLAN_DIR);
+        var planDir = PeonTestFixture.dir().toPath().resolve(PlanFiles.PLAN_DIR);
         Files.createDirectories(planDir);
-        var overview = planDir.resolve("overview.md");
+        var overview = planDir.resolve("active-plan.md");
         Files.writeString(overview, "# disk written plan\n", StandardCharsets.UTF_8);
 
         assertNull("AGENTS.md must not already exist in fixture: " + project.getFile("AGENTS.md").getFullPath(),
@@ -240,7 +240,7 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
         eclipseWriteFile("AGENTS.md", "# agents md\n");
         try {
             assertFalse("fixture must leave the workspace tree stale",
-                    project.getFile(PlanTool.OVERVIEW_FILE).exists());
+                    project.getFile(PlanFiles.ACTIVE_PLAN).exists());
 
             var items = sut.turnContext();
 
@@ -279,8 +279,8 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
 
             var planLine = lineContaining(body, "Plan: ");
             assertNotNull("Plan line missing", planLine);
-            assertTrue("Plan line must contain overview.md path: " + planLine,
-                    planLine.contains(PlanTool.OVERVIEW_FILE));
+            assertTrue("Plan line must contain active-plan.md path: " + planLine,
+                    planLine.contains(PlanFiles.ACTIVE_PLAN));
 
             var oldPlanItem = items.stream()
                     .filter(i -> i.label() != null && i.label().startsWith("Plan reference"))
@@ -296,7 +296,7 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
         } finally {
             Files.deleteIfExists(overview);
             Files.deleteIfExists(planDir);
-            project.getFolder(PlanTool.PLAN_DIR).refreshLocal(IResource.DEPTH_INFINITE, new NullProgressMonitor());
+            project.getFolder(PlanFiles.PLAN_DIR).refreshLocal(IResource.DEPTH_INFINITE, new NullProgressMonitor());
         }
     }
 
@@ -305,15 +305,15 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
     public void projectInfoOmitsPlanWhenNoPlanExists() {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
 
-        eclipseWriteFile("/test_project/" + PlanTool.OVERVIEW_FILE, "# A Plan");
+        eclipseWriteFile("/test_project/" + PlanFiles.ACTIVE_PLAN, "# A Plan");
 
         var body1 = projectInfoItem(sut.turnContext(), project.getName());
         var planLine1 = lineContaining(body1, "Plan: ");
         assertNotNull("first turn must have Plan line", planLine1);
-        assertTrue("Plan line must contain overview.md: " + planLine1,
-                planLine1.contains(PlanTool.OVERVIEW_FILE));
+        assertTrue("Plan line must contain active-plan.md: " + planLine1,
+                planLine1.contains(PlanFiles.ACTIVE_PLAN));
 
-        eclipseDeleteResource("/test_project/" + PlanTool.OVERVIEW_FILE);
+        eclipseDeleteResource("/test_project/" + PlanFiles.ACTIVE_PLAN);
 
         var body2 = projectInfoItem(sut.turnContext(), project.getName());
 
@@ -412,8 +412,8 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
         fixture.create();
         try {
             assertNull("plan must not already exist in leaf fixture",
-                    fixture.leaf().findMember(PlanTool.OVERVIEW_FILE));
-            eclipseWriteFile("/" + fixture.leaf().getName() + "/" + PlanTool.OVERVIEW_FILE, "# leaf plan");
+                    fixture.leaf().findMember(PlanFiles.ACTIVE_PLAN));
+            eclipseWriteFile("/" + fixture.leaf().getName() + "/" + PlanFiles.ACTIVE_PLAN, "# leaf plan");
 
             var uc = new UserContext();
             uc.setCurrentProject(fixture.leaf());
@@ -424,7 +424,7 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
                     () -> leafPlanView.visible(fixture.leaf(), null, leafPlanProblems::add),
                     wmt, uc, scaffold, sharedTools.toolService(), () -> activeAgent,
                     ccm::getConfig, List::of, offItem());
-            leafSut.armHandoffLine("Plan", "/peon-plan/overview.md");
+            leafSut.armHandoffLine("Plan", "/peon-plan/active-plan.md");
 
             var items1 = leafSut.turnContext();
             var bodyFirst = projectInfoItem(items1, fixture.leaf().getName());
@@ -471,8 +471,8 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
         var fixture = new NestedProjectFixture();
         fixture.create();
         try {
-            var planFromTestProject = project.getFile(PlanTool.OVERVIEW_FILE);
-            var leafPlan = fixture.leaf().getFile(PlanTool.OVERVIEW_FILE);
+            var planFromTestProject = project.getFile(PlanFiles.ACTIVE_PLAN);
+            var leafPlan = fixture.leaf().getFile(PlanFiles.ACTIVE_PLAN);
             Supplier<IFile> foreignSupplier = () -> {
                 counter.incrementAndGet();
                 return leafPlan;
@@ -541,7 +541,7 @@ public class AgentContextComponentTest extends AbstractIntegrationTest {
         assertEquals("exactly one problem expected: " + problems, 1, problems.size());
         var problem = problems.get(0);
         assertTrue("problem must mention plan path: " + problem,
-                problem.contains(PlanTool.OVERVIEW_FILE));
+                problem.contains(PlanFiles.ACTIVE_PLAN));
         assertTrue("problem must mention cause: " + problem,
                 problem.contains("refresh boom"));
     }

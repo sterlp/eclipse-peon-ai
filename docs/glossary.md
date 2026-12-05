@@ -18,7 +18,7 @@ Tool-Call und manchmal eine falsche Entscheidung.
 | Begriff | Bedeutung | Nicht verwenden |
 |---|---|---|
 | **Jon** | Der Business-Owner-Agent; besitzt `docs/` (das SOLL), orchestriert Plan + Dev | PO-Agent, Owner, Boss, Peon-PO, Da Boss |
-| **Plan** | Plan-Agent; schreibt ausschließlich `peon-plan/overview.md`, berät verbal | Planner, Architekt, Peon-Plan, Da Thinka |
+| **Plan** | Plan-Agent; schreibt ausschließlich den aktiven Plan (`peon-plan/active-plan.md`, [Plan-Werkzeug](../org.sterl.llmpeon.core/docs/plan-tool.md)), berät verbal | Planner, Architekt, Peon-Plan, Da Thinka |
 | **Dev** | Dev-Agent; schreibt ausschließlich Code | Developer, Coder, Sklave (nur informell), Peon-Dev, Da Mek |
 | **Search** | Such-Agent (`searchAgent`), read-only; der Loop ist zustandslos (einmalig), Kontinuität nur über den `last-search-rolling`-Block | Research-Agent, Scout, Da Sniffa |
 | **last-search-rolling** | Rollender Hot-Kontext-Block des Such-Agenten: Frage+finale Antwort der letzten Suchen derselben Chat-View, append-only, 10k-Cap Rohschnitt; Static Message, nie Memory | Such-Historie, Search-Memory |
@@ -39,7 +39,7 @@ Tool-Call und manchmal eine falsche Entscheidung.
 | **ADR** | Technische Entscheidung in `docs/adr/NNNN-<slug>.md` (Status · Context · Decision · Consequences) | Design-Doc, RFC |
 | **Inkrement** | Kleinste vertikale Einheit inkl. Tests, für sich grün, `inc-N` | Task, Step, Etappe |
 | **Zyklus** | Ein kompletter Durchlauf Plan → Abnahme → Build → Review → Retro | Sprint, Iteration |
-| **Plan** | Genau eine Datei: `peon-plan/overview.md` — die dauerhafte Übergabe an Dev | Planning-Doc, Konzept |
+| **Plan** | Genau ein aktiver Plan: `peon-plan/active-plan.md` — die dauerhafte Übergabe an Dev; Abgeschlossenes und Zurückgestelltes in `peon-plan/archive/` ([Plan-Werkzeug](../org.sterl.llmpeon.core/docs/plan-tool.md)) | Planning-Doc, Konzept |
 | **Fixture** | Das versionierte Testprojekt `test_project` | Testdaten, Sample-Projekt |
 
 **Status-Marker** (genau einer pro Regel und pro Feature):

@@ -163,21 +163,10 @@ Alle `@Tool`-Beschreibungen folgen einem einheitlichen Muster:
 | 43 | `eclipseReadConsoleLog` | ✅ **umgesetzt (2b-3, 2026-09-03):** `"Read Eclipse console output. consoleName targets a console; grep filters lines (regex, literal fallback); lines tails the filtered result."` | ✅ done | — | Neuer Parameter `grep` (R3a–R3d, [eclipse-read-tools.md](../../org.sterl.llmpeon/docs/eclipse-read-tools.md)); `lines` limitiert jetzt die **gefilterten** Zeilen |
 | 44 | `eclipseListAvailableConsoles` | `"List all available consoles - e.g. for eclipse logs console etc."` | ⚠️ zu locker | `"List all open Eclipse consoles by name. Use this to discover console names for eclipseReadConsoleLog."` | Zweck + Referenz zum anderen Tool |
 
-### PlanReadTool (`org.sterl.llmpeon.parts.tools`)
+### ProjectPlanTool (`org.sterl.llmpeon.plan`)
 
-| # | Method | Current Description | Rating | New Description | Why |
-|---|--------|---------------------|--------|-----------------|-----|
-| 45 | `planRead` | `"Reads the current saved plan (peon-plan/overview.md), if one exists."` | ✅ gut | *(kein Change)* | - |
-| 46 | `hasPlan` | `"Checks whether a saved plan exists; returns its path (peon-plan/overview.md) to hand to buildWithDev, or states that none exists yet."` | ✅ gut | *(kein Change)* | - |
-
-### PlanTool (`org.sterl.llmpeon.parts.tools`)
-
-| # | Method | Current Description | Rating | New Description | Why |
-|---|--------|---------------------|--------|-----------------|-----|
-| 47 | `planRead` | `"Reads the current saved plan, if one exists."` | ✅ okay | *(kein Change)* | - |
-| 48 | `planSave` | `"Save/overwirte the final implementation plan to peon-plan/overview.md. Call only after all design decisions are resolved."` | ⚠️ Typo "overwirte" | `"Save or overwrite the implementation plan to peon-plan/overview.md. Call only after all design decisions are resolved."` | Typo fixen |
-| 49 | `planUpdate` | `"Update the current plan."` | ❌ zu kurz | `"Update the plan by replacing an exact text string with new text. Use this for incremental plan refinements without rewriting the whole file."` | Zweck + Use-Case |
-| 50 | `planImplemented` | `"Archives the current plan with a timestamp once fully implemented. Call as the final tool call, or before starting a new plan to preserve the old one."` | ✅ gut | *(kein Change)* | - |
+Ersetzt `PlanTool`/`PlanReadTool` (Nr. 45–50 entfallen); Beschreibungen und Verteilung je Rolle:
+[plan-tool.md](plan-tool.md) R-PLN-1..5.
 
 ### WorkspaceMemoryTool (`org.sterl.llmpeon.parts.tools.memory`)
 

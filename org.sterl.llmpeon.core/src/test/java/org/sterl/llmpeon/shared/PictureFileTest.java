@@ -22,7 +22,7 @@ class PictureFileTest extends AbstractMemoryFileTest {
     @Test
     void exactly4MbIsLoadedAndOnePastItIsRejectedWithTheRealSize() throws IOException {
         // GIVEN
-        var ok = Files.write(tmp.resolve("exact.PNG"), new byte[MB4]);
+        var ok = Files.write(tmp.resolve("exact.PNG"), PictureFixtures.pngBytes(MB4));
         var big = Files.write(tmp.resolve("big.png"), new byte[MB4 + 1]);
 
         // WHEN + THEN — the cap is "> 4 MB", the extension is case-insensitive
@@ -63,7 +63,7 @@ class PictureFileTest extends AbstractMemoryFileTest {
     void theDisplayPathIsTheOnlyPathInResultHeadPlaceholderAndErrors() throws IOException {
         // GIVEN — a real file under a clearly different disk path
         var dir = Files.createDirectories(tmp.resolve("unique-7f3a/real"));
-        var disk = Files.write(dir.resolve("real-disk-location.png"), new byte[16]);
+        var disk = Files.write(dir.resolve("real-disk-location.png"), PictureFixtures.pngBytes(16));
         var diskPath = disk.toAbsolutePath().normalize().toString();
 
         // WHEN

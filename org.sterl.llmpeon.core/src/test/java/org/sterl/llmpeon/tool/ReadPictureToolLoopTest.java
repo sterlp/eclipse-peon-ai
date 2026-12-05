@@ -44,7 +44,7 @@ class ReadPictureToolLoopTest {
     @BeforeEach
     void setUp() throws IOException {
         subject.addTool(new DiskFileReadTool(tmp));
-        Files.write(tmp.resolve("login.png"), new byte[] { 1, 2, 3 });
+        Files.write(tmp.resolve("login.png"), org.sterl.llmpeon.shared.PictureFixtures.pngBytes(8));
         Files.writeString(tmp.resolve("notes.txt"), "hello");
     }
 

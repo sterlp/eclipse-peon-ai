@@ -8,17 +8,11 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.sterl.llmpeon.parts.shared.JdtUtil;
+import org.sterl.llmpeon.plan.PlanFiles;
 
 /**
- * The one query-side view on the plan file — R-PT-2/R-PT-2a/R-PT-3
- * (org.sterl.llmpeon/docs/plan-tool.md). A plan written by the disk tools is unknown to the
- * workspace tree, so every "is there a plan?" answer has to refresh first: the tool path
- * ({@code planRead}/{@code hasPlan}) and the per-turn context share this implementation, they only
- * differ in where they report a problem (chat vs. log).
- * <p>
- * A query never throws for a refresh failure — {@code hasPlan()} runs in the turn path, where an
- * exception would leave a half-activated agent — it reports the problem and answers "no plan".
- * The archive path is the opposite case and keeps {@link #refreshDir(IProject, IProgressMonitor)}.
+ * Workspace view of the disk-owned plan for turn context and plan notifications.
+ * Refresh failures are reported as no visible plan, never as a half-activated agent.
  */
 public class PlanFileView {
 
@@ -59,7 +53,7 @@ public class PlanFileView {
             problem.accept("Project '" + project.getName() + "' is closed — reporting no plan");
             return null;
         }
-        var plan = project.getFile(PlanTool.OVERVIEW_FILE);
+        var plan = project.getFile(PlanFiles.ACTIVE_PLAN);
         try {
             refresh.apply(plan, IResource.DEPTH_ZERO, IProgressMonitor.nullSafe(monitor));
         } catch (CoreException e) {
@@ -71,12 +65,10 @@ public class PlanFileView {
     }
 
     /**
-     * R-PT-1: the archive needs the whole plan dir in sync — the plan itself plus the names already
-     * taken by earlier archives. A failure here is fatal for the tool call, so it is thrown, not
-     * swallowed; the caller names path and cause.
+     * Synchronizes the plan directory after an archive; the listener reports refresh failures.
      */
     public void refreshDir(IProject project, IProgressMonitor monitor) throws CoreException {
-        refresh.apply(project.getFolder(PlanTool.PLAN_DIR), IResource.DEPTH_INFINITE,
+        refresh.apply(project.getFolder(PlanFiles.PLAN_DIR), IResource.DEPTH_INFINITE,
                 IProgressMonitor.nullSafe(monitor));
     }
 }

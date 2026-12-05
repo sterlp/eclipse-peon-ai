@@ -48,7 +48,7 @@ class ReadPictureInputLoopTest {
     @BeforeEach
     void setUp() throws IOException {
         subject.addTool(new DiskFileReadTool(tmp));
-        Files.write(tmp.resolve("login.png"), new byte[] { 1, 2, 3 });
+        Files.write(tmp.resolve("login.png"), org.sterl.llmpeon.shared.PictureFixtures.pngBytes(8));
         Files.writeString(tmp.resolve("notes.txt"), "hello");
     }
 
@@ -75,7 +75,7 @@ class ReadPictureInputLoopTest {
                 TextContent.from("//-- Start picture: " + abs + NL
                         + "added by the picture tool, not typed by the user" + NL
                         + "//-- End picture: " + abs),
-                ImageContent.from("AQID", "image/png", ImageContent.DetailLevel.HIGH));
+                ImageContent.from("iVBORw0KGgo=",  "image/png", ImageContent.DetailLevel.HIGH));
     }
 
     // R-RP-3
@@ -99,6 +99,35 @@ class ReadPictureInputLoopTest {
         assertThat(((ToolExecutionResultMessage) missing.secondRequest().get(2)).text())
                 .isEqualTo("File not found: nope.png also not in " + tmp);
         assertThat(missing.request().drainAfterResults()).isEmpty();
+    }
+
+    // UC-RP-9
+    @Test
+    void oneBytePngIsRejectedWithoutPictureInMemory() throws IOException {
+        assertInvalidPicture("pixel.png", new byte[] { 'x' }, "png");
+    }
+
+    // UC-RP-9
+    @Test
+    void emptyPngIsRejectedWithoutPictureInMemory() throws IOException {
+        assertInvalidPicture("leer.png", new byte[0], "png");
+    }
+
+    // UC-RP-9
+    @Test
+    void pngNamedJpgIsRejectedWithoutPictureInMemory() throws IOException {
+        assertInvalidPicture("foto.jpg", org.sterl.llmpeon.shared.PictureFixtures.pngBytes(8), "jpg");
+    }
+
+    private void assertInvalidPicture(String name, byte[] bytes, String ext) throws IOException {
+        var file = Files.write(tmp.resolve(name), bytes);
+        var run = run(call("1", "diskReadPicture", "{\"filePath\":\"" + name + "\"}"));
+        assertThat(((ToolExecutionResultMessage) run.secondRequest().get(2)).text())
+                .isEqualTo("not a valid " + ext + " picture — " + file.toAbsolutePath().normalize());
+        assertThat(run.request().getMemory().getCopy().stream()
+                .filter(UserMessage.class::isInstance).map(UserMessage.class::cast)
+                .flatMap(message -> message.contents().stream()).filter(ImageContent.class::isInstance))
+                .isEmpty();
     }
 
     private record Run(List<ChatMessage> secondRequest, ToolLoopRequest request) {}

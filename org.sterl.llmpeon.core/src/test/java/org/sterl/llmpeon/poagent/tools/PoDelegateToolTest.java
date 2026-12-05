@@ -42,9 +42,22 @@ class PoDelegateToolTest {
     private StreamMock streamMock = new StreamMock();
     private ConfiguredChatModel model;
 
+    @org.junit.jupiter.api.io.TempDir
+    java.nio.file.Path root;
+    private org.sterl.llmpeon.plan.PlanFiles planFiles;
+
+    private static List<String> latestUserText(AiAgent agent) {
+        return org.sterl.llmpeon.agent.QueuedInputFixtures.userMessages(agent).getLast().contents().stream()
+                .filter(dev.langchain4j.data.message.TextContent.class::isInstance)
+                .map(c -> ((dev.langchain4j.data.message.TextContent) c).text()).toList();
+    }
+
     @BeforeEach
     void beforeEach() {
         streamMock.reset();
+        planFiles = new org.sterl.llmpeon.plan.PlanFiles(() -> root, java.time.Clock.fixed(
+                java.time.Instant.parse("2026-12-04T22:40:00Z"), java.time.ZoneOffset.UTC),
+                org.sterl.llmpeon.plan.PlanListener.NONE);
         var cm = streamMock.buildMock(req -> ChatResponse.builder()
                 .aiMessage(AiMessage.aiMessage("SLAVE REPLY")).build());
         model = new ConfiguredChatModel(LlmConfig.newOllama("foo"), cm);
@@ -64,11 +77,11 @@ class PoDelegateToolTest {
 
     private PoDelegateTool newTool(Function<AiAgent, List<ContextItem>> ordersFor,
             IntSupplier autoCompactAfter) {
-        return new PoDelegateTool(planSlave(), reviewSlave(), devSlave(), ordersFor, autoCompactAfter);
+        return new PoDelegateTool(planSlave(), reviewSlave(), devSlave(), planFiles, ordersFor, autoCompactAfter);
     }
 
     private PoDelegateTool newTool(AiAgent plan, AiAgent review, AiAgent dev, IntSupplier autoCompactAfter) {
-        return new PoDelegateTool(plan, review, dev,
+        return new PoDelegateTool(plan, review, dev, planFiles,
                 t -> List.of(), autoCompactAfter);
     }
 
@@ -177,52 +190,56 @@ class PoDelegateToolTest {
         assertThat(streamMock.count(UserMessage.class, "go")).isEqualTo(2);
         assertThat(streamMock.count(memory)).isEqualTo(1);
     }
-
-    /** buildWithDev planPath goes into the Dev slave's standing orders and stays sticky across calls. */
+    // UC-PLN-6
     @Test
-    void buildWithDev_planPath_becomesStickyStandingOrder() {
-        // GIVEN
-        var plan = "peon-plan/overview.md";
+    void buildWithDevCarriesThePlanContent() {
+        planFiles.save("# Plan A — Inkrement 1");
         var tool = newTool();
-
-        tool.buildWithDev("start du ratte!", plan);
-        
-        assertThat(streamMock.count(plan)).isEqualTo(1);
-        assertThat(streamMock.count("start du ratte!")).isEqualTo(1);
-
-        // a later plan-less build call must keep the plan path (survives compaction)
-        tool.buildWithDev("continue 2", null);
-        tool.buildWithDev("continue 3", plan);
-        assertThat(streamMock.count(plan)).isEqualTo(1);
-        assertThat(streamMock.count("continue 3")).isEqualTo(1);
+        tool.buildWithDev("baue Inkrement 1");
+        assertThat(latestUserText(tool.getDevSlave())).anySatisfy(text -> assertThat(text).contains("# Plan A — Inkrement 1"));
     }
 
-    /** reviewPlanAgent drives the Review slave and reuses the sticky plan path set by buildWithDev. */
+
+    // UC-PLN-6
     @Test
-    void reviewPlanAgent_reusesStickyPlanPath() {
-        // GIVEN
-        var plan = "peon-plan/overview.md";
+    void reviewPlanAgentCarriesThePlanContent() {
+        planFiles.save("# Plan A — Inkrement 1");
         var tool = newTool();
-        tool.buildWithDev("start", plan);
-
-        // WHEN — no planPath passed: the sticky path must ride in the standing orders
-        var reply = tool.reviewPlanAgent("check the build", null);
-
-        // THEN
-        assertThat(reply).contains("SLAVE REPLY");
-        assertThat(streamMock.count(plan)).isEqualTo(1);
-        assertThat(streamMock.count("check the build")).isEqualTo(1);
+        tool.reviewPlanAgent("check the build");
+        assertThat(latestUserText(tool.getReviewSlave())).anySatisfy(text -> assertThat(text).contains("# Plan A — Inkrement 1"));
     }
 
-    /** Without a sticky plan path, reviewPlanAgent injects no path — Da Dok asks instead of guessing. */
+    // UC-PLN-6
     @Test
-    void reviewPlanAgent_withoutStickyPath_injectsNothing() {
+    void orderAfterArchiveCarriesNoPlan() {
+        planFiles.save("# Plan A");
         var tool = newTool();
+        tool.reviewPlanAgent("check the build");
+        assertThat(latestUserText(tool.getReviewSlave())).anySatisfy(text -> assertThat(text).contains("# Plan A"));
+        planFiles.archive(org.sterl.llmpeon.plan.PlanFiles.Kind.DONE);
+        tool.clearReview();
+        tool.reviewPlanAgent("prüfe den Branch");
+        assertThat(latestUserText(tool.getReviewSlave())).containsExactly("prüfe den Branch");
+    }
 
-        var reply = tool.reviewPlanAgent("check", null);
+    // UC-PLN-6
+    @Test
+    void theLatestPlanTravelsNotACachedOne() {
+        planFiles.save("# Plan A");
+        var tool = newTool();
+        tool.buildWithDev("first");
+        assertThat(latestUserText(tool.getDevSlave())).anySatisfy(text -> assertThat(text).contains("# Plan A"));
+        planFiles.save("# Plan B");
+        tool.buildWithDev("second");
+        assertThat(latestUserText(tool.getDevSlave())).anySatisfy(text -> assertThat(text).contains("# Plan B"))
+                .noneSatisfy(text -> assertThat(text).contains("# Plan A"));
+    }
 
-        assertThat(reply).contains("SLAVE REPLY");
-        assertThat(streamMock.count("peon-plan/overview.md")).isEqualTo(0);
+    @Test
+    void delegationToolsTakeNoPlanPath() {
+        var specs = dev.langchain4j.agent.tool.ToolSpecifications.toolSpecificationsFrom(PoDelegateTool.class);
+        assertThat(specs).filteredOn(s -> List.of("buildWithDev", "reviewPlanAgent").contains(s.name()))
+                .hasSize(2).allSatisfy(s -> assertThat(s.parameters().properties().keySet()).containsExactly("prompt"));
     }
 
     /** clearReview wipes the Review slave's memory — only Da Dok, not the other slaves. */
@@ -230,7 +247,7 @@ class PoDelegateToolTest {
     void clearReview_wipesReviewSlaveMemoryOnly() {
         // GIVEN
         var tool = newTool();
-        tool.reviewPlanAgent("first review", null);
+        tool.reviewPlanAgent("first review");
         tool.talkPlan("a question");
         assertThat(tool.getReviewSlave().getMemory().containsUserMessage("first review")).isTrue();
 
@@ -247,8 +264,8 @@ class PoDelegateToolTest {
     void compactReview_compactsReviewSlaveMemory() {
         // GIVEN
         var tool = newTool();
-        tool.reviewPlanAgent("first review", null);
-        tool.reviewPlanAgent("second review", null);
+        tool.reviewPlanAgent("first review");
+        tool.reviewPlanAgent("second review");
         assertThat(tool.getReviewSlave().getMemory().containsUserMessage("second review")).isTrue();
 
         // WHEN
@@ -444,7 +461,7 @@ class PoDelegateToolTest {
 
         // WHEN
         tool.talkPlan("plan it");
-        tool.reviewPlanAgent("review it", null);
+        tool.reviewPlanAgent("review it");
         tool.askDev("build it");
 
         // THEN — each slave compacted exactly once

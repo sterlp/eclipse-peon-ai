@@ -69,13 +69,26 @@ public class ApiRetry {
             } catch (CancellationException | AiCancellationException ce) {
                 throw ce; // a cancel is never a transient error — never retry it
             } catch (RuntimeException e) {
-                if (retryCount >= credit) throw e; // out of patience — let the UI log & show it
+                if (isClientError(e) || retryCount >= credit) throw e; // out of patience — let the UI log & show it
                 retryCount++;
                 long wait = Math.min((long) retryCount * WAIT_STEP_MS, maxWaitMs);
                 m.onProblem(problemMessage(e, wait));
                 waitOrCancel(m, wait, e);
             }
         }
+    }
+
+    private static boolean isClientError(Throwable error) {
+        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<dev.langchain4j.exception.HttpException, Boolean>());
+        var http = org.sterl.llmpeon.exception.ExceptionUtil.findCause(error, dev.langchain4j.exception.HttpException.class);
+        while (http != null && seen.add(http)) {
+            switch (http.statusCode()) {
+                case 400, 401, 403, 404, 422: return true;
+                default: break;
+            }
+            http = org.sterl.llmpeon.exception.ExceptionUtil.findCause(http.getCause(), dev.langchain4j.exception.HttpException.class);
+        }
+        return false;
     }
 
     /** Sleeps in {@code <=1s} chunks, checking cancel between them so a cancel lands within ~1s. */

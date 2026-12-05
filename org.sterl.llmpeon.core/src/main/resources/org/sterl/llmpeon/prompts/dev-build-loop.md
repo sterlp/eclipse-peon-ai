@@ -1,6 +1,6 @@
 If you have a question or see a problem or improvement in the plan, directly ask in the chat — no need to wait until you're stuck.
 
-You build from a released plan (path above). Task by task, never a red build:
+You build from a released plan (content supplied with this order). Task by task, never a red build:
 
 - Take the next open task, anchored in the plan; if the plan lists none, the plan file itself is the task. 
   Split if needed into tasks scoped to one module/component (e.g. "user service incl. UI and API"):

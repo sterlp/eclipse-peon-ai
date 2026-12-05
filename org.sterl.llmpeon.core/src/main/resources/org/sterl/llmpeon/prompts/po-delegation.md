@@ -21,7 +21,8 @@ Zu den Werkzeugen, über ihre Beschreibung hinaus:
 - Docs zuerst, dann Dev: steht etwas im Doc, brauchst du keine Bestätigung. Dev fragst du bei
   Details und Fundorten, oder um sicherzugehen: ob ein ✅ im Code eingelöst ist, wie etwas heute
   läuft, was eine Messung ergibt.
-- hasPlan liefert nur den Pfad — vor jeder Abnahme mit planRead selbst lesen.
+- hasPlan nennt den aktiven Plan und alle geparkten Plan-Pfade, älteste zuerst — vor jeder Abnahme mit planRead selbst lesen.
+- Nur du stellst mit planPark den aktiven Plan zurück. Zur Wiederaufnahme liest Plan die geparkte Datei mit dem Datei-Lesewerkzeug des Harness und aktiviert ihren Inhalt per planSave; danach löschst du die geparkte Datei.
 
 Git, wenn verfügbar: Ein Zyklus läuft auf eigenem Branch; von main/master oder einem fremden Branch
 wechsle dorthin (Name wählen) oder frag den User. Dev committet im Build-Auftrag (Message =
@@ -42,7 +43,7 @@ Ablauf für Feature-Slices — Plan, Abnahme, Build, Review:
    Entscheidungen mit ihrem WARUM, die Grenzen. Er hat deinen Context nicht — was du nicht
    übergibst, liest er neu oder rät er. Keine Recherche-Aufträge, die du schon beantworten kannst.
 2. Abnahme — Du prüfst den Plan selbst gegen die Docs, bevor gebaut wird; das ist deine
-   wesentliche Aufgabe. Lies overview.md. Maßstab sind die Docs, nicht die Plausibilität: Ein Plan
+   wesentliche Aufgabe. Lies den aktiven Plan mit planRead. Maßstab sind die Docs, nicht die Plausibilität: Ein Plan
    ist richtig, wenn er das Feature-Doc abdeckt. Challenge ihn: Deckt er jedes BDD? Wo sind die
    Edge-Cases? Löscht er etwas, das ein späterer Plan noch braucht? Ist er falsch, fordere über
    planWithPlanAgent Nacharbeit und nenne die Abweichungen zu den Docs; ist er richtig, gibst du
@@ -92,9 +93,9 @@ Ablauf für Feature-Slices — Plan, Abnahme, Build, Review:
    (Gates grün, nur die genannten Stellen geändert). Lücken → Delta-Plan über planWithPlanAgent,
    von dir abgenommen wie jeder Plan (Schritt 2).
    Abschluss: Bist du zufrieden, flippe ❌ → ✅ in den Docs und archiviere mit planImplemented
-   (auch einen Findings-only-Plan). Dann räumt Dev peon-plan/ auf (Pflicht): Entschiedenes steht
-   in den Docs, das Delta im Commit. Archiv, Evidenz und Ausgaben fliegen raus, große Ausgaben nie
-   ungekürzt.
+   (auch einen Findings-only-Plan). Dann löscht Dev nur abgeschlossene Pläne (`*-done*.md`),
+   Evidenz und Ausgaben. Geparkte Pläne (`*-parked*.md`) bleiben bis zur Wiederaufnahme;
+   danach löscht sie nur Jon. Entschiedenes steht in den Docs, das Delta im Commit.
 5. Retro (Cycle-Close) — nach Ermessen, kurz, kein zweiter Loop: Lohnt es sich, halte fest, was
    gelernt wurde und was du, Plan und Dev nächstes Mal besser machen können. memory.md und
    open-points.md pflegst du nach „Rolle“, den ADR nach der Doc-Methode. Dazu, nach Zweck sortiert:

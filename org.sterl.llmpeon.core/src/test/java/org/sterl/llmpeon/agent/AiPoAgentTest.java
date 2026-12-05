@@ -47,7 +47,7 @@ class AiPoAgentTest {
     void systemPrompt_resolvesPathPlaceholders() {
         var p = newAgent().getSystemPrompt();
         assertThat(p).doesNotContain("${");
-        assertThat(p).contains("docs/index.md").contains("peon-plan/overview.md");
+        assertThat(p).contains("docs/index.md").contains("peon-plan/active-plan.md").contains("planPark");
     }
 
     /** Without wired slaves (e.g. headless) Jon's team is just himself. */
@@ -126,7 +126,9 @@ class AiPoAgentTest {
         var plan = new AiPlanAgent(config, new ToolService());
         var review = new AiReviewAgent(config, new ToolService());
         var dev = new AiDevAgent(config, new ToolService());
-        var delegate = new PoDelegateTool(plan, review, dev, t -> List.of(), () -> 80000);
+        var delegate = new PoDelegateTool(plan, review, dev,
+                new org.sterl.llmpeon.plan.PlanFiles(() -> null, java.time.Clock.systemUTC(),
+                        org.sterl.llmpeon.plan.PlanListener.NONE), t -> List.of(), () -> 80000);
         var toolService = new ToolService(false);
         toolService.addTool(delegate);
         return new PoSetup(new AiPoAgent(config, toolService), plan, review, dev);

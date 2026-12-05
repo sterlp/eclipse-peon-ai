@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import org.sterl.llmpeon.agent.AbstractAgent;
 import org.sterl.llmpeon.agent.AiAgent;
@@ -15,12 +16,14 @@ import org.sterl.llmpeon.ai.ThinkResolver;
 import org.sterl.llmpeon.context.ContextItem;
 import org.sterl.llmpeon.memory.FileAgentHistoryStore;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.poagent.tools.PoDelegateTool;
 import org.sterl.llmpeon.prompt.PeonPaths;
 import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.WriteValidator;
+import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 
 /**
  * Jon — a docs-owning agent. Reads freely; his writes are scoped by {@link WriteValidator#DOCS}
@@ -85,6 +88,11 @@ public class AiPoAgent extends AbstractAgent {
                     ContextItem.of("Your name is " + s.getName()
                             + System.lineSeparator() + AGENT_MODE)));
         });
+    }
+
+    @Override
+    protected Predicate<SmartToolExecutor> classFilter() {
+        return ProjectPlanTool.forJon();
     }
 
     @Override

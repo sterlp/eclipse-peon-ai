@@ -10,6 +10,7 @@ import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.context.ContextItem;
 import org.sterl.llmpeon.context.SimpleContextItem;
 import org.sterl.llmpeon.model.CompactResult;
+import org.sterl.llmpeon.plan.PlanFiles;
 import org.sterl.llmpeon.prompt.PeonPaths;
 import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.shared.ArgsUtil;
@@ -74,17 +75,14 @@ public class PoDelegateTool extends AbstractTool {
     private final AiAgent review; // the Review slave
     private final AiAgent dev; // the Dev slave
 
-    /**
-     * Sticky plan path shared by the Dev and Review slaves — survives across
-     * dispatches and the slaves' compaction.
-     */
-    private String planPath;
+    private final PlanFiles planFiles;
 
-    public PoDelegateTool(AiAgent plan, AiAgent review, AiAgent dev,
+    public PoDelegateTool(AiAgent plan, AiAgent review, AiAgent dev, PlanFiles planFiles,
             Function<AiAgent, List<ContextItem>> ordersFor, IntSupplier autoCompactAfter) {
         this.plan = plan;
         this.dev = dev;
         this.review = review;
+        this.planFiles = planFiles;
         this.ordersFor = ordersFor;
         this.autoCompactAfter = autoCompactAfter;
     }
@@ -116,18 +114,12 @@ public class PoDelegateTool extends AbstractTool {
     }
     
     @Tool(name = PoDelegateTool.REVIEW_PLAN_AGENT,
-            value = "Review team member reviews a plan's implementation. "
-                  + "Pass planPath (" + PeonPaths.PLAN_FILE + ") to set the plan — stays sticky across calls. "
-                  + "Omit to reuse the last plan. "
+            value = "Review team member reviews a plan's implementation. The current active plan's content travels with the order. "
                   + "Name the feature-doc paths too: he compares plan, code and docs and reports deviations with a verdict (ACCEPTED/CONCERNS/REJECTED) without fixing anything.")
-    public String reviewPlanAgent(@P(name = "prompt") String prompt,
-            @P(name = "planPath", required = false) String planPath) {
-        if (StringUtil.hasValue(planPath)) this.planPath = planPath.trim(); // sticky across calls
-
+    public String reviewPlanAgent(@P(name = "prompt") String prompt) {
         var orders = new LinkedList<>(ordersFor.apply(review));
-        if (StringUtil.hasValue(this.planPath)) {
-            orders.add(new SimpleContextItem("Plan path to review", this.planPath));
-        }
+        planFiles.active().filter(StringUtil::hasValue)
+                .ifPresent(content -> orders.add(new SimpleContextItem("Plan to review", content)));
         return dispatch(review, prompt, orders);
     }
 
@@ -147,24 +139,14 @@ public class PoDelegateTool extends AbstractTool {
         return dispatch(dev, prompt, ordersFor.apply(dev));
     }
 
-    @Tool(name = PoDelegateTool.BUILD_WITH_DEV, 
-            value = "Have your Dev team member implement the released plan, increment by increment — only what you released, never more or less. Pass planPath (" 
-                    + PeonPaths.PLAN_FILE
-                    + ") — it stays sticky as a standing order so it survives the team member's compaction. Returns the team member's reply.")
-    public String buildWithDev(@P(name = "prompt") String prompt,
-            @P(name = "planPath", required = false) String planPath) {
-        if (StringUtil.hasValue(planPath)) this.planPath = planPath.trim(); // sticky across calls
-
+    @Tool(name = PoDelegateTool.BUILD_WITH_DEV,
+            value = "Have your Dev team member implement the released plan, increment by increment — only what you released, never more or less. The current active plan's content travels with the order. Returns the team member's reply.")
+    public String buildWithDev(@P(name = "prompt") String prompt) {
         var orders = new LinkedList<>(ordersFor.apply(dev));
-        // Hand Dev the path AND the build discipline (task-by-task, green
-        // gate, compactSession) as its way of working — never the whole plan; the file is the durable handover.
-        if (StringUtil.hasValue(this.planPath)) {
-            // the plan itself is injected by the agentOrders
-            orders.add(new SimpleContextItem("Reading dev loop instructions",
-                    "The released plan to implement: " + this.planPath
-                    + System.lineSeparator()
-                    + DEV_BUILD_LOOP));
-        }
+        planFiles.active().filter(StringUtil::hasValue).ifPresent(content -> {
+            orders.add(new SimpleContextItem("Released plan", content));
+            orders.add(new SimpleContextItem("Reading dev loop instructions", DEV_BUILD_LOOP));
+        });
         return dispatch(dev, prompt, orders);
     }
     

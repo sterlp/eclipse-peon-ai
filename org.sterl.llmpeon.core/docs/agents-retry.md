@@ -39,6 +39,24 @@ mitwächst — die Bereitschaft zu warten steigt mit dem, was schon investiert w
    → ggf. Retry`. Nur „echte" transiente `RuntimeException` (Netzwerk/5xx/Timeout, inkl.
    `RateLimitException`) werden wiederholt.
 
+1c. **Ein Client-Fehler wird nie wiederholt ✅ (Paul 2026-12-04):** meldet der Provider einen HTTP-Status
+   400, 401, 403, 404 oder 422 (direkt oder als Ursache in der Exception-Kette), wirft `ApiRetry` sofort
+   hoch, ohne Guthaben zu verbrauchen und ohne Warte-Meldung. Wiederholt werden weiter: 408, 429, jedes
+   5xx, Netzwerk-/Timeout-Fehler und jeder Fehler ohne erkennbaren Status. **WEIL** derselbe Request
+   wieder abgelehnt wird — gemessen 2026-12-04: „Could not process image" (400) lief in die
+   Warteschleife mit wachsendem Backoff, statt den Grund sofort zu zeigen.
+   ```gherkin
+   Given das Guthaben ist 3
+   When der API-Call mit HTTP 400 "Could not process image" scheitert
+   Then wirft der Wrap sofort ohne zweiten Versuch
+     And es gibt keine Meldung "API error — attempt"
+   ```
+   ```gherkin
+   Given das Guthaben ist 3
+   When der API-Call mit HTTP 503 scheitert
+   Then wird nach der Wartezeit erneut versucht
+   ```
+
 **B. Guthaben & Stopp**
 2. `credit` **lädt sich mit jeder erfolgreichen AI-Antwort auf** (+1, max 10).
 3. Am Anfang ist `credit` **0** → der **erste** Fehler bubbelt **sofort** hoch (kein Retry).

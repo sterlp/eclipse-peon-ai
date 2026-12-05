@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.shared.ArgsUtil;
 import org.sterl.llmpeon.shared.StringUtil;
@@ -43,6 +44,7 @@ public class SearchAgentTool extends AbstractTool {
     private Predicate<SmartToolExecutor> filter = e -> !e.getTool().isEditTool() 
             && !(e.getTool() instanceof SearchAgentTool)
             && !(e.getTool() instanceof ShellTool)
+            && !(e.getTool() instanceof ProjectPlanTool)
             // R-CC-15: a sub-loop has no owning agent — compactSession would hit the parent
             && !(e.getTool() instanceof CompactSessionTool);
 

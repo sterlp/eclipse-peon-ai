@@ -25,6 +25,7 @@ import org.sterl.llmpeon.exception.ExceptionUtil;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.context.ContextItem;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
+import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.queuedmessages.QueuedUserMessages;
 import org.sterl.llmpeon.queuedmessages.UserMessageQueue;
 import org.sterl.llmpeon.shared.AiMonitor;
@@ -130,7 +131,7 @@ public abstract class AbstractAgent implements AiAgent {
      * NARROW this set, never widen it: the effective filter is {@code classFilter ∧ allowlist}.
      */
     protected Predicate<SmartToolExecutor> classFilter() {
-        return t -> true;
+        return ProjectPlanTool.forTeam();
     }
 
     /**

@@ -7,7 +7,10 @@ import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.function.Supplier;
 
 import org.sterl.llmpeon.shared.ArgsUtil;
@@ -38,6 +41,21 @@ public class ShellTool extends AbstractTool {
     private ShellConfirmationProvider confirmationProvider = null;
     private Supplier<Path> defaultWorkingDir = null; // set at construction, before first use (same as confirmationProvider)
     private Clock clock = Clock.systemDefaultZone(); // test seam — CallStats takes the injected clock, no static mocking needed
+
+    private Consumer<Map<String, String>> environmentCustomizer;
+    private UnaryOperator<String> outputFilter;
+
+    public void setEnvironmentCustomizer(Consumer<Map<String, String>> environmentCustomizer) {
+        this.environmentCustomizer = environmentCustomizer;
+    }
+
+    public void setOutputFilter(UnaryOperator<String> outputFilter) {
+        this.outputFilter = outputFilter;
+    }
+
+    private String filterOutput(String text) {
+        return outputFilter == null ? text : outputFilter.apply(text);
+    }
 
     @Override
     public boolean isEditTool() { return true; }
@@ -113,8 +131,8 @@ public class ShellTool extends AbstractTool {
 
         Path effectiveDir = Path.of(workDir).toAbsolutePath().normalize();
         if (!effectiveDir.toFile().isDirectory()) {
-            throw new IllegalArgumentException("workDir is not a valid directory: " 
-                    + workDir + " - set default is/was: " + defaultDir);
+            throw new IllegalArgumentException(filterOutput("workDir is not a valid directory: "
+                    + workDir + " - set default is/was: " + defaultDir));
         }
         // R3: disclose the effective (absolute + normalized) working dir — first line of every run result
         String cwdPrefix = "cwd=" + effectiveDir + System.lineSeparator();
@@ -127,6 +145,8 @@ public class ShellTool extends AbstractTool {
     private String resultWithSuffix(String body, CallStats stats, String terminalLine) {
         // freeze first: the model answer and the terminal line must show the same measurement
         stats.stop();
+        body = filterOutput(body);
+        if (terminalLine != null) terminalLine = filterOutput(terminalLine);
         String result;
         if (body.endsWith(System.lineSeparator())) {
             result = body + stats.suffix();
@@ -162,13 +182,20 @@ public class ShellTool extends AbstractTool {
         OutputTrim.Window window = OutputTrim.window(maxChars);
         int[] totalLines = new int[1];
         try {
-            onTool("Running: `" + command + "` in " + effectiveDir);
+            onTool(filterOutput("Running: `" + command + "` in " + effectiveDir));
 
             var pb = new ProcessBuilder(shellCommand);
             pb.directory(effectiveDir.toFile());
             prepareUserToolEnvironment(pb.environment());
             // ensure we have set Xmx for mvn as it is very slow otherwise ...
             if (command.contains("mvn")) pb.environment().putIfAbsent("MAVEN_OPTS", "-Xmx4g");
+            if (environmentCustomizer != null) {
+                try {
+                    environmentCustomizer.accept(pb.environment());
+                } catch (RuntimeException e) {
+                    throw new IOException(e.getMessage(), e);
+                }
+            }
             pb.redirectErrorStream(true); // merge stderr into stdout
             var process = pb.start();
 
@@ -177,6 +204,7 @@ public class ShellTool extends AbstractTool {
                     String line;
                     while ((line = br.readLine()) != null) {
                         totalLines[0]++;
+                        line = filterOutput(line);
                         if (query == null || query.matches(line)) {
                             window.addLine(line);
                         }
@@ -234,7 +262,7 @@ public class ShellTool extends AbstractTool {
             return new ShellOutcome(body, terminalLine);
 
         } catch (IOException e) {
-            onProblem("Failed to run: " + command + " " + e.getMessage());
+            onProblem(filterOutput("Failed to run: " + command + " " + e.getMessage()));
             String body = cwdPrefix + "Error executing command: " + e.getMessage()
                 + System.lineSeparator() + "Output so far:" + System.lineSeparator()
                 + buildOutput(window, query, totalLines[0]).text();

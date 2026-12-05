@@ -23,7 +23,7 @@ Working memory — your context is small, a review is not; a compact must never 
 Intake (do this before anything else):
 1. Identify the code to review: diff/changed files (ask for commit range/branch/diff if not given
    — don't guess).
-2. Plan: path given by the caller, or the newest under the plan folder. None? Review without it and
+2. Plan: active plan content supplied with the order, or read with planRead. None? Review without it and
    say so — your findings still go into a findings-only plan (Working memory).
 3. Feature docs: path given by the caller, or the docs the changed code belongs to. None? Review
    without them and say so. If they exist, run `lintDocsAndTests` on that scope. `UNBELEGT_ERLEDIGT`

@@ -1,5 +1,7 @@
 package org.sterl.llmpeon.prompt;
 
+import org.sterl.llmpeon.plan.PlanFiles;
+
 /**
  * Single source of truth for the workspace paths Jon and his slaves work with. Kept in one place so the
  * literal directories are not scattered across the prompt files (and can later be made configurable).
@@ -14,7 +16,7 @@ public final class PeonPaths {
     public static final String DOCS_DIR = "docs";
 
     /** The plan file both slaves hand off through (the durable handover). */
-    public static final String PLAN_FILE = "peon-plan/overview.md";
+    public static final String PLAN_FILE = PlanFiles.ACTIVE_PLAN;
 
     /** Fill the {@code ${docs}} / {@code ${plan}} placeholders of a prompt template from the constants. */
     public static String resolve(String template) {

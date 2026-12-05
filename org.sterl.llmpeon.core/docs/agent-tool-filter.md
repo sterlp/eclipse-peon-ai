@@ -52,7 +52,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 
 ### R-TF-2 ✅ — Search sieht keine Plan-Tools
 
-- Der `SearchAgentTool`-Filter schließt `PlanTool` aus. **Befund 2026-09-25:** Plan-Tools sind
+- Der `SearchAgentTool`-Filter schließt `ProjectPlanTool` aus ([plan-tool.md](plan-tool.md) R-PLN-5). **Befund 2026-09-25:** Plan-Tools sind
   `isEditTool()==false` ("READ" markiert), schreiben aber real (`planSave`/`planUpdate` →
   `peon-plan/overview.md`) — der SearchAgent sah bisher alle vier plan*-Methoden.
 - **Klarstellung (Paul, 2026-09-25, absichtlich):** `isEditTool=false` auf den Plan-Tools ist
@@ -156,7 +156,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 
 ## Out of Scope
 
-- Jons kuratierter ToolService bleibt (PoDelegateTool, DocsIdTool, PlanReadTool-Fassade).
+- Jons kuratierter ToolService bleibt (PoDelegateTool, DocsIdTool; Plan-Werkzeuge per Namensfilter, [plan-tool.md](plan-tool.md) R-PLN-5).
 - **Kommando-Allowlist für die Shell** → eigenes Feature
   [shell-command-allowlist.md](shell-command-allowlist.md), bewusst **nach** dem Release der
   AI-Fabrik. R-TF-* regelt, **welcher Agent welches Werkzeug sieht** — nicht, welches Kommando ein

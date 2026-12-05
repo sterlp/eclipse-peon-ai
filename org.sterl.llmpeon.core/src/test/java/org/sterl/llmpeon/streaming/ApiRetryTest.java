@@ -69,6 +69,40 @@ class ApiRetryTest {
     }
 
     @Test
+    void client400IsNeverRetriedEvenWithCreditAndNestedCause() {
+        var retry = new ApiRetry(10);
+        var monitor = new TestMonitor();
+        precharge(retry, monitor, 3);
+        assertThat(retry.getCredit()).isEqualTo(3);
+        var error = new RuntimeException(new dev.langchain4j.exception.HttpException(400, "Could not process image"));
+        var calls = new AtomicInteger();
+        assertThat(assertThrows(RuntimeException.class, () -> retry.call(monitor, () -> {
+            calls.incrementAndGet();
+            throw error;
+        }))).isSameAs(error);
+        assertThat(calls.get()).isOne();
+        assertThat(monitor.problems).isEmpty();
+        assertThat(retry.getCredit()).isEqualTo(3);
+        assertThat(retry.getRetryCount()).isZero();
+    }
+
+    @Test
+    void server503IsRetried() {
+        var retry = new ApiRetry(10);
+        var monitor = new TestMonitor();
+        precharge(retry, monitor, 3);
+        var calls = new AtomicInteger();
+        var response = ok();
+        assertThat(retry.call(monitor, () -> {
+            if (calls.incrementAndGet() == 1) throw new dev.langchain4j.exception.HttpException(503, "Unavailable");
+            return response;
+        })).isSameAs(response);
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(monitor.problems).containsExactly(
+                "API error — attempt 1, retrying in 0s. Unavailable · Use Stop to cancel.");
+    }
+
+    @Test
     @Timeout(5)
     void first_error_bubbles_without_retry() {
         // GIVEN — fresh, credit 0
