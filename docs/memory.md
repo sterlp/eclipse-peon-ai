@@ -27,10 +27,12 @@
 
 ## Nächste Schritte
 
-1. Paul: ✅ halte ich für belegt — Core 1758/0 + Plugin-Suite 493/493, 0 Failures (siehe Punkt 3).
-   Gegenprobe seinerseits gern, sonst ist das Thema durch.
-2. Paul: Commit des Working Trees (22 Dateien, Docs + Code + Skills, `peon-plan/` ist leer) —
-   Branch-Name? Ein Commit oder zwei (Docs / Code)?
+1. Commits auf `main` (Paul-Anweisung „alles in einem", **nicht gepusht**): `cebb01ba` (25 Dateien,
+   R-PLN-8 + Doku-Sweep + CHANGELOG) und `0b1b1190` (nur meine Rücknahme nach Pauls Gegenprobe).
+   Offen für Paul: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme), O-PLN-3 (Team
+   ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt); dazu die zwei
+   ❓ in `docs/open-points.md` (verlorene Recursive-Refresh-Assertion, Pfadformat im Werkzeug-Text).
+2. ✅ steht: Core 1758/0, Plugin-Suite zweimal 493/493 (11:59 und 12:29), Werkzeugzahl == `started`.
 3. PDE-Umgebung repariert (2026-12-05, Dev gemessen, ich verifiziert): meine frühere Vermutung
    `junit-workspace` war falsch (Altbestand 16.11.). Runtime-Workspace war
    `/Users/sterlp/eclipse-workspace/.metadata/peon-test-ws`, dort hing `test_project` per `.location`
@@ -38,8 +40,11 @@
    Tests. Der Workspace ist umgezogen und frisch neu angelegt (Backup danach gelöscht), seither
    `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
    **493/493, 0 Failures** in 28 s. Prozedur im Skill `peon-build-test`.
-   Nebenbefund als ❓ in `docs/open-points.md`: `eclipseRunJavaTests` meldet bei gestorbenem Launch
-   `Tests: 239 / Failures: 0` (History: `tests=493 started=239`) — Regel-Kandidat R-TD-7.
+   Nebenbefund als ❓ in `docs/open-points.md`: `eclipseRunJavaTests` druckt die Zahl der GESTARTETEN
+   Tests plus `Failures: 0` — im kaputten Lauf `Tests: 239 / Failures: 0`, während die History
+   `tests=493 started=239` sagte. Meine Deutung „Launch gestorben" ist zurückgenommen (Paul: die JVM
+   am Laufende zu beenden ist normal); bleibt die Frage, ob ein Teillauf als solcher genannt werden
+   muss — Kandidat R-TD-7.
 4. Erster Zyklus mit Skill-`score`: [`skill-evolution-loop.md`](../org.sterl.llmpeon.core/docs/skill-evolution-loop.md)
    R3/R6 ❌ → ✅ erst danach. Vorher messen: unbekannter Frontmatter-Schlüssel `score` bricht weder
    Parser noch `skillList`.

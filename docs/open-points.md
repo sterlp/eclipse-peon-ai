@@ -11,7 +11,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
   **493/493, 0 Failures** (History-XML, nicht Tool-Meldung). ✅ bleibt. Prozedur steht im Skill
   `peon-build-test`.
-- 🔒 **Plan-Lesefehler wirft** → entschieden (Paul 2026-12-05): Regel R-PLN-8, im Bau.
+- 🔒 **Plan-Lesefehler wirft** → entschieden und gebaut (Paul 2026-12-05): R-PLN-8, `UC-PLN-8` grün.
 - 🔒 **Diff-Körnigkeit beim Plan-Schreiben** → **Befund war falsch**, daher kein Punkt: `planSave` und
   `planUpdate` melden wie jedes andere Update-Werkzeug alte und neue Voll-Inhalte, `SimpleDiff`
   kürzt auf die Changed-Region und kappt bei 500 Zeilen (file-update-diff.md R-SD-2). Der Chat zeigt
@@ -19,7 +19,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   niemand es „zurückrepariert".
 - ❓ **Eine Plugin-Assertion aus `PlanToolTest` ohne Nachfolger:** Archivieren refresht den Plan-Ordner
   rekursiv. War 2026-10-24 hart erkämpft (T-8/T-8b). Nachbau im nächsten Plugin-Zyklus mit Testlauf.
-  (Die zweite — Move-Fehler nennt Pfad und Grund — ist jetzt R-PLN-8 und im Bau.)
+  (Die zweite — Move-Fehler nennt Pfad und Grund — ist jetzt R-PLN-8 und gebaut.)
 - ❓ **Pfad-Format im Werkzeug-Text:** `Saved peon-plan/active-plan.md` ist projektrelativ, alle
   anderen Plugin-Werkzeuge und die Turn-Kontext-Zeile nennen `/projekt/…`. Ein Nutzer kann den Pfad
   nicht direkt öffnen. Ziel: ein Format, Ortsfrage gehört zum Harness.

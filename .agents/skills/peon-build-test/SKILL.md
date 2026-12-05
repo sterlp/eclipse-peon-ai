@@ -89,10 +89,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   written only at **session end** (the next launch), so right after a run it does not exist yet —
   that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
   `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
-- `started` must equal `tests` (hit 2026-12-05): the tool printed `Tests: 239, Skipped: 0,
-  Failures: 0` while the launched JVM had died — the history said `tests="493" started="239"`.
-  There is no timeout knob (`MAX_TEST_DURATION` is 5 min, `EclipseRunTestTool.java:55`); a short
-  count means a dead launch, not a partial run. Report a green-looking short count as NOT RUN.
+- `started` must equal `tests` (hit 2026-12-05): the tool prints the number of STARTED tests plus
+  `Failures: 0` — a run where 254 of 493 never started reads as fully green (`Tests: 239` while the
+  history said `tests="493" started="239"`, cause: the stale link in the next bullet). There is no
+  timeout knob (`MAX_TEST_DURATION` is 5 min, `EclipseRunTestTool.java:55`), so a short elapsed time
+  is no tool cut either. Treat `started != tests` as NOT RUN and name the delta; do not assert a
+  cause the console does not show. Healthy run after repair: `493` from the tool == `started="493"`.
 - Stale runtime-workspace link = 0 started tests (hit 2026-12-05): when workspace-dependent suites
   start nothing and the console repeats `The project description file (.project) for 'test_project'
   is missing`, the PDE runtime workspace `<ws>/.metadata/peon-test-ws` still registers
