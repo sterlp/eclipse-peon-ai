@@ -2,57 +2,37 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-05
+## Stand 2026-12-05 — Release 2.19.0
 
-- Review zu `42befb95` (Plan-Werkzeug im Core) abgenommen. Im Working Tree, **uncommitted**:
-  Doku-Sweep `overview.md` → `peon-plan/active-plan.md` (`po-agent-jon.md`, `user-context.md`,
-  `system-prompts.md`, `plan-dev-agent-design.md`, `agent-tool-filter.md`, `adr/0024`,
-  `agent-contract-proposals.md`, `open-points.md`), CHANGELOG-Einträge für den ganzen Commit,
-  Arch-Doc-Status ✅, R-PLN-5 um Custom Agents ergänzt, R-PLN-6 = **Inhalt mit dem Auftrag, Pfad als
-  standing order** (Paul-Entscheidung; Code: `PoDelegateTool.PLAN_LOCATION` in `dispatch()`,
-  `hasPlan` mit `lineSeparator()`), Shell-Hooks als Web-Fabrik-Seam dokumentiert (Plugin verdrahtet
-  sie bewusst nicht).
-- R-PLN-8 gebaut (Paul-Punkt 1 + „kein Plan?" — Fehler erreichen Jon, nie den Agenten):
-  `ProjectPlanTool.answer(Supplier)` beantwortet jeden Port-Fehler einzeilig
-  (`StringUtil.exceptionChain`) an Agent **und** `onProblem`, Cancel wird durchgereicht;
-  `planImplemented`/`planPark` ohne Plan ebenso; `buildWithDev`/`reviewPlanAgent` laufen bei
-  Lesefehler ohne Inhalt weiter. Core-Suite 1758 Tests / 0 Failures, drei Mutationen rot belegt,
-  Lint 42 findings = Baseline; Plugin-Seite siehe Punkt 3 (493/493).
-- Mein Diff-Befund zu `planUpdate` war **falsch und zurückgenommen**: jedes Update-Werkzeug
-  (`diskEditFile:149`, `eclipseEditFile:137`, `diskReplaceLines:127`) gibt Voll-Inhalt, `SimpleDiff`
-  trimmt — in `plan-tool.md` R-PLN-1 festgehalten, damit niemand „zurückrepariert".
-- Skill-Buchung: `peon-build-test` um die `lintDocsAndTests`-Root-Falle ergänzt (falsche Roots =
-  ~800 Schein-Findings statt Baseline 42), Ledger-Zeilen in `.agents/skills/wiki/skill-impact.md`.
-- Nachlese mit Paul zu klären: `docs/open-points.md` „2026-12-05 — Nachlese Plan-Werkzeug".
+- Plan-Werkzeug im Core (`42befb95`) abgenommen, R-PLN-8 nachgebaut, Doku-Sweep
+  `overview.md` → `peon-plan/active-plan.md`, CHANGELOG-Schnitt `## [2.19.0] - 05.12.2026`,
+  Homepage auf den neuen Stand gebracht (Werkzeug-Tabelle mit „Wer", `planPark`, Archivpfad).
+  Paul hat Commits, Push und Tag freigegeben.
+- Gates bei Abnahme: Core 1758/1758 gestartet, 0 Failures · Plugin-Suite 493/493 ·
+  `lintDocsAndTests` 42 findings = Baseline · Root-Reaktor baut (`-DskipTests`).
+  Maßgeblich für den Release ist der CI-Lauf auf dem Tag (`xvfb-run -a mvn -B clean verify`).
+- PDE-Umgebung repariert: der Runtime-Workspace `…/.metadata/peon-test-ws` hielt `test_project` am
+  toten Pfad `/Users/sterlp/dev/workset/peon-ai/test_project` → 19 Suites mit 0 Tests. Wegschieben,
+  neu anlegen lassen, seither grün. Prozedur im Skill `peon-build-test`. Zwei meiner früheren
+  Vermutungen waren falsch und zurückgenommen (`junit-workspace`, „Launch gestorben").
 
 ## Nächste Schritte
 
-1. Commits auf `main` (Paul-Anweisung „alles in einem", **nicht gepusht**): `cebb01ba` (25 Dateien,
-   R-PLN-8 + Doku-Sweep + CHANGELOG) und `0b1b1190` (nur meine Rücknahme nach Pauls Gegenprobe).
-   Offen für Paul: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme), O-PLN-3 (Team
-   ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt); dazu die zwei
-   ❓ in `docs/open-points.md` (verlorene Recursive-Refresh-Assertion, Pfadformat im Werkzeug-Text).
-2. ✅ steht: Core 1758/0, Plugin-Suite zweimal 493/493 (11:59 und 12:29), Werkzeugzahl == `started`.
-3. PDE-Umgebung repariert (2026-12-05, Dev gemessen, ich verifiziert): meine frühere Vermutung
-   `junit-workspace` war falsch (Altbestand 16.11.). Runtime-Workspace war
-   `/Users/sterlp/eclipse-workspace/.metadata/peon-test-ws`, dort hing `test_project` per `.location`
-   am toten Pfad `/Users/sterlp/dev/workset/peon-ai/test_project` → 19 Suites mit 0 gestarteten
-   Tests. Der Workspace ist umgezogen und frisch neu angelegt (Backup danach gelöscht), seither
-   `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
-   **493/493, 0 Failures** in 28 s. Prozedur im Skill `peon-build-test`.
-   Nebenbefund als ❓ in `docs/open-points.md`: `eclipseRunJavaTests` druckt die Zahl der GESTARTETEN
-   Tests plus `Failures: 0` — im kaputten Lauf `Tests: 239 / Failures: 0`, während die History
-   `tests=493 started=239` sagte. Meine Deutung „Launch gestorben" ist zurückgenommen (Paul: die JVM
-   am Laufende zu beenden ist normal); bleibt die Frage, ob ein Teillauf als solcher genannt werden
-   muss — Kandidat R-TD-7.
-4. Erster Zyklus mit Skill-`score`: [`skill-evolution-loop.md`](../org.sterl.llmpeon.core/docs/skill-evolution-loop.md)
+1. CI-Lauf zu `2.19.0` beobachten; fällt er aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).
+2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
+   O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
+   ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
+   Werkzeug-Text, ❓ Teillauf-Disclosure `eclipseRunJavaTests` (Kandidat R-TD-7).
+3. Erster Zyklus mit Skill-`score`: [`skill-evolution-loop.md`](../org.sterl.llmpeon.core/docs/skill-evolution-loop.md)
    R3/R6 ❌ → ✅ erst danach. Vorher messen: unbekannter Frontmatter-Schlüssel `score` bricht weder
    Parser noch `skillList`.
-5. langchain4j 1.24.1 + MCP 1.24.1-beta34: IST `1.23.0` / `1.23.0-beta33`, Anker nur `pom.xml:14-15`;
+4. langchain4j 1.24.1 + MCP 1.24.1-beta34: IST `1.23.0` / `1.23.0-beta33`, Anker nur `pom.xml:14-15`;
    Target-Platform enthält langchain4j nicht. Erst Probe-Build: neue/umbenannte JARs in
    `org.sterl.llmpeon/lib/` müssen in `Bundle-ClassPath` + `build.properties`.
-6. ⏳ Command-Allowlist = eigener Zyklus →
+5. ⏳ Command-Allowlist = eigener Zyklus →
    [`shell-command-allowlist.md`](../org.sterl.llmpeon.core/docs/shell-command-allowlist.md) 🚧.
+6. Aufgeräumt ist freigeschaltet, aber nicht beauftragt: `PeonAiService.java` 767 Z. und
+   `PeonAiServiceTest.java` 2851 Z.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
 
@@ -72,6 +52,12 @@
 
 1. ❓ Altbestand Reparatur-Zyklus: Edit-Tool-Falle (upstream melden?), manuelle Nachweise.
 2. ❓ Status-Bug „waiting for AI... verschwindet bei File-Read" → erst messen.
+3. ❓ Body der built-in Agenten (Jon/Dev/Plan/Review) ist nicht überschreibbar — nur
+   `AGENTS-<agent>.md` als Zusatz. Eigene `AGENT.md` mit einem dieser Namen läuft ins Leere
+   (`AgentService.java:186-190` ersetzt den Prompt nur bei `CustomAgent`). Eigener Wunsch? → neues
+   Feature, nicht dieser Release.
+4. ❓ Repo-Hygiene: ein Tag namens `push` und `dev-challenge-MockLlmServer` laufen im Repo mit
+   herum; löschen wäre History-Pflege, nicht meine Entscheidung.
 
 ## Beobachtete Tool-Probleme
 

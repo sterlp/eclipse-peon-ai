@@ -7,6 +7,11 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ## [Unreleased]
 
+## [2.19.0] - 05.12.2026
+
+> Covers everything since `2.17.3`: the tags `2.17.4`–`2.18.1` were cut without their own section, so
+> their changes are listed here too.
+
 ### Added
 
 - **One plan, one place, owned by the core.** The plan tools — `planRead`, `planSave`, `planUpdate`,
