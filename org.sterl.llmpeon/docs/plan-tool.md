@@ -4,10 +4,10 @@ idPrefix: PT
 
 # Plan im Eclipse-Workspace
 
-> **Status:** ✅ done (Umbau auf das Core-Werkzeug 2026-12-05; die Plugin-OSGi-Tests nach dem Umbau
-> stehen aus) · **Technische Heimat:** `org.sterl.llmpeon`, `parts/tools/PlanFileView`,
+> **Status:** ✅ done (Umbau auf das Core-Werkzeug 2026-12-05; die Plugin-OSGi-Tests sind am selben
+> Tag gefahren, `UC-PT-2a/3/4/5/6/8` belegt) · **Technische Heimat:** `org.sterl.llmpeon`, `parts/tools/PlanFileView`,
 > `parts/ai/component/PlanWorkspaceListener` · Werkzeug, Ablage und Archiv:
-> [Plan-Werkzeug im Core](../../org.sterl.llmpeon.core/docs/plan-tool.md) (R-PLN-1..7)
+> [Plan-Werkzeug im Core](../../org.sterl.llmpeon.core/docs/plan-tool.md) (R-PLN-1..8)
 
 ## Ziel
 

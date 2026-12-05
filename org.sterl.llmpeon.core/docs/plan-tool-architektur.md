@@ -1,6 +1,6 @@
 # Plan-Werkzeug — Architektur
 
-> **Status:** ❌ · **Fachdoc:** [plan-tool.md](plan-tool.md) · Technische Heimat:
+> **Status:** ✅ done (gebaut + reviewed 2026-12-05) · **Fachdoc:** [plan-tool.md](plan-tool.md) · Technische Heimat:
 > `org.sterl.llmpeon.plan` (neu) · Delegation: `org.sterl.llmpeon.poagent.tools.PoDelegateTool` ·
 > Pfade: `org.sterl.llmpeon.prompt.PeonPaths`
 

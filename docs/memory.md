@@ -2,27 +2,51 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-11-30
+## Stand 2026-12-05
 
-- Prompt-Runde 3 abgeschlossen (Jon-Prompts 379 Zeilen: `po.md` 90 · `doc-method.md` 143 ·
-  `po-delegation.md` 147). Neu: Skill-`score` je Skill + höchstens ein neuer Skill je Zyklus (auch
-  im globalen Skill `~/.agents/skills/skill-evolution`, optional), ein Plan je Feature/Bereich mit
-  Freigabe je Inkrement, Rolle-Kopf = Golden Record + Verantwortung gegenüber dem User.
-- Prompt-Tests prüfen nur Einsatz und kein offenes `${…}`, kein Wortlaut-Pin — Regel in
-  [`system-prompts.md`](../org.sterl.llmpeon.core/docs/system-prompts.md). Vorschläge stehen in
-  `proposals/`, nie in `docs/`.
+- Review zu `42befb95` (Plan-Werkzeug im Core) abgenommen. Im Working Tree, **uncommitted**:
+  Doku-Sweep `overview.md` → `peon-plan/active-plan.md` (`po-agent-jon.md`, `user-context.md`,
+  `system-prompts.md`, `plan-dev-agent-design.md`, `agent-tool-filter.md`, `adr/0024`,
+  `agent-contract-proposals.md`, `open-points.md`), CHANGELOG-Einträge für den ganzen Commit,
+  Arch-Doc-Status ✅, R-PLN-5 um Custom Agents ergänzt, R-PLN-6 = **Inhalt mit dem Auftrag, Pfad als
+  standing order** (Paul-Entscheidung; Code: `PoDelegateTool.PLAN_LOCATION` in `dispatch()`,
+  `hasPlan` mit `lineSeparator()`), Shell-Hooks als Web-Fabrik-Seam dokumentiert (Plugin verdrahtet
+  sie bewusst nicht).
+- R-PLN-8 gebaut (Paul-Punkt 1 + „kein Plan?" — Fehler erreichen Jon, nie den Agenten):
+  `ProjectPlanTool.answer(Supplier)` beantwortet jeden Port-Fehler einzeilig
+  (`StringUtil.exceptionChain`) an Agent **und** `onProblem`, Cancel wird durchgereicht;
+  `planImplemented`/`planPark` ohne Plan ebenso; `buildWithDev`/`reviewPlanAgent` laufen bei
+  Lesefehler ohne Inhalt weiter. Core-Suite 1758 Tests / 0 Failures, drei Mutationen rot belegt,
+  Lint 42 findings = Baseline; Plugin-Seite siehe Punkt 3 (493/493).
+- Mein Diff-Befund zu `planUpdate` war **falsch und zurückgenommen**: jedes Update-Werkzeug
+  (`diskEditFile:149`, `eclipseEditFile:137`, `diskReplaceLines:127`) gibt Voll-Inhalt, `SimpleDiff`
+  trimmt — in `plan-tool.md` R-PLN-1 festgehalten, damit niemand „zurückrepariert".
+- Skill-Buchung: `peon-build-test` um die `lintDocsAndTests`-Root-Falle ergänzt (falsche Roots =
+  ~800 Schein-Findings statt Baseline 42), Ledger-Zeilen in `.agents/skills/wiki/skill-impact.md`.
+- Nachlese mit Paul zu klären: `docs/open-points.md` „2026-12-05 — Nachlese Plan-Werkzeug".
 
 ## Nächste Schritte
 
-1. Erster Zyklus mit Skill-`score`: [`skill-evolution-loop.md`](../org.sterl.llmpeon.core/docs/skill-evolution-loop.md)
+1. Paul: ✅ halte ich für belegt — Core 1758/0 + Plugin-Suite 493/493, 0 Failures (siehe Punkt 3).
+   Gegenprobe seinerseits gern, sonst ist das Thema durch.
+2. Paul: Commit des Working Trees (22 Dateien, Docs + Code + Skills, `peon-plan/` ist leer) —
+   Branch-Name? Ein Commit oder zwei (Docs / Code)?
+3. PDE-Umgebung repariert (2026-12-05, Dev gemessen, ich verifiziert): meine frühere Vermutung
+   `junit-workspace` war falsch (Altbestand 16.11.). Runtime-Workspace war
+   `/Users/sterlp/eclipse-workspace/.metadata/peon-test-ws`, dort hing `test_project` per `.location`
+   am toten Pfad `/Users/sterlp/dev/workset/peon-ai/test_project` → 19 Suites mit 0 gestarteten
+   Tests. Der Workspace ist umgezogen und frisch neu angelegt (Backup danach gelöscht), seither
+   `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
+   **493/493, 0 Failures** in 28 s. Prozedur im Skill `peon-build-test`.
+   Nebenbefund als ❓ in `docs/open-points.md`: `eclipseRunJavaTests` meldet bei gestorbenem Launch
+   `Tests: 239 / Failures: 0` (History: `tests=493 started=239`) — Regel-Kandidat R-TD-7.
+4. Erster Zyklus mit Skill-`score`: [`skill-evolution-loop.md`](../org.sterl.llmpeon.core/docs/skill-evolution-loop.md)
    R3/R6 ❌ → ✅ erst danach. Vorher messen: unbekannter Frontmatter-Schlüssel `score` bricht weder
-   Parser noch `skillList` (`buildShortInfo` zeigt nur name/description/source).
-2. langchain4j 1.24.1 + MCP 1.24.1-beta34: IST `1.23.0` / `1.23.0-beta33`, Anker nur `pom.xml:14-15`;
+   Parser noch `skillList`.
+5. langchain4j 1.24.1 + MCP 1.24.1-beta34: IST `1.23.0` / `1.23.0-beta33`, Anker nur `pom.xml:14-15`;
    Target-Platform enthält langchain4j nicht. Erst Probe-Build: neue/umbenannte JARs in
    `org.sterl.llmpeon/lib/` müssen in `Bundle-ClassPath` + `build.properties`.
-3. ❓ Paul: PDE-Umgebung — `/Users/sterlp/junit-workspace/test_project` fehlt, `.location` zeigt
-   noch darauf → Live-PDE-Launch startet 0 Tests.
-4. ⏳ Command-Allowlist = eigener Zyklus →
+6. ⏳ Command-Allowlist = eigener Zyklus →
    [`shell-command-allowlist.md`](../org.sterl.llmpeon.core/docs/shell-command-allowlist.md) 🚧.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
@@ -47,6 +71,10 @@
 ## Beobachtete Tool-Probleme
 
 - `editFile` ersetzt ALLE Treffer → Anker vorher per Grep auf Eindeutigkeit prüfen, danach Zähl-Check.
+  Neu (2026-12-05, selbst ausgelöst): `editFile` verschluckt den **alten** Text, wenn die neue
+  Zeichenkette mit dem Anker endet und der folgende Block neu beginnt — hier verschwand der
+  Fetteinleiter `**2026-10-17 …**` in `shell-tool.md`, gemeldet als „replaced 1 occurrence".
+  Regel bleibt: Bereich zurücklesen, nicht nur die Meldung glauben.
 - Ungeklärt: Insert-Meldung „newContent required" am Dateiende, ReplaceLines „fügt ein" — erst messen.
 - PDE-Messgrößen stehen im Skill `peon-build-test`.
 
@@ -55,7 +83,7 @@
 - Voll-Lint: ~260 `VERWAIST` R-*-Marker (Linter kennt R-Definitionen nicht), `DOPPELT_DEFINIERT`/
   `PRAEFIX_*` in tool-confirmation, default-inheritance/model-config-widget, compact-architektur;
   `UNBELEGT` UC-BAP-1…5, UC-CT-3/5; `UC_OHNE_REGEL` UC-WPV-1…4. Kandidat für einen Lint-Aufräumzyklus.
-- `ZU_LANG`: `docs-linter.md` 1129 Z. · `po-agent-jon.md` 1004 Z. — Split bei Gelegenheit fragen.
+- `ZU_LANG`: `docs-linter.md` 1129 Z. · `po-agent-jon.md` ~1008 Z. — Split bei Gelegenheit fragen.
 
 ## Backlog (nicht gestartet)
 
@@ -79,7 +107,8 @@
   sieht nur die Abschnittsüberschriften.
 - Prompts laden einmal pro JVM-Start (`AiPoAgent.java:45-50`) → wirken erst nach Neustart; die
   Live-PDE-Instanz braucht zusätzlich `mvn package` (`org.sterl.llmpeon/lib/llmpeon-core.jar`).
-- AI Factory lebt im eigenen Projekt `/aifactory-parent`; Verweise stehen hier nur als Text.
+- AI Factory lebt im eigenen Projekt `/aifactory-parent`; Verweise stehen hier nur als Text (Refekte
+  `aifactory/…` sind seit 2026-12-05 berichtigt).
 - Commit: explizite Pfadliste, kein `Co-Authored-By`/KI-Autor; Pauls WIP nie (`AGENTS*.md` Root,
   `README.md`, `ai-e2e-test/**`, `bugs/**`, `homepage/**` nur auf Ansage); `peon-plan/**` nach dem
   Zyklus leer.

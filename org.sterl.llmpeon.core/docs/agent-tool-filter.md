@@ -54,7 +54,7 @@ dort leben die neuen Regeln R-ATC-1…, dieser Doc bleibt Owner des Mechanismus 
 
 - Der `SearchAgentTool`-Filter schließt `ProjectPlanTool` aus ([plan-tool.md](plan-tool.md) R-PLN-5). **Befund 2026-09-25:** Plan-Tools sind
   `isEditTool()==false` ("READ" markiert), schreiben aber real (`planSave`/`planUpdate` →
-  `peon-plan/overview.md`) — der SearchAgent sah bisher alle vier plan*-Methoden.
+  `peon-plan/active-plan.md`) — der SearchAgent sah bisher alle vier plan*-Methoden.
 - **Klarstellung (Paul, 2026-09-25, absichtlich):** `isEditTool=false` auf den Plan-Tools ist
   **Design, kein Label-Bug** — so fließen Plan und Review automatisch durch den
   `!isEditTool`-Filter, ohne einen Plan-Sonderfall. Die Alternative (PlanTools als Edit-Tools +

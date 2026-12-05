@@ -137,7 +137,7 @@ dieser Reihenfolge:
 - `Files:` die Workspace-Pfade der vorhandenen Einstiegsdateien `pom.xml`, `package.json`,
   `AGENTS.md`, `docs/index.md` (je im Projekt-Root); eine fehlende Datei wird nicht genannt, fehlen
   alle, entfällt die Zeile
-- `Plan: /<Name>/peon-plan/overview.md`, nur wenn der Plan existiert — gleicher refreshter Stand wie
+- `Plan: /<Name>/peon-plan/active-plan.md`, nur wenn der Plan existiert — gleicher refreshter Stand wie
   die Plan-Query ([plan-tool.md](plan-tool.md) R-PT-3), also auch für einen nur auf der Platte
   geschriebenen Plan
 - die Verschachtelungs-Zeilen aus [workspace-nesting.md](workspace-nesting.md) R-WN-3 (unverändert)
@@ -156,18 +156,18 @@ Kontext-Blöcken.
 ```gherkin
 Given das Projekt "test_project" ist gewählt
   And im Projekt-Root existieren "pom.xml" und "AGENTS.md", aber nicht "docs/index.md"
-  And "peon-plan/overview.md" existiert nur auf der Platte
+  And "peon-plan/active-plan.md" existiert nur auf der Platte
 When ein Turn startet
 Then enthält die Projekt-Info die Zeile "Eclipse path: /test_project" mit dem Hinweis auf die eclipse*-Tools
   And die Zeile "Disk path:" mit dem Hinweis, dass "/test_project/…" kein Plattenpfad ist
   And die Zeile "Files:" mit "/test_project/pom.xml" und "/test_project/AGENTS.md", ohne "docs/index.md"
-  And die Zeile "Plan: /test_project/peon-plan/overview.md"
+  And die Zeile "Plan: /test_project/peon-plan/active-plan.md"
   And es gibt kein eigenes ContextItem "Plan reference"
 ```
 
 ```gherkin
 Given das Projekt "test_project" ist gewählt
-  And "peon-plan/overview.md" existiert nicht
+  And "peon-plan/active-plan.md" existiert nicht
 When ein Turn startet
 Then enthält die Projekt-Info keine Zeile "Plan:"
 ```

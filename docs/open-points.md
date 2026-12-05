@@ -3,12 +3,44 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-05 — Nachlese Plan-Werkzeug (Jon, Review zu 42befb95)
+
+- 🔒 **✅ ohne Testlauf** → erledigt (2026-12-05, gemessen): der PDE-Launch fährt sehr wohl. Der
+  Runtime-Workspace `…/.metadata/peon-test-ws` hielt `test_project` auf einem toten Repo-Pfad, deshalb
+  starteten die workspace-abhängigen Suites mit 0 Tests. Nach dem Umlegen des Workspaces:
+  `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
+  **493/493, 0 Failures** (History-XML, nicht Tool-Meldung). ✅ bleibt. Prozedur steht im Skill
+  `peon-build-test`.
+- 🔒 **Plan-Lesefehler wirft** → entschieden (Paul 2026-12-05): Regel R-PLN-8, im Bau.
+- 🔒 **Diff-Körnigkeit beim Plan-Schreiben** → **Befund war falsch**, daher kein Punkt: `planSave` und
+  `planUpdate` melden wie jedes andere Update-Werkzeug alte und neue Voll-Inhalte, `SimpleDiff`
+  kürzt auf die Changed-Region und kappt bei 500 Zeilen (file-update-diff.md R-SD-2). Der Chat zeigt
+  also bereits das kleine Diff. Zur Sicherheit als Regel festgehalten (plan-tool.md R-PLN-1), damit
+  niemand es „zurückrepariert".
+- ❓ **Eine Plugin-Assertion aus `PlanToolTest` ohne Nachfolger:** Archivieren refresht den Plan-Ordner
+  rekursiv. War 2026-10-24 hart erkämpft (T-8/T-8b). Nachbau im nächsten Plugin-Zyklus mit Testlauf.
+  (Die zweite — Move-Fehler nennt Pfad und Grund — ist jetzt R-PLN-8 und im Bau.)
+- ❓ **Pfad-Format im Werkzeug-Text:** `Saved peon-plan/active-plan.md` ist projektrelativ, alle
+  anderen Plugin-Werkzeuge und die Turn-Kontext-Zeile nennen `/projekt/…`. Ein Nutzer kann den Pfad
+  nicht direkt öffnen. Ziel: ein Format, Ortsfrage gehört zum Harness.
+- ❓ **`eclipseRunJavaTests` nennt einen Teillauf keinen Teillauf:** im kaputten Workspace-Lauf vom
+  2026-12-05 meldete das Werkzeug `Tests: 239, Skipped: 0, Failures: 0`, die JUnit-History zeigte
+  `tests="493" started="239"` — 254 Tests wurden nie gestartet, die Ausgabe sagt trotzdem „grün".
+  Warum die Suites nicht starteten ist geklärt (toter Fixture-Link, Punkt oben); offen ist nur, ob
+  der Ausgang „alles gelaufen" von „nur ein Teil gelaufen" unterscheiden muss. Das wäre die
+  Root-AGENTS-Regel „a tool must never lie about a limit" — eine nicht genannte Einschränkung.
+  Ziel: die Meldung nennt gestartet vs. erwartet. Heimat:
+  [`tool-time-disclosure.md`](../org.sterl.llmpeon.core/docs/tool-time-disclosure.md) bei R-TD-6
+  („Ein Ausgang, ein Suffix") als neuer R-TD-7. Der gesunde Lauf (22,9 s, alles grün) ist davon nicht
+  betroffen — Streitpunkt ist allein der defekte Fall.
+
+
 ## 2026-12-04 — Plan-Werkzeug im Core (Nachtzyklus, Jon)
 
 - ❓ **Übergröße im Plugin (Bestand):** `PeonAiService.java` 767 Z., `PeonAiServiceTest.java` 2851 Z.
   (Regel: >600 splitten, >1000 ist ein Bug). Das Plan-Werkzeug-Inkrement fasst beide nur an (Plan-Logik
-  raus) und splittet nicht, weil die OSGi-Tests hier nicht laufen — ein Split ohne Testlauf ist blind.
-  Eigener Plugin-Zyklus mit Testlauf in Eclipse.
+  raus) und splittet nicht — der Grund ist am 2026-12-05 weggefallen: die Plugin-Suite läuft wieder
+  (493/493, siehe Nachlese oben). Eigener Plugin-Zyklus damit frei schaltbar.
 
 ## 2026-11-29 — Prompt-Runde: Werkzeugvertrag in die Tool-Texte
 
@@ -27,7 +59,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `sklaven-kontext-plan.md` sagt, die Sklaven bekommen dieselben Static-Context-Infos. Ungeprüft
   ist, ob das nur für Preview-Instanzen gilt oder auch für die echten RAM-Sklaven.
 - ❓ **Disk-Plan-Testfixtures (Review P2, Bestand):** `AgentContextComponentTest`/`PeonAiServiceTest`
-  überschreiben ein vorhandenes `overview.md` und löschen es im `finally`; ein nicht leerer
+  überschreiben ein vorhandenes `active-plan.md` und löschen es im `finally`; ein nicht leerer
   `peon-plan`-Ordner lässt `Files.deleteIfExists(planDir)` werfen. Mini-Fix bei nächster Berührung.
 
 ## 2026-10-30 — Namensalignment-Nachzieh-Zyklus (Jon, Nachtzyklus)

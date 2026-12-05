@@ -9,6 +9,17 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Added
 
+- **One plan, one place, owned by the core.** The plan tools — `planRead`, `planSave`, `planUpdate`,
+  `hasPlan`, `planImplemented`, `planPark` — are one harness-neutral tool in `llmpeon-core` now, so the
+  Eclipse UI and any other harness hand work over the same file: the *active plan*
+  `peon-plan/active-plan.md`, finished and parked plans in `peon-plan/archive/<stamp>-done.md` and
+  `-parked.md`. No plan tool takes a path or a name any more, so a plan can no longer be filed where
+  nothing finds it again. `planPark` belongs to Jon alone: an interrupted plan leaves no second active
+  plan behind, and `hasPlan` names the active one plus every parked one, oldest first. The Eclipse
+  `PlanTool`/`PlanReadTool` are gone. A `peon-plan/overview.md` from before this change is read by no
+  tool — its content belongs in the active plan.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/plan-tool.md](org.sterl.llmpeon.core/docs/plan-tool.md)
+  R-PLN-1…5, [org.sterl.llmpeon/docs/plan-tool.md](org.sterl.llmpeon/docs/plan-tool.md))
 - **Memory tool and guideline for the Core.** `MemoryTool`, `MemoryContextItem`, `MemoryStore` port, and
   `MemoryChange` operations — a shared memory model for agent guidelines, with capacity control,
   stale-target safety (revision-based), and round-scoped batching. The `ToolLoopRequest` now supports
@@ -20,6 +31,24 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Changed
 
+- **A build or review order carries the plan itself.** `buildWithDev` and `reviewPlanAgent` hand over
+  the active plan's *content* at the moment of the order instead of a path the team member then opens;
+  the `planPath` parameter is gone. What was approved is what gets built — the file cannot change
+  between the order and the read, and a team member's compaction cannot lose the thread.
+  (`llmpeon-core`, [org.sterl.llmpeon.core/docs/plan-tool.md](org.sterl.llmpeon.core/docs/plan-tool.md)
+  R-PLN-6)
+- **A parked plan stays until it is picked up again.** Jon parks the active plan, his Plan agent reads
+  the parked file with the harness's file reader and re-activates its content; the end-of-cycle cleanup
+  deletes completed plans (`*-done*.md`) and evidence only, never a parked one — that deletion is Jon's
+  after the resumption. (`llmpeon-core` prompts `po-delegation.md`, `planner.md`,
+  [org.sterl.llmpeon.core/docs/plan-tool.md](org.sterl.llmpeon.core/docs/plan-tool.md) R-PLN-3)
+- **The doc method says what counts as agreed.** Questions and lists are numbered, so an answer is a
+  number and nothing gets lost in "the second one". A line of a rule or a BDD is *in sync* when it is
+  the user's own wording or he confirmed it; anything the PO contributes himself — a condition, a
+  value, an edge case, a look — goes straight back for a one-line "meant this way?". Pure form
+  (formatting, wording, splitting) stays free. And an existing file is changed with an edit tool: never
+  the shell, never a full rewrite — otherwise the change cannot be followed while it happens.
+  (`llmpeon-core` prompt `doc-method.md`)
 - **The delegation contract moved to the tools.** What `planWithPlanAgent`, `askDev`, `buildWithDev`
   and `reviewPlanAgent` are allowed to write, and what a review verdict means, now reads out of the
   tool descriptions themselves — the rule sits with the tool, so whoever is handed that tool holds
@@ -76,6 +105,19 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Fixed
 
+- **A file that is not a picture no longer poisons the conversation.** The read-picture tools check the
+  content's signature — PNG, JPEG, GIF or WEBP — against its extension before attaching anything: an
+  empty file, a text result or a wrong extension is refused with the path named, and no image enters the
+  agent's memory. A one-byte `.png` used to fail *every* following request with a 400 until the next
+  compaction; declining honestly is far cheaper than a poisoned memory. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/read-picture-tool.md](org.sterl.llmpeon.core/docs/read-picture-tool.md)
+  R-RP-8, UC-RP-9)
+- **A rejected request is not retried.** HTTP 400, 401, 403, 404 or 422 — directly or as the cause
+  inside the exception chain — now fails at once: no retry credit spent, no waiting message, because
+  the same request will be rejected again. 408, 429, every 5xx, network errors and anything without a
+  recognisable status keep retrying as before. `Could not process image` used to sit in the wait loop
+  with a backoff that grew on a mistake no retry can fix. (`llmpeon-core`,
+  [org.sterl.llmpeon.core/docs/agents-retry.md](org.sterl.llmpeon.core/docs/agents-retry.md) 1c)
 - **The shell tells you how long it ran — on every exit.** A denied confirmation, an I/O error and an
   interrupted command now carry the `(duration, time)` suffix just like success and timeout did; on
   the interrupt the duration used to reach the log line only, not the answer the model reads. The

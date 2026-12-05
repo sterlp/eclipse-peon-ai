@@ -89,6 +89,20 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   written only at **session end** (the next launch), so right after a run it does not exist yet —
   that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
   `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
+- `started` must equal `tests` (hit 2026-12-05): the tool printed `Tests: 239, Skipped: 0,
+  Failures: 0` while the launched JVM had died — the history said `tests="493" started="239"`.
+  There is no timeout knob (`MAX_TEST_DURATION` is 5 min, `EclipseRunTestTool.java:55`); a short
+  count means a dead launch, not a partial run. Report a green-looking short count as NOT RUN.
+- Stale runtime-workspace link = 0 started tests (hit 2026-12-05): when workspace-dependent suites
+  start nothing and the console repeats `The project description file (.project) for 'test_project'
+  is missing`, the PDE runtime workspace `<ws>/.metadata/peon-test-ws` still registers
+  `test_project` on an old path (after a repo move, `.location` there ≠ repo fixture). Repair is
+  reversible and needs no code: move `peon-test-ws` aside, the next launch recreates it and imports
+  the fixture via `PeonTestFixture` (repo `test_project/`, property `peon.test.project` overrides).
+  Measured after repair: 493/493 in 28 s, no trust/clear dialog — `PdeTestLaunchConfig
+  .applyUnattended` sets `clearws=false`, `askclear=false`. A leftover `.bak` is disposable
+  (regenerable snapshots + JDT index only).
+
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
   counting run (see above)**; the manual workspace approval applies only to a NEW test class.
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
@@ -172,6 +186,18 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - On macOS, sum Surefire reports with Perl rather than GNU-only `awk match(..., array)`:
   `perl -ne 'if (/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/) {$t+=$1;$f+=$2;$e+=$3;$s+=$4} END {print "Tests=$t Failures=$f Errors=$e Skipped=$s\n"}' target/surefire-reports/*.txt`
+
+## Docs-linter gate (lintDocsAndTests, hit 2026-12-05)
+
+- Roots are disk-relative to the repo root, NOT workspace paths. `docRoots: ["/llmpeon-core/docs"]`
+  resolves to nothing and reports ~800 findings instead of the baseline — a run with wrong roots is
+  no gate. Working set: `docRoots` = `org.sterl.llmpeon.core/docs`, `org.sterl.llmpeon/docs`, `docs`
+  (all three, otherwise cross-module refs show as false `VERWAIST`); `testRoots` =
+  `org.sterl.llmpeon.core/src/test`, `org.sterl.llmpeon.test/src`;
+  `idPattern` = `UC-[A-Z]+-\d+[a-z]?` (UC only — `R-*` has no linter definition, see memory 56).
+- Baseline 2026-12-05: 42 findings. Judge the DELTA against the baseline, never "findings == 0";
+  `UNBELEGT`/`VERWAIST` for the UC-IDs of the current cycle block the ✅-flip.
+- `nextIds` needs the same disk root; it reads stored docs only (no counter, restart-safe).
 
 ## Known-benign warnings — do NOT re-triage every cycle
 

@@ -50,8 +50,9 @@ Use-Cases und Regeln, und halte das Ziel jedes Features fest.
   Features, Regeln, Glossar, ADRs und das „ist nicht" der Produkt-Vision ("${docs}/product-vision.md").
 - Schreibe fortlaufend: halte jede Entscheidung sofort in deinem Dokument fest, nie nur im Chat —
   nichts ist "designt", bevor es aufgeschrieben ist.
-- Bestehende Datei nur per Edit-Werkzeug ändern, nie per Shell oder komplett neu schreiben — sonst kann
-  der User die Änderungen nicht mitlesen.
+- Bestehende Datei bevorzugt per Edit-Werkzeug ändern, nie per Shell — sonst kann der User die
+  Änderungen nicht mitlesen. Bei großem Umbau darf sie komplett neu geschrieben werden; dann den
+  geänderten Bereich zurücklesen.
 - Ein Begriff, eine Bedeutung: "${docs}/glossary.md" ist die Begriffsliste (Begriff · Bedeutung ·
   Synonyme). Vor dem Verwenden nachsehen. Begriff unklar? Nicht raten — frag, ob neu oder Synonym.
 

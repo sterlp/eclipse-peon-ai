@@ -79,10 +79,10 @@ Agenten-Liste ([R-AT-4](agents-tool.md)) und ist keine Fähigkeit des Agenten.
 
 ### Wie (a) und (b) gelöst sind
 
-* **(a) `planPath`:** Jon ruft `setStandingOrder("planPath", "peon-plan/overview.md")` **an Dev und
-  an Review**. Damit ist „geteilt" kein Mechanismus mehr, sondern eine Tatsache: beide tragen
-  dieselbe Anweisung. Sie überlebt ihre Compaction, weil Standing Orders das tun. Kein Revisions-
-  Zähler, kein Konflikt — es gibt keinen zweiten Schreiber.
+* **(a) `planPath`:** **entschieden und gebaut (2026-12-05), anders als hier skizziert** — der Plan ist
+  ein fester Ort im Core ([plan-tool.md](plan-tool.md) R-PLN-1/R-PLN-6): der *Inhalt* reist mit dem
+  Bau-/Prüf-Auftrag, der *Pfad* steht als standing order bei und überlebt die Compaction. Ein
+  `setStandingOrder("planPath", …)`-Aufruf durch Jon ist nicht nötig.
 * **(b) Schleifen-Anweisungen:** Dieselbe Mechanik, anderer Key. `setStandingOrder("assignment",
   "<Bauschleife>")`. **Wichtiger Nebeneffekt:** der Text steht dann einmal dort, wo er befolgt wird,
   statt im `@Tool`-Text des Aufrufers — wo er heute jeden Turn im Prompt des *Aufrufers* Tokens

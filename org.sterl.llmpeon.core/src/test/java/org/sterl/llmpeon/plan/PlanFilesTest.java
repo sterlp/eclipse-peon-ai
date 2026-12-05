@@ -26,7 +26,8 @@ class PlanFilesTest {
         assertThat(tool.planSave("# Plan A")).isEqualTo("Saved peon-plan/active-plan.md");
         assertThat(Files.readString(root.resolve("peon-plan/active-plan.md"))).isEqualTo("# Plan A");
         assertThat(tool.planRead()).isEqualTo("# Plan A");
-        assertThatIllegalArgumentException().isThrownBy(() -> tool.planSave("  "));
+        // R-PLN-8: the blank refusal is the port's — the tool answers it (ProjectPlanToolTest)
+        assertThatIllegalArgumentException().isThrownBy(() -> files().save("  "));
         assertThat(Files.readString(root.resolve("peon-plan/active-plan.md"))).isEqualTo("# Plan A");
     }
 
@@ -84,15 +85,17 @@ class PlanFilesTest {
         assertThat(root.resolve("peon-plan/active-plan.md")).doesNotExist();
     }
 
+    /**
+     * R-PLN-8 splits the responsibility: the port still throws, the tool answers — so this test is
+     * the port half only. The tool half is
+     * {@code ProjectPlanToolTest.noProjectIsAnsweredByEveryTool}.
+     */
     @Test
     void noProjectIsNamedAsTheReason() {
         var files = new PlanFiles(() -> null, CLOCK, PlanListener.NONE);
-        var tool = new ProjectPlanTool(files);
         var cwd = Path.of("peon-plan");
         boolean existed = Files.exists(cwd);
-        List<Runnable> operations = List.of(tool::planRead, () -> tool.planSave("# Plan"),
-                () -> tool.planUpdate("Plan", "new"), tool::hasPlan, tool::planImplemented, tool::planPark,
-                files::active, files::parked);
+        List<Runnable> operations = List.of(files::active, files::parked);
         for (var operation : operations) {
             assertThatIllegalArgumentException().isThrownBy(operation::run).withMessage(PlanFiles.NO_PROJECT);
         }

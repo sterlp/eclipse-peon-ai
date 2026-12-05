@@ -5,6 +5,10 @@ schreiben aber immer über die Read-/Write-Tools (**R6**). Output-Kontrolle (Cha
 das Tool selbst, nicht Shell-Pipes (`| tail`, `| grep` im Command sind die Umwege, die bei Timeout den
 Buffer verlieren).
 
+**Harness-Seam (2026-12-05):** `setEnvironmentCustomizer` und `setOutputFilter` verdrahtet das
+Eclipse-Plugin bewusst nicht — sie sind für die Web-Fabrik (eigene Umgebung, eigener Redaktor). Kein
+Agent im Plugin setzt sie; sie sind kein toter Code, den man entfernen darf.
+
 **2026-10-17 (Output-Trim-Service Slice 1):** `tailLines` → `maxChars` (Clean Break), Kürzung
 über die geteilte Komponente `OutputTrim` (core/shared) — Details:
 [output-trim-service.md](output-trim-service.md).

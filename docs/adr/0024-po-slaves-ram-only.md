@@ -23,8 +23,9 @@ Naively giving Plan and Dev the same treatment raises two problems:
 - **Slaves** are built with the **2-arg** `AiPlanAgent` / `AiDevAgent` constructor: a plain in-memory
   `ThreadSafeMemory`, **no** `FileAgentHistoryStore`, **no JSONL / no JSON of any kind**. They are lazy
   persistent singletons **in RAM** for the duration of a Jon session and reset on app restart.
-- The **durable handoff artefact is the plan file** `peon-plan/overview.md` (written by Plan's
-  `PlanTool`). Jon reviews it and passes its **path** to Dev. Because the durable state lives in the file
+- The **durable handoff artefact is the active plan** `peon-plan/active-plan.md` (written by Plan's
+  `ProjectPlanTool`). Jon reviews it; its **content** rides with the build order, its **path** stays in
+  the team's standing orders. Because the durable state lives in the file
   plus Jon's own persisted memory, losing their RAM context on restart is recoverable: Jon
   re-dispatches from the plan file.
 

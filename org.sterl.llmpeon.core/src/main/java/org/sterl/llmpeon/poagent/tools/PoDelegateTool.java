@@ -1,8 +1,10 @@
 package org.sterl.llmpeon.poagent.tools;
 
+import java.io.UncheckedIOException;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 
@@ -55,6 +57,16 @@ public class PoDelegateTool extends AbstractTool {
      */
     private static final String PLAN_WRITE_LOOP = PeonPaths
             .resolve(PromptLoader.load("plan-write-loop.md"));
+
+    /**
+     * R-PLN-6 (org.sterl.llmpeon.core/docs/plan-tool.md): the plan's place is a standing order of
+     * every delegation — the plan's content travels only with a build or review order, the
+     * location always, so a compact cannot lose it. Derived from the constant, never from the file
+     * system: it stays correct without an active plan and without a selected project (R-PLN-1 — the
+     * location is information, not a tool parameter).
+     */
+    private static final ContextItem PLAN_LOCATION = new SimpleContextItem("Active plan",
+            "The active plan lives at " + PlanFiles.ACTIVE_PLAN + " — read it with planRead.");
 
     /**
      * Paul: the slaves compact at 70 % of the shared budget — before a new task lands, so the
@@ -118,8 +130,7 @@ public class PoDelegateTool extends AbstractTool {
                   + "Name the feature-doc paths too: he compares plan, code and docs and reports deviations with a verdict (ACCEPTED/CONCERNS/REJECTED) without fixing anything.")
     public String reviewPlanAgent(@P(name = "prompt") String prompt) {
         var orders = new LinkedList<>(ordersFor.apply(review));
-        planFiles.active().filter(StringUtil::hasValue)
-                .ifPresent(content -> orders.add(new SimpleContextItem("Plan to review", content)));
+        activePlanContent().ifPresent(content -> orders.add(new SimpleContextItem("Plan to review", content)));
         return dispatch(review, prompt, orders);
     }
 
@@ -143,7 +154,7 @@ public class PoDelegateTool extends AbstractTool {
             value = "Have your Dev team member implement the released plan, increment by increment — only what you released, never more or less. The current active plan's content travels with the order. Returns the team member's reply.")
     public String buildWithDev(@P(name = "prompt") String prompt) {
         var orders = new LinkedList<>(ordersFor.apply(dev));
-        planFiles.active().filter(StringUtil::hasValue).ifPresent(content -> {
+        activePlanContent().ifPresent(content -> {
             orders.add(new SimpleContextItem("Released plan", content));
             orders.add(new SimpleContextItem("Reading dev loop instructions", DEV_BUILD_LOOP));
         });
@@ -198,10 +209,26 @@ public class PoDelegateTool extends AbstractTool {
         return dev;
     }
 
+    /**
+     * R-PLN-8 (org.sterl.llmpeon.core/docs/plan-tool.md): an unreadable plan must not stop the
+     * delegation — the order travels without content, and the reason is reported once. Only a read
+     * failure is caught here: without a selected project the delegation does not start, as before.
+     */
+    private Optional<String> activePlanContent() {
+        try {
+            return planFiles.active().filter(StringUtil::hasValue);
+        } catch (UncheckedIOException e) {
+            onProblem(StringUtil.exceptionChain(e));
+            return Optional.empty();
+        }
+    }
+
     private String dispatch(AiAgent target, String prompt,
             List<ContextItem> orders) {
         ArgsUtil.requireNonBlank(prompt, "prompt");
-        target.setTurnContextSupplier(() -> orders);
+        var standingOrders = new LinkedList<>(orders);
+        standingOrders.add(PLAN_LOCATION);
+        target.setTurnContextSupplier(() -> standingOrders);
         compactSlaveBeforeDelegation(target);
 
         // TODO custom style for the UI as agent message ...

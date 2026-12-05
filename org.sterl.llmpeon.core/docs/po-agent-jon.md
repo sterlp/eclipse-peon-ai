@@ -144,7 +144,8 @@ result** — verbatim back to Jon.
 - `talkPlan(prompt)` → ask Plan a question / discuss an approach; **no plan is
   written**.
 - `planWithPlanAgent(prompt)` → have Plan **write/refine** the plan into
-  `peon-plan/overview.md`. Injects the `plan-write-loop.txt` one-shot standing order (own the plan file,
+  the **active plan** `peon-plan/active-plan.md` ([plan-tool.md](plan-tool.md) R-PLN-1). Injects the
+  `plan-write-loop.txt` one-shot standing order (own the plan file,
   slice into small green increments, plan continuously, ask one question when unclear — never guess).
 - `askDev(prompt)` → ask Dev a question about the code / its progress; **nothing is
   built**.
@@ -187,7 +188,7 @@ reconsidered.)*
 
 Lifecycle: **one** Plan and **one** Dev slave per Jon session, created **eagerly** on Jon activation and kept alive **in RAM** so their context carries across calls. On app
 restart Plan and Dev reset — which is fine, because the **durable handoff is the plan file**
-(`peon-plan/overview.md`), plus Jon's own persisted state; the slave's memory only holds transient
+(`peon-plan/active-plan.md`), plus Jon's own persisted state; the slave's memory only holds transient
 reasoning. This supersedes R9's earlier “distinct history files” idea: **no history file at all** for
 slaves, so the shared-`NAME` clobber concern disappears by construction.
 
@@ -204,7 +205,7 @@ GIVEN Jon calls the same slave twice in one session
 THEN the second call sees the context of the first (persistent-in-RAM singleton)
 
 GIVEN the slave memory holds transient reasoning
-THEN the durable plan handoff is the file peon-plan/overview.md, not the slave's memory
+THEN the durable plan handoff is the file peon-plan/active-plan.md, not the slave's memory
 ```
 
 ### I2.3: Delegation guidance — a temporary appended system block ✅
@@ -224,15 +225,16 @@ This is also where Jon is told to **delegate the unloved plan/dev work** rather 
 **Prompt-Behaviour — kein BDD hier:** die Done-/Re-Ask-Disziplin steuert `po-delegation.txt`
 (Content im Repo, siehe Prompts).
 
-### I2.4: Plan → review → path handoff to Dev ✅
+### I2.4: Plan → sign-off → build: content rides, path stays ✅
 Happy-path flow, chat-driven end to end:
 
 1. Jon asks Plan for a plan via `planWithPlanAgent`; Plan writes it to
-   `peon-plan/overview.md` through its own `PlanTool` (unchanged).
+   the active plan `peon-plan/active-plan.md` through the core `ProjectPlanTool`.
 2. Jon **reads and reviews** the plan (via his read tools) and, if unhappy, sends change requests back
    via `planWithPlanAgent` (or clarifies via `talkPlan`).
-3. Once satisfied — his **sign-off** — Jon hands the **plan path** (`peon-plan/overview.md`) to Dev
-   via `buildWithDev` — the durable artefact is the file, so the path is all Dev needs.
+3. Once satisfied — his **sign-off** — Jon releases the build via `buildWithDev`: the active plan's
+   **content** rides with the order, its **path** stays in Dev's standing orders
+   ([plan-tool.md](plan-tool.md) R-PLN-6) so it survives his compaction.
 
 Flow order is **plan → sign-off → build → review → retro** (see the appended delegation playbook, I2.3).
 Three refinements over the earlier sketch:
@@ -285,29 +287,30 @@ THEN the shared memory content is injected into that slave's standing orders (re
 AND the slave's effective tool set does NOT include the memory-write tool (no write)
 ```
 
-### I2.6: Jon reads plans (read-only) and hands the path to Dev ✅
+### I2.6: Jon reads plans (read-only); the path stays with the team ✅
 Jon **reviews** plans but never **writes** them — planning is delegated. He gets a **read-only** view
-onto `PlanTool`:
+onto `ProjectPlanTool` (core):
 
-- `hasPlan()` → returns the **path** (`peon-plan/overview.md`) if a saved plan exists, else states none
-  exists — so Jon can check for existing work before delegating.
+- `hasPlan()` → names the **active plan** (`peon-plan/active-plan.md`) and every **parked** plan,
+  oldest first, else states none exists — so Jon can check for existing work before delegating
+  ([plan-tool.md](plan-tool.md) R-PLN-4).
 - `planRead()` → returns the current plan's content.
-- `planImplemented()` → archives the plan (I2.7) — the only plan-mutating tool he gets.
+- `planImplemented()` → archives the plan (I2.7) — the only plan-mutating tool he gets, `planPark` aside.
 - He does **not** get `planSave` / `planUpdate` — those stay with Plan, Dev and Review.
 
-The path from `hasPlan` is exactly what Jon feeds to `buildWithDev(prompt, planPath)` (I2.1): it is set as
-a Dev standing order and is **sticky**, so it is re-injected on every later dispatch and survives
-Dev's compaction — the plan path is never lost mid-build.
+The path of the active plan is a standing order of every team member, so it is re-injected on every
+dispatch and survives Dev's compaction — the plan location is never lost mid-build, and no
+`planPath` parameter is needed ([plan-tool.md](plan-tool.md) R-PLN-6).
 
 **BDD:**
 ```
 GIVEN a saved plan exists
 WHEN Jon calls hasPlan
-THEN it returns the path peon-plan/overview.md (and planRead returns its content)
+THEN it returns the path peon-plan/active-plan.md plus every parked plan (and planRead returns its content)
 
-GIVEN Jon calls buildWithDev with a planPath
-THEN the plan path is set as the Dev slave's standing order
-AND a later prompt-only buildWithDev call still carries that plan path (sticky, survives compaction)
+GIVEN Jon calls buildWithDev
+THEN the active plan's content travels with the order
+AND the plan path stays in the Dev slave's standing order (survives compaction)
 ```
 
 ### I2.7: Jon archives the plan himself ✅
@@ -325,7 +328,7 @@ AND it contains neither planSave nor planUpdate
 
 GIVEN a saved plan exists
 WHEN Jon calls planImplemented
-THEN peon-plan/overview.md is moved to overview-done-<timestamp>.md and hasPlan reports no plan
+THEN peon-plan/active-plan.md is moved to peon-plan/archive/<timestamp>-done.md and hasPlan reports no plan
 ```
 
 ## Business Rules

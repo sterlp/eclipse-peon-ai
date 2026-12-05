@@ -24,7 +24,7 @@
 | [`default.md`](../src/main/resources/org/sterl/llmpeon/prompts/default.md) | alle | Fallback/System-Default | Basis-Prompt, wenn kein Agent-spezifischer Prompt gesetzt ist. |
 | [`compressor.md`](../src/main/resources/org/sterl/llmpeon/prompts/compressor.md) | intern (Compressor-LLM) | Context-Compression | Wird vom `CompactService` benutzt, um die Chat-History zusammenzukürzen (R-CC-x, ADR-0055/0056). |
 | [`dev-build-loop.md`](../src/main/resources/org/sterl/llmpeon/prompts/dev-build-loop.md) | Dev | Build-Loop-Verhalten | Steuert den iterativen Build/Verify-Zyklus (buildWithDev), inkl. Inkrement-Handling und planImplemented. |
-| [`plan-write-loop.md`](../src/main/resources/org/sterl/llmpeon/prompts/plan-write-loop.md) | Plan | Plan-Schreib-Loop | Steuert den iterativen Schreib-Zyklus von `peon-plan/overview.md` (planWithPlanAgent). |
+| [`plan-write-loop.md`](../src/main/resources/org/sterl/llmpeon/prompts/plan-write-loop.md) | Plan | Plan-Schreib-Loop | Steuert den iterativen Schreib-Zyklus des aktiven Plans `peon-plan/active-plan.md` (planWithPlanAgent, [plan-tool.md](plan-tool.md) R-PLN-1). |
 
 ## Tutorial- & Hilfs-Agenten
 
