@@ -56,7 +56,7 @@ Eclipse path: /my-project → eclipse* tools (all workspace files)
 Disk path: /Users/me/dev/my-project → only disk* and shell workDir; /my-project/… is NOT a disk path
 Natures:      java, maven
 Files: /my-project/pom.xml, /my-project/AGENTS.md
-Plan: /my-project/peon-plan/overview.md
+Plan: /my-project/peon-plan/active-plan.md
 ```
 
 If the two names **differ** — say the project is called `my-project` but lives in
