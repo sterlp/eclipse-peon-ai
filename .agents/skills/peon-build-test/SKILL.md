@@ -74,9 +74,9 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 ## Plugin tests (OSGi, JUnit 4)
 
-- `org.sterl.llmpeon.test` runs via the Eclipse test runner. A NEW test class needs the user's manual
-  workspace approval once and may time out if he is not watching → prefer running the whole plugin
-  test project, which is already approved.
+- Default is the WHOLE test project (`usePluginTest=true`, no `testClassName`). A NEW test class needs
+  Paul's one-time workspace approval and stalls if he is not watching, so picking classes is the slow
+  route — and never a counting run anyway (Paul 2026-12-05: immer alle Tests laufen lassen).
 - **`usePluginTest` is a real boolean (hit 2026-10-25):** `eclipseRunJavaTests` rejects the string
   `"True"` with "is not convertable to java.lang.Boolean" — pass `true`.
 - **`eclipseRunJavaTests` alone is NOT evidence (corrects the 2026-10-25 "trust-free single-class"

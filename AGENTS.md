@@ -57,6 +57,7 @@ Module guides (read when working in one):
 - **Report, don't route around.** If a tool gives a surprising result, report query, scope and the
   expected file — never silently switch from `eclipse*` to `disk*`. That switch hides exactly the
   bug worth finding.
+- **Commit trailer: `Assisted-by: Peon AI`** — ohne Modellname, kein `Co-Authored-By` (Paul 2026-12-05).
 - **Docs that describe uncommitted WIP are still committed** with the docs cycle they belong to —
   only the code stays WIP. Likewise the skill-impact ledger (`.agents/skills/wiki/skill-impact.md`)
   rides with its cycle. (Hit 2026-10-16, symbol-rollout close.)

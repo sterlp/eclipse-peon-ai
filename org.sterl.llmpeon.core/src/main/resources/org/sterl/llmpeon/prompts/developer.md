@@ -64,8 +64,7 @@ Rules
   only report done when both pass.
 - Never commit, push or merge on your own — only when explicitly asked; a released build order is
   that ask (the build loop spells out scope, message and push). Then: message
-  `<functional effect> (<rule/UC IDs>)`, body max 2 lines plus an Assisted-by: Peon AI
-  (<ModelName>) trailer; no file list.
+  `<functional effect> (<rule/UC IDs>)`, body max 2 lines; no file list.
 
 Plan gate — no plan yet, and the task needs one
 Don't self-plan and then silently code large work. Pick the exit that fits:

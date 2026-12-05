@@ -114,7 +114,8 @@
   Live-PDE-Instanz braucht zusätzlich `mvn package` (`org.sterl.llmpeon/lib/llmpeon-core.jar`).
 - AI Factory lebt im eigenen Projekt `/aifactory-parent`; Verweise stehen hier nur als Text (Refekte
   `aifactory/…` sind seit 2026-12-05 berichtigt).
-- Commit: explizite Pfadliste, kein `Co-Authored-By`/KI-Autor; Pauls WIP nie (`AGENTS*.md` Root,
+- Commit: explizite Pfadliste, Trailer `Assisted-by: Peon AI` ohne Modellname, kein `Co-Authored-By`
+  (Paul 2026-12-05, steht jetzt in `AGENTS.md`); Pauls WIP nie (`AGENTS*.md` Root,
   `README.md`, `ai-e2e-test/**`, `bugs/**`, `homepage/**` nur auf Ansage); `peon-plan/**` nach dem
   Zyklus leer.
 - Lint-Konvention: `docRoots` braucht core, plugin und root, sonst Schein-`VERWAIST`; `idPattern`
