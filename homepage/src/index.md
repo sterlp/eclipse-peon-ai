@@ -50,7 +50,7 @@ Install directly from Eclipse:
 
 ## Configuration
 
-After installation, configure the plugin via **Window > Preferences > AI Peon > Peon Configuration**:
+After installation, configure the plugin via **Window > Preferences > AI Peon > Peon configuration**:
 
 1. **Provider**: Select your LLM provider (Ollama, OpenAI, Anthropic, etc.)
 2. **Model**: Enter the model name (e.g., `qwen3.8-27b` for Ollama)

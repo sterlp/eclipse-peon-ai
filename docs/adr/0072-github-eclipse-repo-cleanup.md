@@ -17,4 +17,6 @@ open-points.md bzw. Backlog. Die Root-Datei wird gelöscht.
 - Kein Root-Mischdokument mehr; Rezepte leben in Skills (konsistent mit AGENTS-DEV).
 - Homepage-URL wird korrigiert (`https://peon-ai-4e.sterl.org/` statt GitHub-Repo-URL).
 - JAR-Signing + Auto-Create GitHub-Releases wandern als offene Punkte in `docs/open-points.md`.
-- p2-Pfad-Verifikation auf peon-ai-4e.sterl.org als Open Point.
+- Der p2-Pfad bleibt `https://sterlp.github.io/eclipse-peon-ai/` — die Update-Site deployt über
+  `release.yml` auf die GitHub-Pages dieses Repos; 2026-12-11 von Paul live geprüft. Die
+  Dokumentations-Seite läuft davon getrennt unter `peon-ai-4e.sterl.org`.

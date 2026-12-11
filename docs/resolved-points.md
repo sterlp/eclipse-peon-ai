@@ -13,7 +13,10 @@ Trigger für die URL-Anreicherung am Choke-Point?
 
 **Punkt:** Signing-Zertifikat für die Update-Site, Auto-Create GitHub Releases in `release.yml`,
 p2-Pfad-Rückversicherung nach dem nächsten Release.
-**Entscheidung:** unwichtig — Aufwand ohne aktuellen Nutzen; entfällt ersatzlos.
+**Entscheidung:** Signing und Auto-Release — unwichtig, Aufwand ohne aktuellen Nutzen; entfällt
+ersatzlos. **p2-Pfad 2026-12-11 geprüft:** `https://sterlp.github.io/eclipse-peon-ai/` ist live und
+bleibt es (GitHub Pages aus `release.yml`); `peon-ai-4e.sterl.org` ist nur die Doku-Seite. README und
+Homepage sind auf diesen einen p2-Pfad festgelegt.
 
 ## Issue #163 Rescue-Heuristik „Tool-Call als Text" — gebaut (2026-11-07, Paul)
 

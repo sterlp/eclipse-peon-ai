@@ -51,5 +51,5 @@ Changes are picked up instantly. The scaffold agent triggers a config reload aft
 :::
 
 ::: warning Config directory must be set
-The scaffold agent requires a valid config directory. Set it in Preferences → Peon AI → Configuration → Config Directory.
+The scaffold agent requires a valid config directory. Set it in Preferences → AI Peon → Peon configuration → Config directory.
 :::

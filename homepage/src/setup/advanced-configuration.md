@@ -4,7 +4,7 @@ title: Advanced Configuration
 
 # Advanced Configuration
 
-The AI Peon plugin provides advanced configuration options accessible via **Window > Preferences > AI Peon > Peon Advanced Configuration**.
+The AI Peon plugin provides advanced configuration options accessible via **Window > Preferences > AI Peon > Peon expert configuration**.
 
 ![AI Peon Advanced](../assets/ai-peon-advanced.png)
 
@@ -23,7 +23,7 @@ Different agents can use different models to optimize for cost, speed, or capabi
 
 ### How It Works
 
-1. The **Dev agent** is the default and has **no section on this page**: its complete settings — **Provider Type**, **URL**, **API Key**, **Model**, **Think (Default)**, **Temperature** and **Extra body (JSON)** — live in the **Default for all agents** group on the main [Peon Configuration](./configuration.md) page, which is the only editor of those settings. The Dev model is your primary coding model (the base model).
+1. The **Dev agent** is the default and has **no section on this page**: its complete settings — **Provider Type**, **URL**, **API Key**, **Model**, **Think (Default)**, **Temperature** and **Extra body (JSON)** — live in the **Default for all agents** group on the main [Peon configuration](./configuration.md) page, which is the only editor of those settings. The Dev model is your primary coding model (the base model).
 2. Every slot on this page — **PO**, **Plan**, **Review**, **Search** and **Compact** — leaves its **Model** field empty to inherit the base model; pick a model from the **dropdown** (or type one) to override only that agent. Leave the slot's **URL** or **API Key** field empty to inherit it from the base configuration — those fields show only the agent's **own** override.
 3. The dropdown is filled from your provider's model list, **fetched once per connection** (the agent's effective URL/key). Click **Refresh** to reload the list — Refresh uses the values **currently typed** in the page's fields, no Apply needed (Apply/OK is what saves them). A failed refresh keeps the previous one. A model you have already configured stays in the field even if it is missing from the fetched list — typed models are never added to the dropdown.
 
@@ -35,7 +35,7 @@ The chat's action bar (next to the agent selector) shows the model of the **acti
 
 Selecting an entry — or typing a model and moving away from the field — changes the model of the active agent only:
 
-- **Dev** — sets the base model (the **Model** field on the [Peon Configuration](./configuration.md) page), which every agent without its own model uses as well.
+- **Dev** — sets the base model (the **Model** field on the [Peon configuration](./configuration.md) page), which every agent without its own model uses as well.
 - **PO (Jon)**, **Plan**, **Review** — sets the agent's own model (its **Model** field on this page). The base model and the other agents stay unchanged.
 - **Custom agents** — writes `model:` into the agent's `AGENT.md`.
 
@@ -43,7 +43,7 @@ Clearing the field removes the agent's own model, so it inherits the base model 
 
 ## Temperature Settings
 
-Every built-in agent — **PO (Jon)**, **Dev**, **Plan**, **Review**, **Search** and **Compact** — has its own Temperature field. There is no shared default and no value is inherited between agents. The Dev agent's field lives on the main [Peon Configuration](./configuration.md#temperature) page (**Temperature** in the **Default for all agents** group) — this page has no Dev section.
+Every built-in agent — **PO (Jon)**, **Dev**, **Plan**, **Review**, **Search** and **Compact** — has its own Temperature field. There is no shared default and no value is inherited between agents. The Dev agent's field lives on the main [Peon configuration](./configuration.md#temperature) page (**Temperature** in the **Default for all agents** group) — this page has no Dev section.
 
 - **Empty** means unset: Peon omits `temperature` and lets the provider or model choose its default. This is important for GPT-5 and o-series models, which reject non-default temperature values.
 - Search and Compact now send nothing unless their own value is set (previously they implicitly sent `0.3` and `0.2`). To keep the old values, enter them once in the corresponding fields.
@@ -55,9 +55,9 @@ Every built-in agent — **PO (Jon)**, **Dev**, **Plan**, **Review**, **Search**
 
 Thinking/reasoning is sent **per request**, so each agent resolves its own value for its provider and model. This solves mixed setups — for example planning with **GPT** (`reasoning.effort=high`) while implementing with **DeepSeek** through an OpenAI-compatible gateway that rejects `reasoning.effort`.
 
-Every override agent on this page — **PO (Jon)**, **Plan**, **Review**, **Search** and **Compact** — has its own **Think** field, and every [custom agent](./custom-agents.md) sets the same via the `think` field in its `AGENT.md` frontmatter. The **Dev agent** is the default: its Think value is the **Think (Default)** field on the main [Peon Configuration](./configuration.md#thinking-support) page.
+Every override agent on this page — **PO (Jon)**, **Plan**, **Review**, **Search** and **Compact** — has its own **Think** field, and every [custom agent](./custom-agents.md) sets the same via the `think` field in its `AGENT.md` frontmatter. The **Dev agent** is the default: its Think value is the **Think (Default)** field on the main [Peon configuration](./configuration.md#thinking-support) page.
 
-The only inheritance is the **default**: an agent with an **empty** Think field inherits the **Think (Default)** value from the main [Peon Configuration](./configuration.md#thinking-support) page. An agent's own value always wins — an explicit off included. Empty agent **and** empty default → unset, nothing is sent.
+The only inheritance is the **default**: an agent with an **empty** Think field inherits the **Think (Default)** value from the main [Peon configuration](./configuration.md#thinking-support) page. An agent's own value always wins — an explicit off included. Empty agent **and** empty default → unset, nothing is sent.
 
 The Think field takes a single value whose form depends on the base provider:
 
@@ -93,11 +93,11 @@ Only **Anthropic** still resolves the generic on (`true`) — using its built-in
 
 ### Send thinking back
 
-**Resend model thinking** (main Peon Configuration page) is a separate global transport switch. It is **independent** of the per-agent Think value.
+**Resend model thinking** (main Peon configuration page) is a separate global transport switch. It is **independent** of the per-agent Think value.
 
 ## Extra Body / Prompt Caching
 
-Each agent's section has an **Extra body (JSON)** field: raw JSON merged into that agent's request body. The **Dev agent**'s extra body lives on the main [Peon Configuration](./configuration.md#extra-body-json) page (**Extra body (JSON)** in the **Default for all agents** group); there the field is hidden when the base provider does not support an extra body — **hidden ≠ deleted**: the stored JSON survives the switch and is never removed by it. This is also where **prompt caching** is configured — Peon no longer enables caching by itself, so **no cache is sent until you configure one** (a deliberate clean break, no silent default, no migration).
+Each agent's section has an **Extra body (JSON)** field: raw JSON merged into that agent's request body. The **Dev agent**'s extra body lives on the main [Peon configuration](./configuration.md#extra-body-json) page (**Extra body (JSON)** in the **Default for all agents** group); there the field is hidden when the base provider does not support an extra body — **hidden ≠ deleted**: the stored JSON survives the switch and is never removed by it. This is also where **prompt caching** is configured — Peon no longer enables caching by itself, so **no cache is sent until you configure one** (a deliberate clean break, no silent default, no migration).
 
 ### Examples
 
@@ -124,7 +124,7 @@ Since the clean break, the provider no longer injects `cache_control` (Claude) o
 
 ## Tool allowlist
 
-Every agent slot on this page — **PO (Jon)**, **Plan**, **Review** and **Search** — has a **Tools** field that restricts which tools that agent may call. The **Dev agent**'s field is the **Tools** field in the **Default for all agents** group on the main [Peon Configuration](./configuration.md#tools) page, and the **Compact** slot deliberately has **no field** — it never calls tools.
+Every agent slot on this page — **PO (Jon)**, **Plan**, **Review** and **Search** — has a **Tools** field that restricts which tools that agent may call. The **Dev agent**'s field is the **Tools** field in the **Default for all agents** group on the main [Peon configuration](./configuration.md#tools) page, and the **Compact** slot deliberately has **no field** — it never calls tools.
 
 The field is a **comma-separated list** of tool names or prefixes (matched with Java `startsWith`), using the same allowlist semantics as the [custom agents'](./custom-agents.md#tool-allowlist) `tools` frontmatter — one mechanism for every agent type:
 

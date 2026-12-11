@@ -91,7 +91,7 @@ work around it. Symptom, cause and remedy:
 
 ## Configuration
 
-Configure via **Window > Preferences > Peon AI**:
+Configure via **Window > Preferences > AI Peon**:
 
 Example — OpenAI, here against an OpenAI-compatible server; any other one works the same way with its own URL:
 
@@ -147,7 +147,7 @@ Example workflows:
 ## .peon Config Directory (`~/.peon`)
 
 Customize Peon AI with agents, commands, and skills — change the base directory via
-**Window > Preferences > Peon AI**:
+**Window > Preferences > AI Peon**:
 
 ```text
 ~/.peon/

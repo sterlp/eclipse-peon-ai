@@ -9,7 +9,7 @@ Peon AI supports speech-to-text via any Whisper-compatible transcription endpoin
 
 ## Setup
 
-Open **Window → Preferences → AI Peon → Peon Voice Configuration**.
+Open **Window → Preferences → AI Peon → Peon voice configuration**.
 
 ![Voice Input preferences](../assets/voice-config.png)
 

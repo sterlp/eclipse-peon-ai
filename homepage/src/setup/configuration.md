@@ -5,7 +5,7 @@ description: Configure Eclipse Peon AI
 
 # Configuration
 
-After installation, configure the plugin via **Window > Preferences > AI Peon > Peon Configuration**.
+After installation, configure the plugin via **Window > Preferences > AI Peon > Peon configuration**.
 
 ![Peon AI Config](../assets/mcp-config.png)
 
@@ -247,7 +247,7 @@ Click **Preview active tools…** next to the field to see the exact tool set fo
 
 ## Testing the Connection
 
-1. In the Peon Configuration page, click **Ping** to check that the URL (host and port) is reachable — it uses the values currently typed, no Apply needed
+1. In the Peon configuration page, click **Ping** to check that the URL (host and port) is reachable — it uses the values currently typed, no Apply needed
 2. Click **Refresh** next to the Model field to load the model list for the current provider/URL/key
 3. Open the Peon AI chat view and type a test message like "Hello" — if configured correctly, you should receive a response
 

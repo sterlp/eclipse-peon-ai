@@ -1098,7 +1098,7 @@ statt abzugleichen.
 
 ## Prompt-Änderungen (Teil des SOLL, nicht optional)
 
-Die Prompt-Dateien gehören dem PO ([prompts.md](prompts.md)); die Agenten ändern sie nie selbst.
+Die Prompt-Dateien gehören dem PO ([system-prompts.md](system-prompts.md)); die Agenten ändern sie nie selbst.
 
 | Rolle | Ergänzung |
 |---|---|

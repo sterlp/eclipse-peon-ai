@@ -47,7 +47,7 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
   `AI call to <effective URL> failed: <Klasse> — <cause>` angereichert — Model-API- vs.
   MCP-Connect-Fehler unterscheidbar; Mid-Stream-`"closed"` + verschachtelte Envelopes bewusst
   außen (R-CC-7-Revisit).
-* [System Prompts — Übersicht](system-prompts.md) - **✅ Bestand** — wann / warum welcher System-Prompt (13 Dateien, `src/main/resources/org/sterl/llmpeon/prompts/`); Editing rights: nur Jon, 4-Augen bei größeren Änderungen.
+* [System Prompts — Übersicht](system-prompts.md) - **✅ Bestand, Karte der 15 Prompt-Dateien** — welche Datei, wer lädt sie wann (`file:line`), warum der Split, `PromptLoader`/`PeonPaths`-Mechanik; Editing rights: nur Jon, 4-Augen bei größeren Änderungen; kein Prompt-BDD in den Docs.
 
 ## context & compact
 
@@ -96,7 +96,6 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
 
 * [Project Skills](project-skills.md) - **✅ done (2026-09-08, Zyklus story/133):** projekt-lokale Skills in `<project>/.agents/skills`: Override über Config-Skills (nur beim Lesen, disunkte Slot-Component-Maps), Slot-Wechsel am setProject-Choke-Point (pinned schlägt Selektion), Scaffold schreibt in .agents/skills aller offenen Projekte (dynamischer WriteValidator) + fragt die Platzierung im Chat. **Follow-up ✅ done (2026-09-09, Story A):** Component-Refactor — SkillSlot→SkillComponent (immer ein Pfad, kein @Nullable; Service tauscht Instanz, kein Cache), Scaffold-Write→refreshAll() deterministisch, Jon bekommt geteilten SkillTool (R14–R16). **Follow-up ✅ done (2026-10-23, Nachtzyklus):** R17 — dritter Root `~/.agents/skills` (neuer Default, APM), Präzedenz Projekt > agents > `.peon` (deprecated, gelesen+schreibbar), Scaffold-Validator-Roots + `.agents`-Empfehlung + Migration auf Wunsch (Prompt), Homepage aktualisiert. **Follow-up ✅ done (2026-11-09):** R18 — Agenten sehen Skill-Änderungen ohne Reload (`skillList` lädt immer neu, `skillRead*` nach 10-min-Ruhezeit oder bei unbekanntem Namen); [Architektur](project-skills-architektur.md).
 * [Skill-Evolution-Loop](skill-evolution-loop.md) - **❌ R3/R6 neu (2026-11-30):** Was hilft, wird gelernt — `score` je Skill (±1 je Zyklus, 0 → umschreiben, −1 → löschen); Grund-Loop im Built-in-Prompt `po-delegation.md`, läuft auch ohne Wiki.
-* [Prompt Inventory & Wiring](prompts.md) - **✅ done (2026-08-29).** Die 12 Built-in-Prompt-Dateien: welche Datei, wer lädt sie, wann, warum der Split — nur Wiring, kein Content (Repo = SOT); keine Prompt-BDDs in den Feature-Docs. Loader `PromptLoader`/`PeonPaths`.
 
 ## infra
 

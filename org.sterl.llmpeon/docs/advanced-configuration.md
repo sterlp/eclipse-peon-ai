@@ -6,7 +6,7 @@ AI Peon configuration is split into two preference pages:
 
 | Page | Purpose |
 |------|--------|
-| **AI Peon Configuration** | Basic provider, model, URL settings for everyday use |
+| **Peon configuration** | Basic provider, model, URL settings for everyday use |
 | **AI Peon Advanced** | Per-agent models, temperatures, debug mode, query/header parameters |
 
 This separation keeps the default configuration simple while providing power users access to fine-grained controls.

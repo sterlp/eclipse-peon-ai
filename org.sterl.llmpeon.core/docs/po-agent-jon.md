@@ -99,8 +99,8 @@ THEN bekommt er memory.md NICHT automatisch injiziert
 Jon's system prompt is assembled from built-in prompt files. **Policy:** the *content* of prompt
 files lives in the repo — that is the source of truth. The docs hold only the **wiring**: which
 file, who loads it, when, why the split. Prompt-driven behaviour rules below carry a **reference**
-to the prompt file instead of a BDD. Full 12-file inventory + loader mechanics:
-[prompts.md](prompts.md).
+to the prompt file instead of a BDD. Full 15-file inventory + loader mechanics:
+[system-prompts.md](system-prompts.md).
 
 | File | Loaded by | When | Why it exists |
 |---|---|---|---|
