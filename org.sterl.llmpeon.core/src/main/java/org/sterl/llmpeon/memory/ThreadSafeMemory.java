@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -185,6 +186,17 @@ public class ThreadSafeMemory {
     
     public synchronized void addMemoryTo(Collection<ChatMessage> list) {
         list.addAll(memory);
+    }
+
+    /** Trailing non-answer AI messages are skipped without changing memory. */
+    public synchronized boolean canContinue(Predicate<AiMessage> notAnAnswer) {
+        var it = memory.descendingIterator();
+        while (it.hasNext()) {
+            var message = it.next();
+            if (message instanceof AiMessage ai && notAnAnswer.test(ai)) continue;
+            return message instanceof UserMessage || message instanceof ToolExecutionResultMessage;
+        }
+        return false;
     }
 
     public synchronized int size() {

@@ -23,6 +23,39 @@ public class AiReponseBuilder {
 
     public static final int MAX_SUGGESTIONS = 3;
 
+    public static final int REFERENCES_DEFAULT_LIMIT = 50;
+    public static final int REFERENCES_MAX_LIMIT = 500;
+
+    public record ReferenceHit(String path, @Nullable Integer line) {}
+
+    public static int referenceLimit(@Nullable Integer requested) {
+        return requested == null || requested <= 0 ? REFERENCES_DEFAULT_LIMIT
+                : Math.min(requested, REFERENCES_MAX_LIMIT);
+    }
+
+    public static String references(List<ReferenceHit> shown, int total, @Nullable Integer requested) {
+        var byPath = new java.util.LinkedHashMap<String, List<ReferenceHit>>();
+        for (var hit : shown) byPath.computeIfAbsent(hit.path(), k -> new ArrayList<>()).add(hit);
+        var result = new StringBuilder();
+        for (var entry : byPath.entrySet()) {
+            var lines = entry.getValue().stream().filter(h -> h.line() != null)
+                    .map(h -> String.valueOf(h.line())).toList();
+            if (!lines.isEmpty()) result.append(entry.getKey()).append(" @ lines: ")
+                    .append(String.join(", ", lines)).append('\n');
+            int missing = entry.getValue().size() - lines.size();
+            if (missing > 0) result.append(entry.getKey()).append(" — ").append(missing)
+                    .append(" references without source/line\n");
+        }
+        if (requested != null && requested > REFERENCES_MAX_LIMIT) {
+            result.append("limit set to 500 (maximum; requested ").append(requested).append(")\n");
+        }
+        if (total > referenceLimit(requested)) {
+            result.append("showing ").append(shown.size()).append(" of ").append(total)
+                    .append(" references — raise limit (max 500) or narrow by projectName");
+        }
+        return result.toString();
+    }
+
     /**
      * R-OD-5: renders build marker lines (all errors first, then warnings), capped at
      * {@code cap} lines total. {@code cap <= 0} means unlimited. The cap is disclosed only

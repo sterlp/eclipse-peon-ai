@@ -293,7 +293,9 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
                 String pathToAdd = JdtUtil.pathOf(member);
                 if (isNotDerived(pathToAdd)) {
                     String prefix = (member.getType() == IResource.FILE) ? "[FILE] " : "[DIR] ";
-                    entries.add(prefix + pathToAdd);
+                    String size = member.getType() == IResource.FILE && member.getLocation() != null
+                            ? FileUtils.sizeSuffix(member.getLocation().toFile().toPath()) : "";
+                    entries.add(prefix + pathToAdd + size);
                 }
             }
             var header = new ArrayList<String>();

@@ -264,7 +264,7 @@ class ToolServiceTest {
 
     /**
      * R-OD-8 bullet 3: a message that carries stack frames is still reported as ONE line without them —
-     * the stack stays in the log and in the tool result, the chat does not flood.
+     * the full stack stays in the log, the tool result is capped, the chat does not flood.
      */
     // UC-OD-11
     @Test
@@ -283,28 +283,61 @@ class ToolServiceTest {
         assertThat(line.lines()).hasSize(1);
     }
 
-    /**
-     * R-OD-8 (LLM-Sink): the tool result fed back to the model keeps carrying the full stack — the chat
-     * line got richer, the model did not get poorer.
-     */
-    // UC-OD-11
+    static class DirectoryFailureTool implements SmartTool {
+        final IOException failure;
+        DirectoryFailureTool(int frames) {
+            failure = new IOException("Is a directory");
+            failure.setStackTrace(java.util.stream.IntStream.rangeClosed(1, frames)
+                    .mapToObj(i -> new StackTraceElement("Root", "frame" + i, "Root.java", i))
+                    .toArray(StackTraceElement[]::new));
+        }
+        @Tool("fails reading a directory")
+        public String skillReadFile() throws IOException { throw failure; }
+        @Override public void withToolRequest(ToolLoopRequest request) {}
+    }
+
+    // UC-OD-12
     @Test
     @Timeout(10)
-    void toolResult_stillCarriesFullStack() {
-        // GIVEN
-        var problems = new ArrayList<String>();
+    void toolFailureShowsCauseChainAndTopFrames() {
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ToolService.class);
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            var requests = new ArrayList<ChatRequest>();
+            runFailingToolLoop(new DirectoryFailureTool(40), new ArrayList<>(), requests);
+            var result = failureResult(requests);
+            assertThat(result).startsWith("skillReadFile failed: IOException: Is a directory\n")
+                    .contains("\tat Root.frame1(Root.java:1)", "\tat Root.frame5(Root.java:5)",
+                            "… (+35 frames, full trace in log)")
+                    .doesNotContain("Root.frame6(", "Root.frame40(", "ToolExecutionException");
+            assertThat(result.lines().filter(line -> line.startsWith("\tat "))).hasSize(5);
+            var event = appender.list.stream().filter(e -> e.getThrowableProxy() != null).findFirst().orElseThrow();
+            assertThat(event.getThrowableProxy().getClassName()).isEqualTo(ToolExecutionException.class.getName());
+            assertThat(ch.qos.logback.classic.spi.ThrowableProxyUtil.asString(event.getThrowableProxy()))
+                    .contains("Root.frame40(Root.java:40)");
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    // UC-OD-12
+    @Test
+    @Timeout(10)
+    void toolFailureWithThreeFramesHasNoDisclosure() {
         var requests = new ArrayList<ChatRequest>();
+        runFailingToolLoop(new DirectoryFailureTool(3), new ArrayList<>(), requests);
+        assertThat(failureResult(requests)).contains("\tat Root.frame3(Root.java:3)")
+                .doesNotContain("full trace in log");
+        assertThat(failureResult(requests).lines().filter(line -> line.startsWith("\tat "))).hasSize(3);
+    }
 
-        // WHEN — the second round's request is the one carrying the tool result
-        runFailingToolLoop(new FailingTool(), problems, requests);
-
-        // THEN — model-facing text keeps the marker AND the stack frames
-        var toolResult = requests.get(requests.size() - 1).messages().stream()
+    private String failureResult(List<ChatRequest> requests) {
+        return requests.get(requests.size() - 1).messages().stream()
                 .filter(ToolExecutionResultMessage.class::isInstance)
-                .map(ToolExecutionResultMessage.class::cast)
-                .findFirst().orElseThrow();
-        assertThat(toolResult.text()).contains("Tool failed - check why and inform user");
-        assertThat(toolResult.text()).contains("\tat ");
+                .map(ToolExecutionResultMessage.class::cast).findFirst().orElseThrow().text();
     }
 
 
@@ -604,7 +637,7 @@ class ToolServiceTest {
             if (round.incrementAndGet() == 1) {
                 return ChatResponse.builder().aiMessage(AiMessage.builder()
                         .toolExecutionRequests(List.of(ToolExecutionRequest.builder()
-                                .id("1").name("boom").arguments("{}").build()))
+                                .id("1").name(tool instanceof DirectoryFailureTool ? "skillReadFile" : "boom").arguments("{}").build()))
                         .build()).build();
             }
             return ChatResponse.builder().aiMessage(AiMessage.from("done")).build();

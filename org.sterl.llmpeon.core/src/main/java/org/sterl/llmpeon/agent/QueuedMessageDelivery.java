@@ -44,7 +44,7 @@ public final class QueuedMessageDelivery {
             if (entries.isEmpty()) return initial;
             entries.forEach(e -> turnInputs.add(e.input()));
             turnEntries += entries.size();
-            if (!messageBuilder.build(List.of(), initial).isEmpty()) turnInputs.add(initial);
+            if (!messageBuilder.build(List.of(), List.of(), initial).isEmpty()) turnInputs.add(initial);
             return QueuedUserMessages.startInput(queue, entries, initial);
         }
     }
@@ -111,7 +111,7 @@ public final class QueuedMessageDelivery {
         if (preserved.isEmpty()) return;
         var ram = new boolean[1];
         try {
-            messageBuilder.build(List.of(), QueuedUserMessages.combine(preserved))
+            messageBuilder.build(List.of(), List.of(), QueuedUserMessages.combine(preserved))
                     .ifPresent(m -> memory.add(m, () -> ram[0] = true));
         } finally {
             if (ram[0]) {

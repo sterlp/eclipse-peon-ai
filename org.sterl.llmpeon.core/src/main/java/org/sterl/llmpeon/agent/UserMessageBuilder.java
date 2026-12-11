@@ -42,8 +42,9 @@ public final class UserMessageBuilder {
     }
 
     /** Empty instead of an invalid, content-less UserMessage. */
-    public Optional<UserMessage> build(List<ContextInput> context, UserInput input) {
+    public Optional<UserMessage> build(List<ContextInput> orders, List<ContextInput> context, UserInput input) {
         var contents = new ArrayList<Content>();
+        for (var order : orders) contents.addAll(order.toContents());
         for (var block : context) contents.addAll(block.toContents());
         contents.addAll(input.toContents());
         return contents.isEmpty() ? Optional.empty() : Optional.of(UserMessage.from(contents));

@@ -86,7 +86,7 @@ public class StandingOrdersBuilderTest extends AbstractIntegrationTest {
     @Test
     public void test_one_time_order_flows_through_and_is_consumed() {
         // GIVEN — a command/skill body added as a one-time order
-        aiService.getUserContext().addOneTimeOrder(new SimpleContextItem("Review the code and report any issues."));
+        aiService.getActiveAgent().addOneTimeOrder(new SimpleContextItem("Review the code and report any issues.").render());
 
         // WHEN
         aiService.call("Hallo Paul", null);
@@ -95,9 +95,18 @@ public class StandingOrdersBuilderTest extends AbstractIntegrationTest {
         assertHasMessageWith(streamMock.getLastUserMessagesAsString(), "Review the code and report any issues.");
         
         // AND
+        aiService.getActiveAgent().addOneTimeOrder(new SimpleContextItem("Review the code and report any issues.").render());
         aiService.clear();
         aiService.call("Hallo Paul", null);
         assertHasNoMessageWith(streamMock.getLastUserMessagesAsString(), "Review the code and report any issues.");
+    }
+
+    @Test
+    public void test_one_time_order_without_project_or_selection_reaches_the_turn() {
+        aiService.setProject(null);
+        aiService.getActiveAgent().addOneTimeOrder(new SimpleContextItem("Review without selection").render());
+        aiService.call("Hallo Paul", null);
+        assertHasMessageWith(streamMock.getLastUserMessagesAsString(), "Review without selection");
     }
 
 

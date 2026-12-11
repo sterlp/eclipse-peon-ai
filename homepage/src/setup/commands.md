@@ -54,7 +54,8 @@ Review the code and report any issues.
 
 - Commands are injected as **standing orders**: the command body is prepended to your message for the current task.
 - They **survive session compaction** — if the model compacts the chat mid-task, the command is re-injected automatically, so it keeps governing the work.
-- The command is consumed after that send and does **not** carry into your next message.
+- The command is consumed by the next turn and does **not** carry into your next message — once that turn has ended, a later compaction may drop it.
+- Sending two commands while the agent is still working merges both into its next turn.
 - **Skills behave the same way** — the skill body is a one-time standing order that also survives compaction.
 
 ## Notes

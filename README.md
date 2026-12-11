@@ -49,6 +49,7 @@ Title, navigation tabs, and Mermaid/component setup are project-specific — add
 - **Voice Chat**: Talk to your AI peon and tell him what todo - no more typing
 - **File Operations** - Read, write, search, and modify files directly from the chat
 - **Context Awareness** - Understands your current workspace and selected files
+- **Conversation Compaction** - Automatic and manual context compression to stay within budget; configurable threshold and per-agent compact model. [Learn more](https://peon-ai-4e.sterl.org/usage/compact)
 - **Codegraph** - Auto-connects the [codegraph](https://github.com/colbymchenry/codegraph) knowledge graph when the active project is indexed — one `codegraph_explore` call instead of search loops
 - **Local LLM Support** - Works with Ollama for privacy-focused local inference
 - **Multi-Provider** - Supports Ollama, OpenAI (and compatible), Google Gemini, Mistral AI, Anthropic Claude, and GitHub Copilot

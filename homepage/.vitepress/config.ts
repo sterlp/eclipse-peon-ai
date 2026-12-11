@@ -54,6 +54,7 @@ export default defineConfig({
             { text: 'Keyboard Shortcuts', link: '/usage/keyboard-shortcuts' },
             { text: 'Context Selection', link: '/usage/selections' },
             { text: 'Agent Team', link: '/usage/agents' },
+            { text: 'Compact', link: '/usage/compact' },
             { text: 'Docs Linter', link: '/usage/docs-linter' }
           ]
         },

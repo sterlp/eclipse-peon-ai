@@ -60,10 +60,9 @@ public class PoDelegateTool extends AbstractTool {
 
     /**
      * R-PLN-6 (org.sterl.llmpeon.core/docs/plan-tool.md): the plan's place is a standing order of
-     * every delegation — the plan's content travels only with a build or review order, the
-     * location always, so a compact cannot lose it. Derived from the constant, never from the file
-     * system: it stays correct without an active plan and without a selected project (R-PLN-1 — the
-     * location is information, not a tool parameter).
+     * every delegation while an active plan exists. The content travels only with a build or review
+     * order; the location is checked per delegation so a newly saved plan is named in the next order.
+     * The location is information, not a tool parameter (R-PLN-1).
      */
     private static final ContextItem PLAN_LOCATION = new SimpleContextItem("Active plan",
             "The active plan lives at " + PlanFiles.ACTIVE_PLAN + " — read it with planRead.");
@@ -129,9 +128,7 @@ public class PoDelegateTool extends AbstractTool {
             value = "Review team member reviews a plan's implementation. The current active plan's content travels with the order. "
                   + "Name the feature-doc paths too: he compares plan, code and docs and reports deviations with a verdict (ACCEPTED/CONCERNS/REJECTED) without fixing anything.")
     public String reviewPlanAgent(@P(name = "prompt") String prompt) {
-        var orders = new LinkedList<>(ordersFor.apply(review));
-        activePlanContent().ifPresent(content -> orders.add(new SimpleContextItem("Plan to review", content)));
-        return dispatch(review, prompt, orders);
+        return dispatch(review, prompt, ordersFor.apply(review), "Plan to review");
     }
 
     @Tool("Wipe Review back to blank — the next task is UNRELATED and the old state would only create drift. Use compactReview instead when the same task continues.")
@@ -153,12 +150,7 @@ public class PoDelegateTool extends AbstractTool {
     @Tool(name = PoDelegateTool.BUILD_WITH_DEV,
             value = "Have your Dev team member implement the released plan, increment by increment — only what you released, never more or less. The current active plan's content travels with the order. Returns the team member's reply.")
     public String buildWithDev(@P(name = "prompt") String prompt) {
-        var orders = new LinkedList<>(ordersFor.apply(dev));
-        activePlanContent().ifPresent(content -> {
-            orders.add(new SimpleContextItem("Released plan", content));
-            orders.add(new SimpleContextItem("Reading dev loop instructions", DEV_BUILD_LOOP));
-        });
-        return dispatch(dev, prompt, orders);
+        return dispatch(dev, prompt, ordersFor.apply(dev), "Released plan");
     }
     
     @Tool("Wipe Dev back to blank — the next task is UNRELATED and the old state would only create drift. Use compactDev instead when the same task continues.")
@@ -210,13 +202,16 @@ public class PoDelegateTool extends AbstractTool {
     }
 
     /**
-     * R-PLN-8 (org.sterl.llmpeon.core/docs/plan-tool.md): an unreadable plan must not stop the
-     * delegation — the order travels without content, and the reason is reported once. Only a read
-     * failure is caught here: without a selected project the delegation does not start, as before.
+     * R-PLN-8: an unreadable plan must not stop the delegation; it travels without a plan and
+     * reports the read failure once. Without a selected project build/review do not start;
+     * plan-free delegations continue without a plan.
      */
-    private Optional<String> activePlanContent() {
+    private Optional<String> activePlanContent(boolean requiresProject) {
         try {
             return planFiles.active().filter(StringUtil::hasValue);
+        } catch (IllegalArgumentException e) {
+            if (requiresProject) throw e;
+            return Optional.empty();
         } catch (UncheckedIOException e) {
             onProblem(StringUtil.exceptionChain(e));
             return Optional.empty();
@@ -225,9 +220,23 @@ public class PoDelegateTool extends AbstractTool {
 
     private String dispatch(AiAgent target, String prompt,
             List<ContextItem> orders) {
+        return dispatch(target, prompt, orders, null);
+    }
+
+    private String dispatch(AiAgent target, String prompt,
+            List<ContextItem> orders, String planContentLabel) {
         ArgsUtil.requireNonBlank(prompt, "prompt");
+        var activePlan = activePlanContent(planContentLabel != null);
         var standingOrders = new LinkedList<>(orders);
-        standingOrders.add(PLAN_LOCATION);
+        activePlan.ifPresent(content -> {
+            if (planContentLabel != null) {
+                standingOrders.add(new SimpleContextItem(planContentLabel, content));
+                if (target == dev) {
+                    standingOrders.add(new SimpleContextItem("Reading dev loop instructions", DEV_BUILD_LOOP));
+                }
+            }
+            standingOrders.add(PLAN_LOCATION);
+        });
         target.setTurnContextSupplier(() -> standingOrders);
         compactSlaveBeforeDelegation(target);
 

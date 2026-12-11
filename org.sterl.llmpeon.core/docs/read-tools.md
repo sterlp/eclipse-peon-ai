@@ -273,6 +273,24 @@ Then enthält die Meldung "Did you mean:" mit genau drei Plattenpfaden
   And die Meldung nennt, dass es weitere Treffer gibt
 ```
 
+### R-RT-2 — Verzeichnis-Listen nennen die Größe jeder Datei ✅ (Paul 2026-12-06)
+
+`diskListDirectory` und `eclipseList` hängen an jede **Datei** ihre Größe im selben Format wie ein
+Upload-Anhang der Fabrik: ` (<KB mit einer Nachkommastelle, ohne Null-Rest> KB)`, z. B.
+`[FILE] /p/uploads/bild.png (887.1 KB)`. Verzeichnisse bekommen keine Größe. **WEIL** der Agent so
+vor dem Lesen entscheidet, ob er die Datei ganz oder in Zeilenbereichen liest. Lässt sich eine Größe
+nicht lesen, steht die Zeile ohne Größe da — die Liste scheitert daran nie.
+
+#### UC-RT-4 — Liste nennt die Dateigröße ✅
+
+```gherkin
+Given im Verzeichnis liegen die Datei "a.txt" mit 2048 Bytes und das Verzeichnis "sub"
+When ein Agent "diskListDirectory" für das Verzeichnis aufruft
+Then endet die Zeile von "a.txt" mit "(2 KB)"
+  And die Zeile von "sub" trägt keine Größe
+```
+
+
 ## ℹ️ 2026-10-16 — Grep-Target darf eine einzelne Datei sein (Pauls Fix) — ✅ getestet (DiskGrepToolTest)
 
 - `diskGrepFiles`: ein **regulärer Dateipfad** als `path` ist jetzt ein gültiges Target — das Tool

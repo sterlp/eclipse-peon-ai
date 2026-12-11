@@ -47,7 +47,7 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
         var tool = new EclipseCodeNavigationTool();
 
         var content = tool.eclipseFindReferences(
-                "org.sterl.fixture", "Alpha", null, PeonTestFixture.PROJECT_NAME);
+                "org.sterl.fixture", "Alpha", null, PeonTestFixture.PROJECT_NAME, null);
 
         assertContains(content, "Beta.java");
         assertContains(content, "5");
@@ -194,11 +194,24 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
                 lines.get(0).startsWith("📄 "));
     }
 
-    /**
-     * A file written past the workspace tree (disk tool, shell, another editor) has to show up in
-     * the listing: {@code eclipseList} is a claim about what exists, and a silent miss is the most
-     * expensive tool error of this repo — the agent then acts on "does not exist".
-     */
+    // UC-RT-4
+    @Test
+    public void eclipseListNamesFileSize() throws Exception {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        var folder = project.getFolder("size-listing");
+        folder.create(true, true, new NullProgressMonitor());
+        Path directory = folder.getLocation().toFile().toPath();
+        try {
+            Files.write(directory.resolve("a.txt"), new byte[2048]);
+            Files.createDirectory(directory.resolve("sub"));
+            String result = new EclipseWorkspaceReadFileTool().eclipseList(JdtUtil.pathOf(folder));
+            assertEquals(Set.of("[FILE] " + JdtUtil.pathOf(folder) + "/a.txt (2 KB)",
+                    "[DIR] " + JdtUtil.pathOf(folder) + "/sub"), Set.of(result.split("\\R")));
+        } finally {
+            folder.delete(true, new NullProgressMonitor());
+        }
+    }
+
     @Test
     public void eclipseListSeesFileWrittenOutsideEclipse() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());

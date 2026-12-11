@@ -39,18 +39,18 @@ class UserMessageBuilderTest {
         var input = new UserInput("question", List.of(new TextAttachment("a.txt", "data"), new PictureAttachment(PNG)));
 
         // THEN — context first, then the text, then the attachments' contents, all in ONE message
-        assertThat(subject.build(context, input)).hasValue(UserMessage.from(List.of(
+        assertThat(subject.build(List.of(), context, input)).hasValue(UserMessage.from(List.of(
                 TextContent.from(block("context: x", "c")),
                 TextContent.from("question"),
                 TextContent.from(block("file: a.txt", "data")),
                 TextContent.from(block("picture: b.png", "attached by the user")),
                 ImageContent.from("AQID", "image/png", ImageContent.DetailLevel.HIGH))));
         // AND — a context without any text is still a message
-        assertThat(subject.build(context, UserInput.of(null)))
+        assertThat(subject.build(List.of(), context, UserInput.of(null)))
                 .hasValue(UserMessage.from(List.of(TextContent.from(block("context: x", "c")))));
         // AND — nothing at all must not become an invalid empty UserMessage
-        assertThat(subject.build(List.of(), UserInput.of(null))).isEmpty();
-        assertThat(subject.build(List.of(), UserInput.of("  " + NL))).isEmpty();
+        assertThat(subject.build(List.of(), List.of(), UserInput.of(null))).isEmpty();
+        assertThat(subject.build(List.of(), List.of(), UserInput.of("  " + NL))).isEmpty();
     }
 
     // R-TR-3
@@ -73,7 +73,7 @@ class UserMessageBuilderTest {
 
         // WHEN — the turn context is built, and the user's payload equals an already known body
         var context = subject.contextInputs(memory, supplier, monitor);
-        var message = subject.build(context, UserInput.of("same body"));
+        var message = subject.build(List.of(), context, UserInput.of("same body"));
 
         // THEN — the keyed item is never rendered, the other three are; only the fresh one is added and announced
         assertThat(calls).containsExactly("unkeyed-known", "fresh", "empty");

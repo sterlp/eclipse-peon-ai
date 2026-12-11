@@ -652,9 +652,7 @@ public class AIChatView implements EclipseAiMonitor {
         if (result.isPresent()) {
             SlashResult r = result.get();
             var label = r.isSkill() ? "Using 🧩: " + r.name() : "Using 🪄: " + r.name();
-            this.aiService.getUserContext().addOneTimeOrder(
-                    new SimpleContextItem(label, r.body())
-            );
+            active.addOneTimeOrder(new SimpleContextItem(label, r.body()).render());
             chatHistory.appendMessage(new SimpleMessage(Type.TOOL, label));
             trailing = StringUtil.hasValue(r.trailingText()) ? r.trailingText() : null;
             if (trailing != null) {

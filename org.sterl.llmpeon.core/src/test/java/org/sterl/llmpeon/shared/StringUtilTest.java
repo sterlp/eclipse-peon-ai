@@ -157,6 +157,43 @@ class StringUtilTest {
         assertThat(StringUtil.exceptionChain(lc4jWrapper)).isEqualTo("IOException: closed");
     }
 
+    // UC-OD-12
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 3, 5, 6, 40})
+    void toolFailureResult_frameBoundaries(int count) {
+        var root = new IOException("Is a directory");
+        var frames = java.util.stream.IntStream.rangeClosed(1, count)
+                .mapToObj(i -> new StackTraceElement("Root", "frame" + i, "Root.java", i))
+                .toArray(StackTraceElement[]::new);
+        root.setStackTrace(frames);
+        var expected = new StringBuilder("read failed: IOException: Is a directory");
+        for (int i = 0; i < Math.min(count, 5); i++) expected.append("\n\tat ").append(frames[i]);
+        if (count > 5) expected.append("\n… (+").append(count - 5).append(" frames, full trace in log)");
+        assertThat(StringUtil.toolFailureResult("read", new RuntimeException(root))).isEqualTo(expected.toString());
+    }
+
+    // UC-OD-12
+    @Test
+    void toolFailureResult_noMessage() {
+        var root = new IOException();
+        root.setStackTrace(new StackTraceElement[0]);
+        assertThat(StringUtil.toolFailureResult("read", root)).isEqualTo("read failed: IOException: (no message)");
+        assertThat(StringUtil.toolFailureResult("read", null)).isEqualTo("read failed: ");
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(5)
+    void exceptionChain_cyclicCauseTerminates() {
+        var first = new IOException("first");
+        var last = new IllegalStateException("last");
+        first.initCause(last);
+        last.initCause(first);
+        last.setStackTrace(new StackTraceElement[0]);
+        assertThat(StringUtil.exceptionChain(first)).isEqualTo("IOException: first ← IllegalStateException: last");
+        assertThat(StringUtil.toolFailureResult("read", first))
+                .isEqualTo("read failed: IOException: first ← IllegalStateException: last");
+    }
+
     /** Pins the default locale for the body, restoring the original afterwards (JUnit 5 runs core sequentially). */
     private static void withLocale(Locale locale, Runnable body) {
         Locale original = Locale.getDefault();

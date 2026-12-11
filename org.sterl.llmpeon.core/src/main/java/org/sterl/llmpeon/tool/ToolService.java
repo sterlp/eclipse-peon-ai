@@ -265,7 +265,7 @@ public class ToolService {
                     log.error("Tool {} with args {} failed", tr.name(), tr.arguments(), e);
                     req.getMonitor().onProblem(StringUtil.toolFailureLine(tr.name(), e, Clock.systemDefaultZone()));
                     toolResults.add(ToolExecutionResultMessage.from(tr.id(), tr.name(),
-                            "Tool failed - check why and inform user " + StringUtil.getStackTrace(e)));
+                            StringUtil.toolFailureResult(tr.name(), e)));
                 }
             }
         } finally {

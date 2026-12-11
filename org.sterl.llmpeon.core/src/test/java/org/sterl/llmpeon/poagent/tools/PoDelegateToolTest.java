@@ -52,7 +52,7 @@ class PoDelegateToolTest {
                 .map(c -> ((dev.langchain4j.data.message.TextContent) c).text()).toList();
     }
 
-    /** R-PLN-6: every order names where the active plan lives — with or without an active plan. */
+    /** R-PLN-6: orders name the path while an active plan exists. */
     private static void assertThatNamesThePlanPath(List<String> userTexts) {
         assertThat(userTexts).anySatisfy(text -> assertThat(text)
                 .contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
@@ -142,8 +142,8 @@ class PoDelegateToolTest {
         tool.talkPlan("just a question");
         // THEN
         var data = streamMock.getLastUserMessagesAsString();
-        // the prompt plus the standing plan-path order (R-PLN-6), nothing else
-        assertThat(data).hasSize(2);
+        // Without an active plan only the prompt travels.
+        assertThat(data).hasSize(1);
         assertThat(data).contains("just a question");
         assertThat(data).doesNotContain("plan tools (planSave/planUpdate");
 
@@ -220,7 +220,20 @@ class PoDelegateToolTest {
 
     // UC-PLN-6
     @Test
-    void buildWithDevWithoutAPlanCarriesNoContentButThePlanPath() {
+    void talkPlanWithoutAProjectNamesNoPlan() {
+        planFiles = new org.sterl.llmpeon.plan.PlanFiles(() -> null, java.time.Clock.systemUTC(),
+                org.sterl.llmpeon.plan.PlanListener.NONE);
+        var tool = newTool();
+
+        assertThat(tool.talkPlan("a question")).contains("SLAVE REPLY");
+
+        assertThat(latestUserText(tool.getPlanSlave()))
+                .noneMatch(text -> text.contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
+    }
+
+    // UC-PLN-6
+    @Test
+    void buildWithDevWithoutAPlanNamesNoPlan() {
         var tool = newTool();
 
         tool.buildWithDev("baue etwas");
@@ -228,12 +241,49 @@ class PoDelegateToolTest {
         var text = latestUserText(tool.getDevSlave());
         assertThat(text).contains("baue etwas");
         assertThat(text).noneMatch(t -> t.contains("context: Released plan"));
-        assertThatNamesThePlanPath(text);
+        assertThat(text).noneMatch(t -> t.contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
+    }
+
+    // UC-PLN-6
+    @Test
+    void savedPlanIsNamedInTheSubsequentDelegation() {
+        var planRequests = new ArrayList<dev.langchain4j.model.chat.request.ChatRequest>();
+        var cm = streamMock.buildMock(request -> {
+            var isPlan = request.messages().stream()
+                    .filter(dev.langchain4j.data.message.SystemMessage.class::isInstance)
+                    .map(ChatMessageUtil::toString).anyMatch(text -> text.contains("# Plan Mode"));
+            if (!isPlan) return ChatResponse.builder().aiMessage(AiMessage.from("SLAVE REPLY")).build();
+            planRequests.add(request);
+            if (planRequests.size() == 1) {
+                assertThat(request.messages().stream().map(ChatMessageUtil::toString).toList())
+                        .noneMatch(text -> text.contains("context: Active plan"));
+                return ChatResponse.builder().aiMessage(AiMessage.from(
+                        dev.langchain4j.agent.tool.ToolExecutionRequest.builder()
+                                .id("save-plan").name("planSave").arguments("{\"content\":\"# Plan X\"}").build())).build();
+            }
+            return ChatResponse.builder().aiMessage(AiMessage.from("SLAVE REPLY")).build();
+        });
+        model = new ConfiguredChatModel(LlmConfig.newOllama("foo"), cm);
+        var tools = new ToolService(false);
+        tools.addTool(new org.sterl.llmpeon.plan.ProjectPlanTool(planFiles));
+        var plan = new AiPlanAgent(model, tools);
+        var tool = newTool(plan, reviewSlave(), devSlave(), () -> 0);
+
+        assertThat(tool.planWithPlanAgent("write the plan")).contains("SLAVE REPLY");
+
+        assertThat(planFiles.active()).contains("# Plan X");
+        assertThat(planRequests).hasSize(2);
+        tool.buildWithDev("baue X");
+        var devText = latestUserText(tool.getDevSlave());
+        assertThat(devText).contains("baue X");
+        assertThat(devText).anySatisfy(text -> assertThat(text).contains("context: Active plan")
+                .contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
     }
 
     // UC-PLN-6
     @Test
     void everyOrderNamesThePlanPath() {
+        planFiles.save("# Plan A");
         // a fresh slave per delegation — a repeated order dedups the identical block, the standing
         // order already being in that slave's history
         var talk = newTool();
@@ -266,7 +316,7 @@ class PoDelegateToolTest {
         var text = latestUserText(tool.getReviewSlave());
         assertThat(text).contains("prüfe den Branch");
         assertThat(text).noneMatch(t -> t.contains("# Plan A"));
-        assertThatNamesThePlanPath(text);
+        assertThat(text).noneMatch(t -> t.contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
     }
 
     // UC-PLN-6
@@ -284,7 +334,7 @@ class PoDelegateToolTest {
 
     /**
      * R-PLN-8: an unreadable plan must not kill the delegation — the order runs without content, the
-     * standing order still names the plan's place, and the reason reaches the user once per call.
+     * standing orders name no unreadable plan, and the reason reaches the user once per call.
      */
     // UC-PLN-8
     @Test
@@ -313,7 +363,7 @@ class PoDelegateToolTest {
         var devText = latestUserText(tool.getDevSlave());
         assertThat(devText).contains("baue etwas");
         assertThat(devText).noneMatch(t -> t.contains("context: Released plan"));
-        assertThatNamesThePlanPath(devText);
+        assertThat(devText).noneMatch(t -> t.contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
 
         // WHEN
         var reviewReply = tool.reviewPlanAgent("prüfe den Branch");
@@ -323,7 +373,7 @@ class PoDelegateToolTest {
         var reviewText = latestUserText(tool.getReviewSlave());
         assertThat(reviewText).contains("prüfe den Branch");
         assertThat(reviewText).noneMatch(t -> t.contains("context: Plan to review"));
-        assertThatNamesThePlanPath(reviewText);
+        assertThat(reviewText).noneMatch(t -> t.contains(org.sterl.llmpeon.plan.PlanFiles.ACTIVE_PLAN));
 
         // AND — one reason per delegation, named as a read failure
         assertThat(problems).hasSize(2);

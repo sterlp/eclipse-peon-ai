@@ -1,5 +1,7 @@
 package org.sterl.llmpeon.mcp;
 
+import java.util.Map;
+
 import org.sterl.llmpeon.shared.StringUtil;
 
 /**
@@ -26,11 +28,13 @@ public record McpServerConfig(
         String command,
         String args,
         String envVars,
-        String workingDirectory) {
+        String workingDirectory,
+        Map<String, String> headers) {
 
     public enum McpTransportType { HTTP, HTTP_SSE, STDIO }
 
     public McpServerConfig {
+        headers = headers == null ? Map.of() : Map.copyOf(headers);
         if (type == null)   type = McpTransportType.HTTP;
         if (name == null)   name = "";
         if (url == null)    url = "";
@@ -40,6 +44,11 @@ public record McpServerConfig(
         if (envVars == null) envVars = "";
         if (StringUtil.hasNoValue(protocolVersion)) protocolVersion = "";
         if (workingDirectory == null) workingDirectory = "";
+    }
+
+    public McpServerConfig(String name, McpTransportType type, String url, String apiKey,
+            String protocolVersion, String command, String args, String envVars, String workingDirectory) {
+        this(name, type, url, apiKey, protocolVersion, command, args, envVars, workingDirectory, Map.of());
     }
 
     public McpServerConfig(String name, McpTransportType transport, String url) {

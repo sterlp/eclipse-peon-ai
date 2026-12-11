@@ -93,23 +93,23 @@ THEN exactly one "Noted, I will respond as soon as I finished..." acknowledgment
 
 ### 7. Standing Orders Interaction ✅
 
-- **Rule:** Queued messages are *payload*, not standing orders. They survive compaction by residing in `UserMessageQueue` (outside memory), not via the standing-orders re-injection mechanism. After `clearMemory()` restores context, the tool loop polls and adds the next queued message as a standard payload UserMessage.
+- **Rule:** Queued messages are *payload*, not context. They survive compaction by residing in `UserMessageQueue` (outside memory), not via the compact re-seed (context items via the supplier, one-time orders via the turn snapshot — [context-architecture.md](context-architecture.md) „Turn-Schnappschuss"). After the re-seed, the tool loop polls and adds the next queued message as a standard payload UserMessage.
 
-**Conditional Add Strategy:** Standing orders use `hasUserText()` substring check for deduplication — if the order text is already in memory, it's not added again. This prevents duplicates within the same turn. Queued messages are always fresh payloads with no dedup needed.
+**Conditional Add Strategy:** Context items are deduplicated against the memory; one-time orders and queued messages never are.
 
 ```
-GIVEN standing orders exist and queued messages are waiting
+GIVEN context items exist and queued messages are waiting
 WHEN compactSession runs mid-turn
-THEN standing orders are re-injected via clearMemory() (context)
+THEN the context items are re-seeded after the memory is cleared
 AND queued messages survive in UserMessageQueue untouched (payload)
-AND after clearMemory(), the loop polls the next queued message as a standard payload UserMessage
+AND after the re-seed, the loop polls the next queued message as a standard payload UserMessage
 
-GIVEN a queued message contains text already present from standing orders
+GIVEN a queued message contains text already present from a context item
 WHEN it's added to memory after compaction
 THEN it is still added — no dedup across context vs. payload boundaries
 ```
 
-**Tests:** `AbstractAgentTest.testQueuedMessagesChainedFifo()` demonstrates queue chaining through doCall (standing orders handled separately via ToolLoopRequest).
+**Tests:** `AbstractAgentTest.testQueuedMessagesChainedFifo()` demonstrates queue chaining through doCall.
 
 ### 8. „!“-Messages: Urgent-Lane in der Queue ✅ done (2026-10-31 specified & gebaut, Branch `web-factory-goon`) — ersetzt die Memory-Injektion (✅ 2026-10-18, entfernt)
 

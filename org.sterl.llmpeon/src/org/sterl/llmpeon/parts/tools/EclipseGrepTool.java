@@ -38,7 +38,7 @@ public class EclipseGrepTool extends AbstractEclipseTool {
 
     @Tool("Search Eclipse workspace files for text. Scope to project path and file extension.")
     public String eclipseGrepFiles(
-            @P(description = "text to match with contains in content of any file", name = "query") String query,
+            @P(description = "text or regex to match in file contents", name = "query") String query,
             @P(description = "project or folder path to search in", required = false, name = "path") String path,
             @P(description = "file extension, e.g. .java", required = false, name = "extension") String extension) {
 

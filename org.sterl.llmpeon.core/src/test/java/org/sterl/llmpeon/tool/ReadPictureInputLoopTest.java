@@ -68,7 +68,7 @@ class ReadPictureInputLoopTest {
         assertThat(sent.stream().map(m -> m.type().name()).toList()).containsExactly(
                 "USER", "AI", "TOOL_EXECUTION_RESULT", "TOOL_EXECUTION_RESULT", "AI", "USER");
         assertThat(((ToolExecutionResultMessage) sent.get(2)).text())
-                .isEqualTo("📷 " + abs + " (0.0 KB) — picture follows in the next user message");
+                .isEqualTo("📷 " + abs + " (0 KB) — picture follows in the next user message");
         assertThat(((ToolExecutionResultMessage) sent.get(3)).text()).isEqualTo("   1: hello\n");
         assertThat(((AiMessage) sent.get(4)).text()).isEqualTo("ok");
         assertThat(((UserMessage) sent.get(5)).contents()).containsExactly(

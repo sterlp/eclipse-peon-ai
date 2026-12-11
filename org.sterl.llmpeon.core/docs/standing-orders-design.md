@@ -5,7 +5,9 @@
 > [ADR-0031](../../docs/adr/0031-static-context-env-plus-memory.md)); Dynamic = Turn-Kontext via
 > `PeonAiService.get()`, gefaltet in die erste UserMessage
 > ([context-architecture.md](context-architecture.md)). Diese Doc bleibt als historische
-> Referenz (Compaction-Survival-Mechanik, KV-Cache-Entscheidungen).
+> Referenz (Compaction-Survival-Mechanik, KV-Cache-Entscheidungen). Die One-Time-Orders leben seit
+> 2026-12-06 im Core-Agenten (`AiAgent.addOneTimeOrder`, Turn-Schnappschuss in
+> [context-architecture.md](context-architecture.md)); `UserContext` hält keinen Vorrat mehr.
 
 ## Purpose
 

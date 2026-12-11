@@ -145,7 +145,8 @@ public class DiskFileReadTool extends AbstractTool {
         try (var stream = Files.list(dir)) {
             stream.sorted().forEach(p -> {
                 String prefix = Files.isDirectory(p) ? "[DIR] " : "[FILE] ";
-                entries.add(prefix + p.toAbsolutePath());
+                String size = Files.isDirectory(p) ? "" : FileUtils.sizeSuffix(p);
+                entries.add(prefix + p.toAbsolutePath() + size);
             });
         } catch (IOException e) {
             throw new RuntimeException("Failed to list " + dir, e);

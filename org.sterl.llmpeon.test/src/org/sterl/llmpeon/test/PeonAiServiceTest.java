@@ -231,6 +231,20 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         return System.getProperty("os.name").toLowerCase().contains("win") ? "cd" : "pwd";
     }
 
+    @Test(timeout = 60_000)
+    public void referenceLimitIsExposedToDevAndPlan() {
+        for (var agent : List.of(aiService.getAgent(AiDevAgent.NAME).orElseThrow(),
+                aiService.getAgent(AiPlanAgent.NAME).orElseThrow())) {
+            var executor = agent.getToolService().getExecutors().stream()
+                    .filter(e -> e.getSpec().name().equals("eclipseFindReferences"))
+                    .filter(agent::isToolActive).findFirst().orElseThrow();
+            var schema = executor.getSpec().parameters();
+            assertTrue(schema.properties().get("limit") instanceof dev.langchain4j.model.chat.request.json.JsonIntegerSchema);
+            assertFalse(schema.required().contains("limit"));
+            assertEquals("max references to list. Default 50, max 500.", schema.properties().get("limit").description());
+        }
+    }
+
     @Test
     public void test_compact_tool() {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());

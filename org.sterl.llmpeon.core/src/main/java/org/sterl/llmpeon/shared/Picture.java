@@ -1,7 +1,5 @@
 package org.sterl.llmpeon.shared;
 
-import java.util.Locale;
-
 /**
  * A validated, loaded picture (R-RP-1/2) — see org.sterl.llmpeon.core/docs/read-picture-tool.md.
  * {@code displayPath} is the path in the tool family's own dialect (R-RP-7), never a path to resolve here.
@@ -15,6 +13,6 @@ public record Picture(String displayPath, String mime, String base64, long sizeB
     }
 
     public String kb() {
-        return String.format(Locale.ROOT, "%.1f KB", sizeBytes / 1024.0);
+        return FileUtils.sizeLabel(sizeBytes);
     }
 }

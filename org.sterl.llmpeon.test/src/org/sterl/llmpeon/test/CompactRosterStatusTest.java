@@ -92,6 +92,7 @@ public class CompactRosterStatusTest extends AbstractSwtUiTest {
 
     private static AiAgent stub(String name, boolean working, boolean compacting) {
         return new AiAgent() {
+            @Override public void addOneTimeOrder(org.sterl.llmpeon.agent.model.ContextInput order) {}
             @Override public String getName() { return name; }
             @Override public String getSystemPrompt() { return ""; }
             @Override public ChatResponse call(UserInput input, AiMonitor monitor) { return null; }

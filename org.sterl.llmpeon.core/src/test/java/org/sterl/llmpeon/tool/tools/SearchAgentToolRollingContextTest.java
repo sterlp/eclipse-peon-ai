@@ -180,6 +180,32 @@ class SearchAgentToolRollingContextTest {
         assertThat(third.indexOf("Frage: q-1")).isLessThan(third.indexOf("Frage: q-2"));
     }
 
+    // UC-OD-12
+    @Test
+    @Timeout(10)
+    void searchFailureResultCarriesTopFramesOnly() {
+        var failure = new IllegalStateException("provider exploded");
+        failure.setStackTrace(java.util.stream.IntStream.rangeClosed(1, 40)
+                .mapToObj(i -> new StackTraceElement("Provider", "frame" + i, "Provider.java", i))
+                .toArray(StackTraceElement[]::new));
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(SearchAgentTool.class);
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            var result = new Fixture().run("failure", r -> { throw failure; });
+            assertThat(result).startsWith("Search agent failed:")
+                    .contains("full trace in log").doesNotContain("check problem and hint user", "Provider.frame40(");
+            assertThat(result.lines().filter(line -> line.startsWith("\tat "))).hasSize(5);
+            var event = appender.list.stream().filter(e -> e.getThrowableProxy() != null).findFirst().orElseThrow();
+            assertThat(ch.qos.logback.classic.spi.ThrowableProxyUtil.asString(event.getThrowableProxy()))
+                    .contains("Provider.frame40(Provider.java:40)");
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
     // UC-LSR-2
     @Test
     @Timeout(10)

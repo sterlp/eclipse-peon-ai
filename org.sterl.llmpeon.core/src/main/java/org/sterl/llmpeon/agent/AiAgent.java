@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
+import org.sterl.llmpeon.agent.model.ContextInput;
 import org.sterl.llmpeon.agent.model.UserInput;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.context.ContextItem;
@@ -36,8 +37,9 @@ public interface AiAgent {
         return call(UserInput.of(message), monitor);
     }
     
-    //@NotNull
-    //ChatResponse asyncCall(String message, AiMonitor monitor);
+    /** Queues an order for the next turn, reinserted after each compact of that turn.
+     * Orders are never deduplicated and emit no loading line. */
+    void addOneTimeOrder(ContextInput order);
     
     /** Compacts the agent's memory via the compressor.
      * @return {@link CompactResult.Status#COMPACTED} — the memory is already reset and re-seeded

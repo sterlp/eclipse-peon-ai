@@ -69,3 +69,15 @@ ohne `READ_ONLY`):
   andere Werte lösen die Versionserkennung aus (kann bei Dual-Era-Servern -32022 liefern)."
 - Server-Tabelle der Übersicht zeigt `Auto` für leere protocolVersion.
 - Verifikation manuell (kein SWT-Test-Harness; Präzedenz R-UI1, user-question-tool-design.md).
+
+## R-MCP4 — Ein HTTP-Server trägt beliebige Header ✅ (Paul 2026-12-06, nicht-brechend)
+
+`McpServerConfig` trägt optional `headers` (Name → Wert); jeder Request an einen HTTP-/SSE-Server sendet
+sie mit. Steht `Authorization` in `headers`, gewinnt dieser Wert gegen den `apiKey`-Bearer; sonst gilt der
+Bearer wie bisher. Fehlt `headers`, verhält sich alles wie vorher (der bisherige Konstruktor bleibt).
+Heute nutzt es nur die Fabrik (MCP-Dateien im VS-Code-Format); das Plugin hat noch kein Feld dafür.
+
+- **BDD R-MCP4a** GIVEN `headers` `X-Client: fabrik` und ein `apiKey` WHEN der Server verbunden wird THEN
+  trägt jeder Request `X-Client: fabrik` und `Authorization: Bearer <apiKey>`.
+- **BDD R-MCP4b** GIVEN `headers` `Authorization: Bearer abc` und ein `apiKey` WHEN der Server verbunden
+  wird THEN trägt jeder Request `Authorization: Bearer abc`.

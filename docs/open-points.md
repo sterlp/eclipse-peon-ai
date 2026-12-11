@@ -3,6 +3,22 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-10 — Smoke-Test-Nachlese (R-OD-9/10)
+
+- ❓ **`AgentsTool.errorText()`** schreibt den vollen Stack in das für den Agenten sichtbare `status()` und
+  unterläuft damit R-OD-9 („jeder Pfad"). Die Datei ist Pauls WIP („don't touch"). Nach Pauls Commit
+  auf `StringUtil.toolFailureResult` umstellen.
+- ❓ **`eclipseFindResource`** meldet „capped at 50 results" auch bei genau 50 Treffern und nennt keine
+  Gesamtzahl. Kandidat für eine Regel nach dem Muster R-OD-10.
+- ❓ **`StreamingBridgeConcurrencyTest.partialActivityBeatsTimeout:113` rot** (2026-12-10): 5 von 5 isolierten
+  Läufen rot, auch auf `8fe9499` ohne Inkrement 2, das den Pfad nicht berührt. Beim Gate von `8fe9499`
+  war der Test noch grün, ebenso in den Gates von `b090fd2` und `0b85145`. Er ist also flaky,
+  nicht deterministisch rot. Er arbeitet mit einem Idle-Timeout von 200 ms über `MutableClock`, Latch und
+  Join warten aber 500 ms real. Eigener Bug-Zyklus.
+- ❓ **Smoke-Redundanz:** `eclipseListAllOpenProjects` ≈ `eclipseList("")`; die Ausgabe von `skillList` ist zu
+  groß (Name + erster Satz würden reichen). Noch nicht entschieden.
+
+
 ## 2026-12-05 — Nachlese Plan-Werkzeug (Jon, Review zu 42befb95)
 
 - 🔒 **✅ ohne Testlauf** → erledigt (2026-12-05, gemessen): der PDE-Launch fährt sehr wohl. Der

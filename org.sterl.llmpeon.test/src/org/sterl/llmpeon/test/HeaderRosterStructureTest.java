@@ -152,6 +152,7 @@ public class HeaderRosterStructureTest extends AbstractSwtUiTest {
 
     private static AiAgent stubAgent(String name) {
         return new AiAgent() {
+            @Override public void addOneTimeOrder(org.sterl.llmpeon.agent.model.ContextInput order) {}
             @Override public String getName() { return name; }
             @Override public String getSystemPrompt() { return ""; }
             @Override public dev.langchain4j.model.chat.response.ChatResponse call(UserInput input, AiMonitor monitor) { return null; }

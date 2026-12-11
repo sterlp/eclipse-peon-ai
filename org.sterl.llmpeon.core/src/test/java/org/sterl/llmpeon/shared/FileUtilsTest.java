@@ -17,6 +17,23 @@ class FileUtilsTest {
 
     @TempDir
     Path tempDir;
+
+    // UC-RT-4
+    @ParameterizedTest
+    @CsvSource({"908390, 887.1 KB", "0, 0 KB", "10485760, 10240 KB"})
+    void sizeLabelUsesKilobytes(long bytes, String expected) {
+        assertThat(FileUtils.sizeLabel(bytes)).isEqualTo(expected);
+    }
+
+    // UC-RT-4
+    @Test
+    void sizeSuffixOmitsUnreadableSize() throws IOException {
+        Path file = tempDir.resolve("size.txt");
+        Files.write(file, new byte[2048]);
+        assertThat(FileUtils.sizeSuffix(file)).isEqualTo(" (2 KB)");
+        Files.delete(file);
+        assertThat(FileUtils.sizeSuffix(file)).isEmpty();
+    }
     
     @ParameterizedTest
     @CsvSource({

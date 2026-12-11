@@ -214,7 +214,8 @@ Then folgt die Bild-User-Message den Results wie bisher
 Ein Turn nimmt einen `UserInput` entgegen: den getippten **Text** und eine Liste **Anhänge**
 (`Attachment` = `TextAttachment` | `PictureAttachment`, R-TR-10). Eingang ist `call(UserInput, AiMonitor)`; `call(String, AiMonitor)` bleibt und
 delegiert auf `UserInput.of(text)`. Der Core baut daraus **genau eine** User-Message in der Reihenfolge
-**Turn-Kontext → Text → Anhänge** (je Anhang `toContents()`). Kein `ChatRequest`, keine rohe
+**One-Time-Orders des Turns → Turn-Kontext → Text → Anhänge** (je Anhang `toContents()`; Orders:
+[context-architecture.md](context-architecture.md) „Turn-Schnappschuss"). Kein `ChatRequest`, keine rohe
 `List<Content>`, kein eigener `Message`-Erbe — `UserInput` ist unser Typ, die langchain4j-Message baut
 nur der Core.
 

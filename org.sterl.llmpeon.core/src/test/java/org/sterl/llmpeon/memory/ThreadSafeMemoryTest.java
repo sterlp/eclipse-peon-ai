@@ -19,6 +19,43 @@ import dev.langchain4j.model.output.TokenUsage;
 
 class ThreadSafeMemoryTest extends AbstractMemoryFileTest {
 
+    // UC-WP-173
+    @Test
+    void canContinueOnlyWithoutATrailingAnswer() {
+        var subject = new ThreadSafeMemory();
+        assertThat(subject.canContinue(m -> false)).isFalse();
+
+        subject.add(UserMessage.from("request"));
+        assertThat(subject.canContinue(m -> false)).isTrue();
+
+        subject.add(AiMessage.from(ToolExecutionRequest.builder().id("1").name("tool").build()));
+        subject.add(ToolExecutionResultMessage.from("1", "tool", "result"));
+        assertThat(subject.canContinue(m -> false)).isTrue();
+
+        subject.add(AiMessage.from("answer"));
+        assertThat(subject.canContinue(m -> false)).isFalse();
+    }
+
+    // UC-WP-173
+    @Test
+    void canContinueSkipsOnlyTrailingNonAnswers() {
+        var subject = new ThreadSafeMemory();
+        subject.add(UserMessage.from("request"));
+        subject.add(AiMessage.from("failure"));
+        subject.add(AiMessage.from("failure"));
+        var before = subject.getCopy();
+
+        assertThat(subject.canContinue(m -> "failure".equals(m.text()))).isTrue();
+        assertThat(subject.canContinue(m -> false)).isFalse();
+        assertThat(subject.getCopy()).isEqualTo(before);
+
+        subject.clear();
+        subject.add(UserMessage.from("request"));
+        subject.add(AiMessage.from("answer"));
+        subject.add(AiMessage.from("failure"));
+        assertThat(subject.canContinue(m -> "failure".equals(m.text()))).isFalse();
+    }
+
     @Test
     void testExtractLastOf() {
         // GIVEN

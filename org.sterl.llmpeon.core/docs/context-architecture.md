@@ -15,7 +15,7 @@ ein einheitlicher Mechanismus: `ContextItem.render()`.
 | **Wann** | Lazy — beim 1. Turn nach clear/first-call | Lazy — wenn nicht bereits vorhanden (contains-Check) |
 | **Ändert sich?** | Nein (nur Env; Rebuild bei clear/compact/config-change, ADR-0031) | Ja (Memory-Snapshot pro Änderung, Command, Skill, Selektion pro Turn) |
 | **KV-Cache** | Prefix stabil → Cache-freundlich | Breakt Cache wenn neu |
-| **Überlebt Compact?** | Ja (System-Prompt wird rebuild) | Ja (contains-Check re-injiziert) |
+| **Überlebt Compact?** | Ja (System-Prompt wird rebuild) | Ja — Items per Supplier; One-Time-Orders (kein Item) per Turn-Schnappschuss, nur im laufenden Turn |
 
 ## Static Context — System-Prompt
 
@@ -107,8 +107,8 @@ mit contains-Check (`memory.containsUserMessage(rendered)`).
 |------|-----|--------|
 | Project-Info (Name, Pfad, Natures) | Alle | `turnContextSupplier` |
 | Selektierte Datei | Aktiver Agent | `turnContextSupplier` |
-| Active Command (`/command`) | Aktiver Agent | One-time via `addOneTimeOrder()` |
-| Active Skill | Aktiver Agent | One-time via `addOneTimeOrder()` |
+| Active Command (`/command`) | Aktiver Agent | One-time via `addOneTimeOrder()` (Core) |
+| Active Skill | Aktiver Agent | One-time via `addOneTimeOrder()` (Core) |
 | AGENTS.md | Alle | `AgentsMdContextItem.itemsFor(agentName, project)` |
 | AGENTS-\<agent\>.md | Alle (falls existiert) | `AgentsMdContextItem.itemsFor(agentName, project)` |
 | Workspace-Memory (live, dedupKey = `workspace-memory#` + entries-hash) | Alle inkl. Jons Slaven | `PeonAiService.get()` / `PoDelegateTool`-Orders |
@@ -122,6 +122,55 @@ Duplikate. File-Items werden **einmal pro vollem Pfad** injiziert: nie bei Datei
 (Änderungen stehen ohnehin als Tool-Messages in der History), nur bei **anderem Pfad**
 (Projektwechsel) oder **nach Compact** (Memory geleert). Fehlende Datei → `null` → übersprungen,
 keine Exception, kein Status-Eintrag.
+### Turn-Schnappschuss (Paul 2026-12-06) ✅
+
+Eine One-Time-Order (`/command`, Skill) ist **kein Context-Item** (Paul 2026-12-06): kein Dedup,
+keine „📋 Loading"-Zeile; Context-Items kommen nach einem Compact ohnehin über den Supplier zurück.
+Beim Turn-Start nimmt der Agent die wartenden One-Time-Orders **einmal** als Schnappschuss des Turns
+und verbraucht sie dabei. Jedes Compact **innerhalb** dieses Turns (In-Loop- oder Budget-Compact)
+fügt den Schnappschuss nach dem Leeren der Memory wieder ein, **vor** dem Compact-Ergebnis — so
+regiert ein `/command` oder Skill die ganze Aufgabe, auch über ein Compact hinweg. Neuaufbau nach
+einem `compactSession` im Turn:
+
+```
+UserMessage    { <One-Time-Order(s) des Turns> · <Context-Items> · <Compact-Ergebnis> }
+AiMessage      compactSession(preserve: <vom Modell>)
+ToolResult     <statische Antwort des Werkzeugs>
+```
+
+Danach ist das Modell am Zug. Am Turn-Ende verfällt der Schnappschuss: ein späteres Compact darf die
+Order wegfassen, sie kommt nicht wieder. `addOneTimeOrder()` gehört dem Core; Plugin und Fabrik rufen
+dieselbe API. Treffen zwei Orders vor dem nächsten Turn-Start ein (z. B. zwei `/`-Befehle während der
+Agent arbeitet), gehen beide in denselben Turn (sie verschmelzen). `clear()` verwirft wartende
+One-Time-Orders. Wiederhergestellt wird damit das Verhalten bis 2026-08-16 (`standingOrders`-Schnappschuss,
+Test `testStandingOrdersSurviveCompaction`), das mit dem Umbau auf den Supplier verloren ging.
+
+```gherkin
+Given eine One-Time-Order "review" wartet
+When ein Turn startet
+  And der Turn im Tool-Loop compactet
+Then steht die Order nach dem Compact wieder im Kontext dieses Turns
+```
+
+```gherkin
+Given ein Turn hat die One-Time-Order "review" verbraucht und ist beendet
+When der nächste Turn startet und compactet
+Then steht die Order nicht wieder im Kontext
+```
+
+```gherkin
+Given der Agent arbeitet
+  And zwei One-Time-Orders "review" und "plan" kommen an
+When der nächste Turn startet
+Then stehen beide Orders im Kontext dieses Turns
+```
+
+```gherkin
+Given eine One-Time-Order "review" wartet
+When der Nutzer den Chat leert
+Then startet der nächste Turn ohne die Order
+```
+
 **Format (2026-08-21, ADR-0031):** Render mit Linenumbers (`FileLines.format`); Dedup-Key =
 exakter Header `<pfad>:` + LineSeparator + ` content with line numbers:` — Präfix der injizierten
 Message (Dedup-Prinzip von ADR-0029 unverändert).

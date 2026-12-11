@@ -46,23 +46,7 @@ Each of the three worker rows (**Plan**, **Dev**, **Review**) carries a small **
 
 **Jon has no such button** — Jon is the active agent and uses the regular **Compact** button in the action bar.
 
-## Compact = only that agent
-
-Compact never cascades. Whatever you compact, only that one agent's memory is compressed:
-
-- **Jon's Compact** (action bar button) compresses **Jon alone** — Plan, Dev and Review are untouched.
-- **A worker's compact button** compresses **that worker alone**.
-- The workers also manage their own memory: each one compacts itself automatically when its own context grows large, independent of Jon.
-
-## What the chat shows after a compact
-
-When the agent **you are talking to** finishes a successful compact — its own action-bar **Compact** button or an automatic compact during a turn — the chat rebuilds from the compacted memory: the new summary stays visible, the old transcript leaves the view (condensed, not lost — the agent still works from it).
-
-The rebuild happens right when that compact ends. An automatic compact **before** your question is answered reports only after your question has been added, so what you just asked stays on screen. A worker or the search agent starting its own turn never clears your chat.
-
-A **worker's** compact never rebuilds the chat: that memory is not what you are reading. Feedback there is the compressor's live stream, the one `🗜 <agent> compacted: …` line, the status line (`Compacted Dev: …`) and the row's **🟡**.
-
-A **failed** compact (the compressor answered with nothing) leaves the chat exactly as it was — nothing is thrown away — and reports a problem line instead.
+For how compaction works in general — the compact budget, when it triggers, the action-bar button, and what the chat shows after — see [Compact](compact.md).
 
 ## Clear removes the whole team
 

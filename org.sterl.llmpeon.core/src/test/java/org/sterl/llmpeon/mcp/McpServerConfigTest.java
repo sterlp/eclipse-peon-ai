@@ -12,6 +12,13 @@ import org.sterl.llmpeon.mcp.McpServerConfig.McpTransportType;
 class McpServerConfigTest {
 
     @Test
+    void nullHeadersBecomeEmptyMap() {
+        var config = new McpServerConfig("test", McpTransportType.HTTP, "", "", "", "", "", "", "", null);
+        assertThat(config.headers()).isEmpty();
+        assertThat(new McpServerConfig("test", McpTransportType.HTTP, "", "", "", "", "", "", "").headers()).isEmpty();
+    }
+
+    @Test
     void givenEmptyProtocolVersion_whenConstructed_thenStaysEmpty() {
         // GIVEN a config with an empty protocolVersion
         var config = new McpServerConfig("ctx", McpTransportType.HTTP, "https://mcp.context7.com/mcp",

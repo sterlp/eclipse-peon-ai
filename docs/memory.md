@@ -16,6 +16,15 @@
   neu anlegen lassen, seither grün. Prozedur im Skill `peon-build-test`. Zwei meiner früheren
   Vermutungen waren falsch und zurückgenommen (`junit-workspace`, „Launch gestorben").
 
+## Stand 2026-12-10 — Smoke-Test-Nachlese (Branch `aifactory`, nicht gepusht)
+
+- R-OD-9/10 ✅ + Grep-Beschreibung: `8fe9499` · `b090fd2` · `0b85145` · Review-Nacharbeit `775332e`
+  (SearchAgent loggt vollen Stack). Gates Surefire 1782/0, Tycho 500/0/68.
+- Skill `test-honesty` fehlt seit `df24845` „moved SKILLs" (08.11.) im Katalog. AGENTS.md und AGENTS-DEV.md
+  verweisen noch darauf. Paul fragen.
+- Offen aus dem Smoke-Test → `open-points.md` (AgentsTool-Stack, `eclipseFindResource`-Cap, Redundanz,
+  Flake StreamingBridge).
+
 ## Nächste Schritte
 
 1. CI-Lauf zu `2.19.0` beobachten; fällt er aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).

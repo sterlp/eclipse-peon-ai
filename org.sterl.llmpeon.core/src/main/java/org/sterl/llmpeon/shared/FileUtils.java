@@ -1,6 +1,7 @@
 package org.sterl.llmpeon.shared;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -44,6 +45,19 @@ public class FileUtils {
         return absolute ? "/" + joined : joined;
     }
     
+    public static String sizeLabel(long bytes) {
+        return BigDecimal.valueOf(Math.round(bytes / 1024.0 * 10), 1)
+                .stripTrailingZeros().toPlainString() + " KB";
+    }
+
+    public static String sizeSuffix(Path path) {
+        try {
+            return " (" + sizeLabel(Files.size(path)) + ")";
+        } catch (IOException ignored) {
+            return "";
+        }
+    }
+
     public static String makeReltive(String value) {
         value = normalizePath(value);
         value = value.replace("../", ""); // /../ -> / 

@@ -139,10 +139,11 @@ nur der, der ihn abnimmt, ihn abschließt oder zurückstellt; Search recherchier
 
 Gibt Jon Dev einen Bau-Auftrag (`buildWithDev`) oder Review einen Prüf-Auftrag (`reviewPlanAgent`),
 reist der **Inhalt** des aktiven Plans zum Zeitpunkt des Auftrags mit. Zusätzlich steht der **Pfad**
-des aktiven Plans in den standing orders jedes Team-Mitglieds: ein Compact verliert ihn nicht, und
-kein Mitglied muss ihn erraten (Paul 2026-12-05). Der Pfad ist Information, kein Parameter — kein
-Plan-Werkzeug nimmt einen Pfad entgegen (R-PLN-1). Ohne aktiven Plan reist der Inhalt nicht mit, der
-Pfad bleibt als Lageangabe stehen. Review darf den aktiven Plan überarbeiten und seine Befunde darin
+des aktiven Plans in den standing orders jedes Team-Mitglieds, **solange ein aktiver Plan existiert**:
+ein Compact verliert ihn nicht, und kein Mitglied muss ihn erraten (Paul 2026-12-05). Der Pfad ist
+Information, kein Parameter — kein Plan-Werkzeug nimmt einen Pfad entgegen (R-PLN-1). Ohne aktiven
+Plan reisen weder Inhalt noch Pfad mit — wie im Plugin, das den Plan nur nennt, wenn es ihn gibt
+(Paul 2026-12-06: ein genannter, aber fehlender Plan führte Plan und Dev in die Irre). Review darf den aktiven Plan überarbeiten und seine Befunde darin
 ergänzen oder ersetzen (`planSave`); abgeschlossen und zurückgestellt wird nur durch Jon
 (R-PLN-2, R-PLN-3).
 
@@ -159,7 +160,13 @@ Then enthält Devs Anfrage "# Plan A — Inkrement 1"
 Given es gibt keinen aktiven Plan
 When Jon "buildWithDev" mit "baue etwas" aufruft
 Then erreicht der Auftrag Dev ohne Plan-Inhalt
-  And seine standing orders nennen "peon-plan/active-plan.md"
+  And seine standing orders nennen keinen Plan
+```
+
+```gherkin
+Given Plan hat mit "planSave" den aktiven Plan "# Plan X" angelegt
+When Jon danach "buildWithDev" mit "baue X" aufruft
+Then nennen Devs standing orders "peon-plan/active-plan.md"
 ```
 
 ```gherkin

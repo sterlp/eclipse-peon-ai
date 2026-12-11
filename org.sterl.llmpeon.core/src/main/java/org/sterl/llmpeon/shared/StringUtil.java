@@ -1,7 +1,5 @@
 package org.sterl.llmpeon.shared;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalTime;
@@ -25,13 +23,31 @@ public class StringUtil {
         return value.replace("\r\n", "\n");
     }
     
-    public static String getStackTrace(final Throwable throwable) {
-        if (throwable == null) {
-            return "";
+    public static final int ROOT_CAUSE_FRAMES = 5;
+
+    public static String toolFailureResult(String toolName, Throwable e) {
+        var result = new StringBuilder(toolName).append(" failed: ").append(exceptionChain(e));
+        var chain = causeChain(e);
+        if (chain.isEmpty()) return result.toString();
+        var frames = chain.getLast().getStackTrace();
+        for (int i = 0; i < Math.min(frames.length, ROOT_CAUSE_FRAMES); i++) {
+            result.append("\n\tat ").append(frames[i]);
         }
-        final StringWriter sw = new StringWriter();
-        throwable.printStackTrace(new PrintWriter(sw, true));
-        return sw.toString();
+        if (frames.length > ROOT_CAUSE_FRAMES) {
+            result.append("\n… (+").append(frames.length - ROOT_CAUSE_FRAMES)
+                    .append(" frames, full trace in log)");
+        }
+        return result.toString();
+    }
+
+    private static java.util.List<Throwable> causeChain(Throwable e) {
+        var chain = new ArrayList<Throwable>();
+        var seen = new java.util.IdentityHashMap<Throwable, Boolean>();
+        for (var current = e; current != null && seen.put(current, Boolean.TRUE) == null;
+                current = current.getCause()) {
+            chain.add(current);
+        }
+        return chain;
     }
     
     public static String trimToLength(String value, int size) {
@@ -159,10 +175,7 @@ public class StringUtil {
      * wrapper would only double the line (that is how tool exceptions reach us).
      */
     public static String exceptionChain(Throwable e) {
-        var chain = new ArrayList<Throwable>();
-        for (var current = e; current != null; current = current.getCause()) {
-            chain.add(current);
-        }
+        var chain = causeChain(e);
         var line = new StringBuilder();
         for (var index = 0; index < chain.size(); index++) {
             var current = chain.get(index);
@@ -183,11 +196,7 @@ public class StringUtil {
         return current.getMessage().equals(cause.getMessage()) || current.getMessage().equals(cause.toString());
     }
 
-    /**
-     * The message as one line (R-OD-8): stack-frame lines are dropped — the stack lives in the log and in
-     * the tool result for the model — remaining whitespace collapses to a single space, and a message
-     * without prose renders as {@code (no message)} instead of {@code null}.
-     */
+    /** Message normalization for R-OD-8/R-OD-9; see org.sterl.llmpeon.core/docs/tool-output-disclosure.md. */
     private static String messageForLine(Throwable e) {
         var message = e.getMessage();
         if (hasNoValue(message)) return "(no message)";

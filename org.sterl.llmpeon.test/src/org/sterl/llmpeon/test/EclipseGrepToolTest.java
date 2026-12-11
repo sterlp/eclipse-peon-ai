@@ -80,6 +80,19 @@ public class EclipseGrepToolTest extends AbstractIntegrationTest {
         if (nested != null) nested.destroy();
     }
 
+    @Test(timeout = 10_000)
+    public void queryParameterDescriptionMatchesDiskFamily() throws Exception {
+        var eclipseQuery = EclipseGrepTool.class
+                .getMethod("eclipseGrepFiles", String.class, String.class, String.class)
+                .getParameters()[0].getAnnotation(dev.langchain4j.agent.tool.P.class);
+        var diskQuery = org.sterl.llmpeon.tool.tools.DiskGrepTool.class
+                .getMethod("diskGrepFiles", String.class, String.class, String.class)
+                .getParameters()[0].getAnnotation(dev.langchain4j.agent.tool.P.class);
+
+        assertEquals(diskQuery.description(), eclipseQuery.description());
+        assertTrue(eclipseQuery.description().contains("regex"));
+    }
+
     @Test
     public void invalidRegexFallsBackToLiteral() {
         String result = tool.eclipseGrepFiles("foo(bar", PeonTestFixture.PROJECT_NAME, ".java");

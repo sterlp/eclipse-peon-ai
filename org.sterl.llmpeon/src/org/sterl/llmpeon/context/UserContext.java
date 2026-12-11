@@ -1,11 +1,8 @@
 package org.sterl.llmpeon.context;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import org.eclipse.core.resources.IFile;
@@ -30,13 +27,6 @@ public class UserContext {
     private volatile IJavaElement javaType;
     private volatile ITextSelection textSelection;
 
-    // UI-thread adds race the background drain in get() — synchronized set + drain under the
-    // same monitor (atomic addAll+clear: no CME, no order lost between read and clear).
-    private final Set<ContextItem> addOneTimeOrders = Collections.synchronizedSet(new LinkedHashSet<>());
-    
-    public void addOneTimeOrder(ContextItem item) {
-        this.addOneTimeOrders.add(item);
-    }
 
     public List<ContextItem> get() {
         return get(() -> null);
@@ -55,10 +45,6 @@ public class UserContext {
             result.add(new SimpleContextItem("Project info " + project.getName(), info));
         }
         addUserSelection(result);
-        synchronized (addOneTimeOrders) {
-            result.addAll(addOneTimeOrders);
-            addOneTimeOrders.clear();
-        }
         return result;
     }
 

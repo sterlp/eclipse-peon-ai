@@ -21,7 +21,9 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class SearchAgentTool extends AbstractTool {
 
     /**
@@ -124,8 +126,9 @@ public class SearchAgentTool extends AbstractTool {
             return result;
 
         } catch (Exception e) {
+            log.error("SearchAgent error", e);
             onProblem("SearchAgent error: " + e.getMessage());
-            return "Search agent failed check problem and hint user:\n" + StringUtil.getStackTrace(e);
+            return StringUtil.toolFailureResult("Search agent", e);
         }
     }
 }

@@ -157,7 +157,7 @@ Access Claude Sonnet, Claude Opus, Claude Haiku, GPT-5, and more as a [GitHub Co
 
 ### Token Window
 
-The **Token Window** setting controls how many tokens of conversation history are sent to the AI model with each request. In the preferences it is the **Auto compact after:** integer field, and it is stored in `LlmConfig.autoCompactAfter`.
+The **Token Window** setting is the compact threshold: when the conversation exceeds this budget, Peon compacts the history to stay within limits. In the preferences it is the **Auto compact after:** integer field, and it is stored in `LlmConfig.autoCompactAfter`.
 
 | Setting | Value |
 |---------|-------|
@@ -169,32 +169,14 @@ The **Token Window** setting controls how many tokens of conversation history ar
 | Editor Component | `IntegerFieldEditor` in `AiConfigPreferenceView` |
 
 
-#### Important Distinction: Token Window vs Message Memory Buffer
-
-| Component | Purpose | Limit | Configurable |
-|-----------|---------|-------|--------------|
-| **Token Window** | Max token window a model supports | ~256.000 (configurable) | Yes - via this setting |
-| **Max output tokens** | Max amount of token a model may generate | 0 (none) | see advanced configuration |
-
-**Explanation:** The token window limits what context is *sent to the LLM* for each request. Peon checks it at two points, same threshold (95 % of the budget): **before every turn** the conversation is compacted *before* your new message enters the history (`🗜 <agent> compacted: 6 → 2 messages, ~969 → ~210 tokens (4s, 09:40) (1200 chars)`) — the new message is never lost; **after every tool round** the LLM gets a hint to use the `compact session tool` itself, and above the full budget it is compacted directly (it closes with the same `🗜 <agent> compacted: …` line). A failing compressor is reported and the turn continues without compacting.
+This value is the compact budget — the threshold at which Peon compacts the conversation. It is not the model's context window and not a send limit. For details on when and how compaction runs, see [Conversation Compaction](../usage/compact.md).
 
 ---
 
 #### Important Considerations
 
-1. **Token counting includes both directions**: The token window counts both user messages AND AI model responses in the conversation history.
-
-2. **Provider auto-truncation**: If you set a value larger than your provider supports, they may:
-   - Automatically truncate older messages (silently)
-   - Reject the request with an error
-   - Return degraded responses
-   - Locally it will just crash your system
-
-3. **Check provider documentation**: Before setting very high values, verify your specific model's maximum context window in the provider's documentation.
-
-4. **Testing recommended**: After changing token window, test with a longer conversation to ensure the AI can reference earlier messages correctly.
-
-5. **Token estimation vs actual tokens**: The value you set is an estimate; actual token counts vary by language and model encoding.
+- **Token estimation:** the value is an estimate — actual token counts vary by language and model encoding.
+- **Set it below your model's context window** so compaction has room to run before the provider rejects the request.
 
 ### Thinking Support
 

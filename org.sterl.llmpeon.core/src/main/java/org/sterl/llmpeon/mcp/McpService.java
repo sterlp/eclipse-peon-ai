@@ -126,9 +126,10 @@ public class McpService implements AutoCloseable {
 
     private McpTransport buildWebMcp(McpServerConfig server) {
         if (server.url().isBlank()) return null;
-        Map<String, String> headers = server.apiKey().isBlank()
-                ? null
-                : Map.of("Authorization", "Bearer " + server.apiKey());
+        var headers = new LinkedHashMap<>(server.headers());
+        if (!server.apiKey().isBlank() && headers.keySet().stream().noneMatch("Authorization"::equalsIgnoreCase)) {
+            headers.put("Authorization", "Bearer " + server.apiKey());
+        }
         // HTTP and HTTP_SSE share the Streamable HTTP transport: it is the MCP-spec successor of
         // HTTP+SSE (handles text/event-stream responses), and the only HTTP transport since
         // langchain4j removed the deprecated HttpMcpTransport.

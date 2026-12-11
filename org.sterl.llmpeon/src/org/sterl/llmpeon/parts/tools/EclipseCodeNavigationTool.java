@@ -1,7 +1,7 @@
 package org.sterl.llmpeon.parts.tools;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import org.sterl.llmpeon.tool.AiReponseBuilder;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -41,7 +41,7 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
     private static final ILog LOG = Platform.getLog(EclipseCodeNavigationTool.class);
 
     private static final int MAX_TYPE_RESULTS = 25;
-    private static final int MAX_REFERENCE_RESULTS = 50;
+    private static final int MAX_RESOURCE_RESULTS = 50;
 
     @Tool("Java: Find Java types by name/wildcard. Searches in workspace, JDK and used JARs. Java type metadata only.")
     public String eclipseFindJavaType(
@@ -146,7 +146,8 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
             @P(description = "Package name of the class e.g. java.io", name = "package") String pkg,
             @P(description = "type name e.g. File", name = "typeName") String typeName,
             @P(description = "method name on the type; omit for type usages", required = false, name = "methodName") String methodName,
-            @P(description = "project name to limit search scope (optional)", required = false, name = "projectName") String projectName) {
+            @P(description = "project name to limit search scope (optional)", required = false, name = "projectName") String projectName,
+            @P(name = "limit", required = false, description = "max references to list. Default 50, max 500.") Integer limit) {
 
         ArgsUtil.requireNonBlank(pkg, "package");
         ArgsUtil.requireNonBlank(typeName, "typeName");
@@ -176,6 +177,8 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
             SearchPattern pattern = SearchPattern.createPattern(target, IJavaSearchConstants.REFERENCES);
             IJavaSearchScope scope = JdtUtil.resolveScope(projectName);
 
+            int effectiveLimit = AiReponseBuilder.referenceLimit(limit);
+            var total = new java.util.concurrent.atomic.AtomicInteger();
             var matches = new ArrayList<SearchMatch>();
             new SearchEngine().search(
                     pattern,
@@ -184,7 +187,8 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
                     new SearchRequestor() {
                         @Override
                         public void acceptSearchMatch(SearchMatch match) {
-                            if (matches.size() < MAX_REFERENCE_RESULTS) matches.add(match);
+                            total.incrementAndGet();
+                            if (matches.size() < effectiveLimit) matches.add(match);
                         }
                     },
                     getProgressMonitor());
@@ -193,41 +197,44 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
                 return "No references found for: " + target.getElementName() + ".";
             }
 
-            var byFile = new LinkedHashMap<String, List<String>>();
+            var hits = new ArrayList<AiReponseBuilder.ReferenceHit>();
+            var sources = new java.util.HashMap<IFile, String>();
             for (SearchMatch match : matches) {
-                if (match.getElement() instanceof IJavaElement je) {
-                    String filePath = je.getElementName();
-                    if (match.getResource() != null) filePath = JdtUtil.pathOf(match.getResource());
-                    String line = "";
-                    try {
-                        var src = JdtUtil.getSource(je);
-                        if (src != null && match.getOffset() > 0) {
-                            line = String.valueOf(JdtUtil.offsetToLine(src, match.getOffset()));
-                        }
-                    } catch (JavaModelException ignored) {}
-                    byFile.computeIfAbsent(filePath, k -> new ArrayList<>()).add(line);
-                } else {
-                    LOG.warn("findReferences with no java source! " + match);
-                    continue;
-                }
+                hits.add(toHit(match, file -> {
+                    if (!sources.containsKey(file)) {
+                        String source = null;
+                        try {
+                            source = file.readString();
+                        } catch (CoreException ignored) {}
+                        sources.put(file, source);
+                    }
+                    return sources.get(file);
+                }));
             }
-
-            var sb = new StringBuilder();
-            for (var entry : byFile.entrySet()) {
-                sb.append(entry.getKey()).append(" @ lines: ")
-                  .append(String.join(", ", entry.getValue())).append("\n");
-            }
-            if (matches.size() >= MAX_REFERENCE_RESULTS) {
-                sb.append("\n... capped at ").append(MAX_REFERENCE_RESULTS)
-                  .append(" results. Narrow with a project name.");
-            }
-            String result = sb.toString();
-            onTool("Reading references of " + target.getElementName() + " found " + matches.size() + " matches."
+            String result = AiReponseBuilder.references(hits, total.get(), limit);
+            onTool("Reading references of " + target.getElementName() + " showing " + matches.size() + " of " + total.get() + " matches."
                     + " " + StringUtil.charsSuffix(result));
             return result;
         } catch (Exception e) {
             throw new RuntimeException("Reference search failed: " + e.getMessage(), e);
         }
+    }
+
+    static AiReponseBuilder.ReferenceHit toHit(SearchMatch match, java.util.function.Function<IFile, String> sourceOf) {
+        var resource = match.getResource();
+        var element = match.getElement();
+        String path = resource != null ? JdtUtil.pathOf(resource)
+                : element instanceof IJavaElement je ? je.getElementName() : "(unknown location)";
+        if (!(element instanceof IJavaElement)) LOG.warn("findReferences with no java source at " + path);
+        Integer line = null;
+        if (resource instanceof IFile file && match.getOffset() >= 0) {
+            String source = null;
+            try {
+                source = sourceOf.apply(file);
+            } catch (RuntimeException ignored) {}
+            if (source != null) line = JdtUtil.offsetToLine(source, match.getOffset());
+        }
+        return new AiReponseBuilder.ReferenceHit(path, line);
     }
 
     @Tool("Find workspace resources by name pattern (*, ?), optionally scoped to a project. For content: eclipseGrepFiles.")
@@ -249,7 +256,7 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
                 project.accept(resource -> {
                     if (resource.getType() == IResource.FILE 
                             && !resource.isDerived()
-                            && matches.size() < MAX_REFERENCE_RESULTS) {
+                            && matches.size() < MAX_RESOURCE_RESULTS) {
                         var path = JdtUtil.pathOf(resource);
                         if (mather.match(resource.getName()) || mather.match(path)) {
                             matches.add(path);
@@ -269,8 +276,8 @@ public class EclipseCodeNavigationTool extends AbstractEclipseTool {
         } else {
             var sb = new StringBuilder();
             matches.forEach(p -> sb.append(p).append("\n"));
-            if (matches.size() >= MAX_REFERENCE_RESULTS) {
-                sb.append("\n... capped at ").append(MAX_REFERENCE_RESULTS)
+            if (matches.size() >= MAX_RESOURCE_RESULTS) {
+                sb.append("\n... capped at ").append(MAX_RESOURCE_RESULTS)
                   .append(" results. Narrow with a project name or more specific pattern.");
             }
             result = sb.toString();

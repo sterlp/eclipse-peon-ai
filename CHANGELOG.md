@@ -5,7 +5,17 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
-## [Unreleased]
+## [2.19.1] - 11.12.2026
+
+### Changed
+
+- Java reference searches now accept an optional limit (default 50, maximum 500), disclose total and clamped limits, and explicitly count references without source or line information (R-OD-10).
+- Tool failures now return the cause chain and at most five root-cause stack frames, with an explicit truncation notice instead of the full stack (R-OD-9).
+- File size returned to AI
+
+### Fixed
+
+- Eclipse grep's query parameter now explicitly describes text or regex matching, consistent with disk grep.
 
 ## [2.19.0] - 05.12.2026
 

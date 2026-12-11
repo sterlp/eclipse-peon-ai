@@ -61,7 +61,7 @@ Wrapping `RowLayout` so controls reflow on narrow views. Shares background with 
 | **AGENTS.md** | Label/icon | shown only when an AGENTS.md is found |
 | **⚡ N skills** | Toggle button | on/off; enables/disables skill loading; shows count |
 | **MCP on/off** | Toggle button | enables/disables MCP tool servers |
-| **Compact N/M** | Push button | color coding: yellow ≥ 70 %, red ≥ 88 % |
+| **Compact N/M** | Push button | color coding: yellow ≥ 70 %, red ≥ 85 % |
 
 ![Context selection](../../homepage/src/assets/context-selection.png)
 

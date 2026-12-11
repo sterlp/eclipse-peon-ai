@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,6 +45,27 @@ class DiskFileReadToolsTest {
     @BeforeEach
     void setUp() {
         tool = new DiskFileReadTool(tempDir);
+    }
+
+    // UC-RT-4
+    @Test
+    void listDirectoryNamesTheFileSize() throws IOException {
+        Files.write(tempDir.resolve("a.txt"), new byte[2048]);
+        Files.createDirectory(tempDir.resolve("sub"));
+        assertThat(tool.diskListDirectory(null)).isEqualTo(
+                "[FILE] " + tempDir.resolve("a.txt") + " (2 KB)\n[DIR] " + tempDir.resolve("sub"));
+    }
+
+    // UC-RT-4
+    @Test
+    void listDirectoryKeepsLineWhenSizeUnreadable() throws IOException {
+        Path link = tempDir.resolve("broken");
+        try {
+            Files.createSymbolicLink(link, tempDir.resolve("missing"));
+        } catch (UnsupportedOperationException | IOException e) {
+            Assumptions.assumeTrue(false, "Symbolic links unavailable");
+        }
+        assertThat(tool.diskListDirectory(null)).isEqualTo("[FILE] " + link);
     }
 
     @Test

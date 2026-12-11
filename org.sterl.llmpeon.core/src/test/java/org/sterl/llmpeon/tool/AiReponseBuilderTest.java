@@ -21,6 +21,63 @@ import org.sterl.llmpeon.streaming.AiCancellationException;
 
 class AiReponseBuilderTest {
 
+    private static List<AiReponseBuilder.ReferenceHit> referenceHits(int count) {
+        return java.util.stream.IntStream.rangeClosed(1, count)
+                .mapToObj(i -> new AiReponseBuilder.ReferenceHit("/file" + i, i)).toList();
+    }
+
+    // UC-OD-13
+    @Test
+    void referencesWithoutLimitDisclosesTotal() {
+        var result = AiReponseBuilder.references(referenceHits(50), 312, null);
+        assertThat(result.lines().filter(l -> l.contains(" @ lines: "))).hasSize(50);
+        assertThat(result).contains("showing 50 of 312 references — raise limit (max 500) or narrow by projectName");
+    }
+
+    // UC-OD-13
+    @Test
+    void referencesLimitAboveMaxIsClampedAndNamed() {
+        var result = AiReponseBuilder.references(referenceHits(312), 312, 1000);
+        assertThat(result.lines().filter(l -> l.contains(" @ lines: "))).hasSize(312);
+        assertThat(result).contains("limit set to 500 (maximum; requested 1000)").doesNotContain("showing");
+    }
+
+    // UC-OD-13
+    @Test
+    void referencesExactlyAtLimitHasNoDisclosure() {
+        assertThat(AiReponseBuilder.references(referenceHits(50), 50, null)).doesNotContain("showing");
+        assertThat(AiReponseBuilder.references(referenceHits(1), 1, 1)).doesNotContain("showing");
+    }
+
+    // UC-OD-13
+    @Test
+    void referenceLimitClamps() {
+        assertThat(AiReponseBuilder.referenceLimit(null)).isEqualTo(50);
+        for (int requested : new int[] {0, -3, 1, 500, 501}) {
+            int expected = requested <= 0 ? 50 : Math.min(requested, 500);
+            assertThat(AiReponseBuilder.referenceLimit(requested)).isEqualTo(expected);
+        }
+    }
+
+    // UC-OD-14
+    @Test
+    void referencesWithoutSourceLineAreNamedNotEmpty() {
+        var hits = java.util.Collections.nCopies(12, new AiReponseBuilder.ReferenceHit("/test_project", null));
+        assertThat(AiReponseBuilder.references(hits, 12, null))
+                .isEqualTo("/test_project — 12 references without source/line\n");
+    }
+
+    // UC-OD-14
+    @Test
+    void referencesMixedPathListsLinesAndMissing() {
+        var hits = List.of(new AiReponseBuilder.ReferenceHit("/file", 5),
+                new AiReponseBuilder.ReferenceHit("/file", null),
+                new AiReponseBuilder.ReferenceHit("/file", 7),
+                new AiReponseBuilder.ReferenceHit("/file", null));
+        assertThat(AiReponseBuilder.references(hits, 4, null))
+                .isEqualTo("/file @ lines: 5, 7\n/file — 2 references without source/line\n");
+    }
+
     @Test
     void grepCompleteFormatsMatchesModeAndCap() {
         // R8: line hits, unpadded; 1 distinct file >= maxFiles(1) → file cap

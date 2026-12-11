@@ -24,6 +24,7 @@ public abstract class TestAiAgent implements AiAgent {
         this.memory = memory;
     }
 
+    @Override public void addOneTimeOrder(org.sterl.llmpeon.agent.model.ContextInput order) {}
     @Override public String getName() { return name; }
     @Override public String getSystemPrompt() { return "system"; }
     @Override public ChatResponse call(UserInput input, AiMonitor monitor) { return null; }

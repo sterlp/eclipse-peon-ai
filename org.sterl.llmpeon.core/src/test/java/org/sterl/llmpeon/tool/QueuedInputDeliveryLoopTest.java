@@ -69,14 +69,19 @@ class QueuedInputDeliveryLoopTest {
     static class AskUserFake implements SmartTool {
         private final boolean cancel;
         private ToolLoopRequest request;
+        private Runnable beforeAnswer = () -> {};
+        private Runnable afterAnswer = () -> {};
 
         AskUserFake(boolean cancel) { this.cancel = cancel; }
 
         @Tool("fake askUser: the answer is yes")
         public String askUser() {
             if (cancel) throw new CancellationException("Canceled question");
-            return new QueuedMessageDelivery().prependToAnswer(request.getAgent(), request.getMonitor(), "yes",
+            beforeAnswer.run();
+            var answer = new QueuedMessageDelivery().prependToAnswer(request.getAgent(), request.getMonitor(), "yes",
                     request::appendAfterResults);
+            afterAnswer.run();
+            return answer;
         }
 
         @Tool("fake echo")
@@ -101,6 +106,7 @@ class QueuedInputDeliveryLoopTest {
         AgentQueueSeam.setMessageQueue(agent, queue);
         return agent;
     }
+
 
     private List<ChatMessage> secondRequestWithoutSystem() {
         return requests.get(1).messages().stream().filter(m -> !(m instanceof dev.langchain4j.data.message.SystemMessage)).toList();
