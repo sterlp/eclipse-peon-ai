@@ -51,3 +51,24 @@ The current Peon AI build only ships the Peon AI plugin, so this cannot happen a
 
 In *Window > Show View > Other…*, search for **Peon** or expand the **AI** category. The view's
 label is **AI Peon**.
+
+## Reference search fails on Eclipse older than 2026-09
+
+Peon reports `Reference search failed: ...` followed by an internal JDT message — typically
+`Cannot invoke "...getAnnotations()" because "field" is null`, thrown from
+`ProblemReporter.previewAPIUsed` — when the agent searches Java references.
+
+The cause is an upstream JDT defect, not a Peon AI bug
+([eclipse-jdt/eclipse.jdt.core#5188](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/5188)).
+While the search compiles source files, JDT reads an annotation on a JDK binary type
+(`@jdk.internal.javac.PreviewFeature`); that enum lives in a `jdk.compiler` package the
+module-filtered JRE hides, so the lookup returns null and older `jdt.core` dereferences it. Which
+search hits it depends on what the agent asks for — searching the references of a JDK type such as
+`java.lang.String` reproduces it reliably.
+
+Fix: run Peon AI on Eclipse 2026-09 or newer. Upstream the defect is fixed by
+[PR #5212](https://github.com/eclipse-jdt/eclipse.jdt.core/pull/5212) (merged 2026-07-22, part of
+`jdt.core` 3.47, shipped in Eclipse 2026-09). The failing line is in the platform, so no Peon AI
+release can work around it on an older IDE. Every other check we ran on Eclipse 2025-12 was green —
+that is why 2025-12 is documented as working with this one limitation.
+

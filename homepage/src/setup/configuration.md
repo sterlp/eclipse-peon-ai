@@ -15,7 +15,7 @@ The page shows the **Default for all agents** group with one connection block: *
 
 - **Ping** tests TCP connectivity (host and port) to the URL currently typed in the page, with a 3-second timeout. It does not validate the API key — the model **Refresh** does that implicitly.
 - All of these fields are read **live** by Refresh and Ping: you can test a new URL, key or provider without leaving the page or clicking Apply. **Cancel** discards the typed values; only **Apply/OK** saves them.
-- **URL (incl. port)** may be left empty where the provider has a built-in endpoint: **Ollama** uses `http://localhost:11434`, **LM Studio** uses `http://localhost:1234/v1`, and the GitHub providers their own endpoints. **OpenAI**-compatible providers have no built-in endpoint — an empty URL there is an error, and Peon reports *No base URL configured — open Window > Preferences > Peon AI* instead of a connection crash.
+- **URL (incl. port)** may be left empty where the provider has a built-in endpoint: **Ollama** uses `http://localhost:11434`, **LM Studio** uses `http://localhost:1234/v1`, and the GitHub providers their own endpoints. **OpenAI**-compatible providers and **OpenAI-Official** have no built-in endpoint — an empty URL there is an error, and Peon reports *No base URL configured — open Window > Preferences > Peon AI* instead of a connection crash.
 
 ### Model
 
@@ -30,7 +30,7 @@ Run models locally e.g. mac.
 | Setting | Value |
 |---------|-------|
 | Provider | `OLLAMA` |
-| Model | `llama3.2`, `codellama`, `qwen2.5-coder`, `mistral` |
+| Model | `llama3.2`, `codellama`, `qwen3.8-27b`, `mistral` |
 | Base URL | `http://localhost:11434` (default — may be left empty) |
 
 - [Ollama documentation](https://ollama.com/library)
@@ -42,19 +42,17 @@ Run models locally — e.g. for windows.
 
 | Setting | Value |
 |---------|-------|
-| Provider | `LM Studio / OpenAI HTTP 1.1` |
+| Provider | `LM_STUDIO` — dropdown label `LM Studio (OpenAI-compatible)` |
 | Model | `qwen/qwen3.8-27b` |
 | Base URL | `http://localhost:1234/v1` (default — may be left empty) |
-
-![google gemnini](../assets/lm-studio-setup.png)
 
 ### OpenAI
 
 | Setting | Value |
 |---------|-------|
-| Provider | `OPEN_AI` |
+| Provider | `OPEN_AI` — dropdown label `OpenAI (llama.cpp, unsloth, OmniRoute)` |
 | Model | `gpt-4o`, `gpt-4o-mini`, `o3-mini` |
-| Base URL | `https://api.openai.com/v1` |
+| Base URL | required — example `https://api.openai.com/v1`; any OpenAI-compatible server uses its own URL |
 | API Key | Your OpenAI API key |
 
 - [OpenAI model overview](https://platform.openai.com/docs/models)
@@ -64,6 +62,20 @@ Run models locally — e.g. for windows.
 Any OpenAI-compatible server (LM Studio, OpenRouter, LocalAI, vLLM, …) works by changing the Base URL.
 Set the API Key to a dummy value like `none` if the server does not require one.
 :::
+
+![OpenAI setup](../assets/open-ai-setup.png)
+
+### OpenAI-Official (Azure Foundry)
+
+The Responses API path — for an Azure AI Foundry resource, and for official OpenAI access that must
+not go through the Chat Completions endpoint.
+
+| Setting | Value |
+|---------|-------|
+| Provider | `OPEN_AI_OFFICIAL` — dropdown label `OpenAI-Official Azure Foundry` |
+| Model | whatever your resource serves — **Refresh** reads `<your URL>/models` |
+| Base URL | required — there is no built-in endpoint here, an empty URL is reported as *No base URL configured* |
+| API Key | required |
 
 ### Google Gemini
 
@@ -76,8 +88,6 @@ Set the API Key to a dummy value like `none` if the server does not require one.
 
 - [Gemini model overview](https://ai.google.dev/gemini-api/docs/models/gemini)
 - [Get a free API key](https://aistudio.google.com/apikey)
-
-![google gemnini](../assets/google-gemini.png)
 
 ### Mistral AI
 
@@ -93,15 +103,27 @@ Set the API Key to a dummy value like `none` if the server does not require one.
 
 ![mistral](../assets/mistral-setup.png)
 
+### Anthropic Claude
+
+| Setting | Value |
+|---------|-------|
+| Provider | `ANTHROPIC` — dropdown label `Anthropic Claude` |
+| Model | `claude-sonnet-4-6`, `claude-opus-4-8` |
+| Base URL | *(leave empty)* for `https://api.anthropic.com`, or your gateway URL |
+| API Key | Your Anthropic API key |
+
+The model list always comes from `https://api.anthropic.com/v1/models` — a gateway URL changes where
+the calls go, not what **Refresh** lists.
+
 ### GitHub (Marketplace)
 
 Using the [GitHub Models marketplace](https://github.com/marketplace/models) with pay-per-use billing.
 
 | Setting | Value |
 |---------|-------|
-| Provider | `GitHub (PAT)` |
+| Provider | `GITHUB_MODELS` — dropdown label `GitHub Models (PAT)` |
 | Model | Varies; use model picker to list available models |
-| Base URL | `https://models.inference.ai.azure.com` (default) or custom endpoint |
+| Base URL | `https://models.github.ai/inference` — built in, may stay empty; or a custom endpoint |
 | API Key | Your GitHub Personal Access Token (PAT) with `models:read` scope |
 
 **Authentication:**
@@ -119,9 +141,9 @@ Access Claude Sonnet, Claude Opus, Claude Haiku, GPT-5, and more as a [GitHub Co
 
 | Setting | Value |
 |---------|-------|
-| Provider | `GitHub Copilot (subscription)` |
+| Provider | `GITHUB_COPILOT` — dropdown label `OpenAI-GitHub Copilot (subscription)` |
 | Model | Claude Sonnet, Claude Opus, Claude Haiku, GPT-4o, GPT-5-mini, etc. |
-| Base URL | *(leave empty for github.com; enter custom domain for GitHub Enterprise)* |
+| Base URL | *(leave empty)* — built in `https://api.githubcopilot.com`; for GitHub Enterprise enter its Copilot API base URL |
 | API Key | *(leave empty; OAuth token obtained via login button)* |
 
 **Authentication:**
@@ -190,7 +212,7 @@ Per-agent Think values are configured on the [Advanced Configuration](./advanced
 
 Each Think value is a single string: **empty = unset**; on the string providers (OpenAI family, LM Studio) any other value is sent **verbatim** exactly as stored (`none` goes out as `reasoning.effort=none`, a legacy `false` as `reasoning.effort=false`); Ollama interprets off tokens (`false` / `off` / `no` / `nein` / `none`, case-insensitive → `think:false`, anything else → `think:true`); Anthropic keeps its own translation (off = nothing, `true` = [built-in model mapping](./advanced-configuration.md#built-in-model-mapping), a concrete value as-is). The field's form follows the selected provider (editable dropdown for Ollama, value list for the OpenAI family and Anthropic, free text for LM Studio, hidden for Gemini and Mistral). That also covers mixed setups — e.g. planning with one provider and implementing with another.
 
-The **Resend model thinking** checkbox controls whether the model's own reasoning is shown and sent back on the next turn (needed by most LLMs like Qwen 3.x, Mistral, DeepSeek). It is independent of the per-agent Think value.
+The **Resend model thinking** checkbox controls whether the model's own reasoning is shown and sent back on the next turn (needed by most LLMs like Qwen 3.8, Mistral, DeepSeek). It is independent of the per-agent Think value.
 
 ### Temperature
 

@@ -23,6 +23,12 @@ Eclipse Peon AI is an Eclipse RCP plugin that integrates a lightweight, context-
 
 ## Installation
 
+::: info Eclipse 2026-09
+Peon AI is built and tested against Eclipse 2026-09. Eclipse 2025-12 should work too — the one
+limitation measured there (Java reference search hits an upstream JDT bug) is described in
+[Troubleshooting](/setup/troubleshooting#reference-search-fails-on-eclipse-older-than-2026-09).
+:::
+
 ### Eclipse marketplace
 
 - [Peon AI on eclipse marketplace](https://marketplace.eclipse.org/content/peon-ai)
@@ -38,7 +44,7 @@ Install directly from Eclipse:
 
 ### Requirements
 
-- Eclipse 2025-12 or newer
+- Eclipse 2026-09 or newer
 - Java 21
 - An LLM provider ([LM Studio](https://lmstudio.ai/) or [Ollama](https://ollama.com/) recommended for local use)
 
@@ -47,7 +53,7 @@ Install directly from Eclipse:
 After installation, configure the plugin via **Window > Preferences > AI Peon > Peon Configuration**:
 
 1. **Provider**: Select your LLM provider (Ollama, OpenAI, Anthropic, etc.)
-2. **Model**: Enter the model name (e.g., `qwen3-coder`, `qwen3.8-27b` for Ollama)
+2. **Model**: Enter the model name (e.g., `qwen3.8-27b` for Ollama)
 3. **Base URL**: Set the API endpoint (e.g., `http://localhost:11434` for Ollama)
 4. **API Key**: Enter your API key if required
 
@@ -95,7 +101,7 @@ While the AI is working, a normal message is queued. Prefix it with `!` to mark 
 
 - **Main Plugin** (`org.sterl.llmpeon`): Eclipse e4 plugin with UI components
 - **Core** (`org.sterl.llmpeon.core`): Standalone module for LLM integration
-- **Target Platform** (`releng/llmpeon-target`): Eclipse 2025-12 based target platform
+- **Target Platform** (`releng/llmpeon-target`): Eclipse 2026-09 based target platform
 - **Features** (`releng/llmpeon-feature`): Eclipse feature definition
 
 ### Technology Stack

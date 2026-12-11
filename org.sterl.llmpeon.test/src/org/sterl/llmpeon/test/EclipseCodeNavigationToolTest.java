@@ -11,7 +11,7 @@ import org.sterl.llmpeon.parts.tools.EclipseCodeNavigationTool;
 public class EclipseCodeNavigationToolTest extends AbstractIntegrationTest {
 
     // UC-OD-14
-    @Test(timeout = 120_000)
+    @Test(timeout = 30_000)
     public void findReferencesWithoutSourceLine() {
         var result = subject.eclipseFindReferences("java.lang", "String", null, PeonTestFixture.PROJECT_NAME, null);
         assertContains(result, "/test_project — ");
@@ -20,7 +20,7 @@ public class EclipseCodeNavigationToolTest extends AbstractIntegrationTest {
     }
 
     // UC-OD-13
-    @Test(timeout = 60_000)
+    @Test(timeout = 30_000)
     public void findReferencesLimitAndTotal() throws Exception {
         createReferences(312);
         var result = subject.eclipseFindReferences(FIXTURE_PACKAGE, "RefTarget312", null, PeonTestFixture.PROJECT_NAME, null);
@@ -29,7 +29,7 @@ public class EclipseCodeNavigationToolTest extends AbstractIntegrationTest {
     }
 
     // UC-OD-13
-    @Test(timeout = 60_000)
+    @Test(timeout = 30_000)
     public void findReferencesExactlyFiftyHasNoDisclosure() throws Exception {
         createReferences(50);
         var result = subject.eclipseFindReferences(FIXTURE_PACKAGE, "RefTarget50", null, PeonTestFixture.PROJECT_NAME, null);
@@ -38,7 +38,7 @@ public class EclipseCodeNavigationToolTest extends AbstractIntegrationTest {
     }
 
     // UC-OD-13
-    @Test(timeout = 60_000)
+    @Test(timeout = 30_000)
     public void findReferencesLimitAboveMaxIsNamed() throws Exception {
         createReferences(312);
         var result = subject.eclipseFindReferences(FIXTURE_PACKAGE, "RefTarget312", null, PeonTestFixture.PROJECT_NAME, 1000);
@@ -47,7 +47,7 @@ public class EclipseCodeNavigationToolTest extends AbstractIntegrationTest {
         org.junit.Assert.assertFalse(result, result.contains("showing"));
     }
 
-    @Test(timeout = 60_000)
+    @Test(timeout = 30_000)
     public void matchMappingHandlesMissingLocationsAndSourceFailures() throws Exception {
         var method = EclipseCodeNavigationTool.class.getDeclaredMethod("toHit",
                 org.eclipse.jdt.core.search.SearchMatch.class, java.util.function.Function.class);
