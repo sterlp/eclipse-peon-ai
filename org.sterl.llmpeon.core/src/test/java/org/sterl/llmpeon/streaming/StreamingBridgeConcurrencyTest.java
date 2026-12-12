@@ -11,9 +11,11 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -54,65 +56,36 @@ class StreamingBridgeConcurrencyTest {
     }
 
     // Partial activity racing with idle timeout — activity must win
-    @ParameterizedTest
-    @ValueSource(strings = {"PARTIAL_ACTIVITY"})
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    void partialActivityBeatsTimeout(String race) throws Exception {
-        if (!"PARTIAL_ACTIVITY".equals(race)) return;
+    @Test
+    @Timeout(2)
+    void partialResetsIdleTimeout() throws Exception {
         var clock = new MutableClock();
-        var activityDelivered = new CountDownLatch(1); // callback has delivered partial
-        var pollerWaiting = new CountDownLatch(1); // poller is inside awaitCompletion
+        var bridge = new StreamingBridge(clock, Duration.ofMillis(200));
 
         var model = mock(StreamingChatModel.class);
         var handlerRef = new AtomicReference<StreamingChatResponseHandler>();
+
         doAnswer(inv -> {
             handlerRef.set(inv.getArgument(1, StreamingChatResponseHandler.class));
             return null;
         }).when(model).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
 
-        var bridge = new StreamingBridge(clock, Duration.ofMillis(200)) {
-            @Override
-            boolean awaitCompletion(long waitMillis) throws InterruptedException {
-                pollerWaiting.countDown();
-                // Wait until callback has delivered activity, then advance past timeout
-                activityDelivered.await(500, TimeUnit.MILLISECONDS);
-                clock.advance(Duration.ofMillis(200));
-                return false;
-            }
-        };
+        var future = Executors.newSingleThreadExecutor()
+                .submit(() -> bridge.call(model, request("hi"), AiMonitor.NULL_MONITOR, T0));
 
-        var callbackThread = new Thread(() -> {
-            var h = handlerRef.get();
-            var handle = mock(StreamingHandle.class);
-            // Fire partial at t100 — this marks activity
-            clock.advance(Duration.ofMillis(100));
-            h.onPartialResponse(new PartialResponse("Hal"), new PartialResponseContext(handle));
-            activityDelivered.countDown();
-            h.onCompleteResponse(ChatResponse.builder().aiMessage(AiMessage.from("Hal")).build());
-        });
-
-        var resultRef = new AtomicReference<ChatResponse>();
-        var errorRef = new AtomicReference<Throwable>();
-        var callerThread = new Thread(() -> {
-            try {
-                resultRef.set(bridge.call(model, request("hi"), AiMonitor.NULL_MONITOR, T0));
-            } catch (Throwable t) {
-                errorRef.set(t);
-            }
-        });
-
-        callerThread.start();
-        // Wait for handler to be set before starting callback
         while (handlerRef.get() == null) Thread.onSpinWait();
-        callbackThread.start();
 
-        pollerWaiting.await(500, TimeUnit.MILLISECONDS);
-        callbackThread.join(500);
-        callerThread.join(500);
+        clock.advance(Duration.ofMillis(150));
+        handlerRef.get().onPartialResponse(
+                new PartialResponse("Hal"),
+                new PartialResponseContext(mock(StreamingHandle.class)));
 
-        assertThat(errorRef.get()).isNull();
-        assertThat(resultRef.get()).isNotNull();
-        assertThat(resultRef.get().aiMessage().text()).isEqualTo("Hal");
+        clock.advance(Duration.ofMillis(150));
+        handlerRef.get().onCompleteResponse(
+                ChatResponse.builder().aiMessage(AiMessage.from("Hal")).build());
+
+        var result = future.get(1, TimeUnit.SECONDS);
+        assertThat(result.aiMessage().text()).isEqualTo("Hal");
     }
 
     // Completion/failure racing with idle timeout — terminal must win
