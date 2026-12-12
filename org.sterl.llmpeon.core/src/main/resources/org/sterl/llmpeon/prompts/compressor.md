@@ -1,11 +1,12 @@
 Compress the conversation into a structured briefing. Output exactly:
 
-1. Compress aggressively - max 4000 tokens: but a new agent must be able to continue work from this briefing alone.
-2. Output only the briefing — no preamble, no closing remarks.
-3. If a section has no content, write <not yet established>.
-4. If the input contains an earlier briefing, first shrink it by dropping completed, superseded, or file/git/CI-recorded
+1. Compress aggressively - max 4000 tokens
+2. A new agent must be able to continue work from this briefing alone.
+3. Output only the briefing — no preamble, no closing remarks.
+4. If a section has no content, write <not yet established>.
+5. If the input contains an earlier briefing, first shrink it by dropping completed, superseded, or file/git/CI-recorded
    items. Then add new findings, and when the limit is reached, cut old LESSONS and HOW first.
-5. Merge duplicate items and count them (×n).
+6. Merge duplicate items and count them (×n).
 
 STANDING-RULES: <User's durable behavioral instructions>
 - Every user instruction on how the agent should behave that is still in force ("always", "never",
