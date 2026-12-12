@@ -241,7 +241,7 @@ public class EclipseBuildToolTest extends AbstractIntegrationTest {
     }
 
     // UC-OD-5, UC-OD-6
-    @Test(timeout = 30000)
+    @Test(timeout = 30_000)
     public void buildReportShowsProjectErrors() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         try {

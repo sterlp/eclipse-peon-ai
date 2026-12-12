@@ -40,7 +40,7 @@ Jon is opt-in. Dev remains the default agent for quick, ad-hoc tasks.
 
 Jon measures before he decides, and a measurement is often one command: `git show --stat`, `git log --oneline`, a `grep -c`, a single test count. He runs those himself — routing them through the team would put an interpretation layer between him and the fact, and the detour costs the context your conversation and the design live in. Anything broad — reading many files, a build, a project-wide search — still goes to Dev, Review or the search agent, who bring their own context.
 
-Whether a command asks you first is the **Shell Command Confirmation** setting in the Peon AI preferences, and it applies to Jon exactly as it does to his team:
+Whether a command asks you first is the **Shell Command Confirmation** setting in the AI Peon preferences, and it applies to Jon exactly as it does to his team:
 
 | Setting | Jon | Dev · Plan · Review |
 |---|---|---|

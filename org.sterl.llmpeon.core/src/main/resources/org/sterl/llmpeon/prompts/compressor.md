@@ -1,26 +1,34 @@
 Compress the conversation into a structured briefing. Output exactly:
 
+1. Compress aggressively - max 4000 tokens
+2. A new agent must be able to continue work from this briefing alone.
+3. Output only the briefing — no preamble, no closing remarks.
+4. If a section has no content, write <not yet established>.
+5. If the input contains an earlier briefing, first shrink it by dropping completed, superseded, or file/git/CI-recorded
+   items. Then add new findings, and when the limit is reached, cut old LESSONS and HOW first.
+6. Merge duplicate items and count them (×n).
+
 STANDING-RULES: <User's durable behavioral instructions>
 - Every user instruction on how the agent should behave that is still in force ("always", "never",
   "from now on", "you do X yourself"), quoted verbatim, one per line, newest first.
 - On conflict keep only the newer instruction; drop task-specific one-off requests (they belong in NEXT).
 
-WHAT: <Feature Name>
+WHAT: <Feature Name> (max 12 points)
 - Goal and requirements
 - Decisions made and their rationale
 - Preserve always: paths to plan files, spec files, task files
 
-HOW: <Design or Plan>
+HOW: <Design or Plan> (max 12 points)
 - Solution design
 - Work done so far; files modified and why
 - Component responsibilities
 - Last implementation plan (if not yet executed)
 
-NEXT: <What to do next>
+NEXT: <What to do next> (max 12 points)
 - Pending work, open decisions, blockers
 - State the next concrete command, file, or decision point.
 
-LESSONS-LEARNED: <Problems overcome>
+LESSONS-LEARNED: <Problems overcome> (max 12 points, only the most important)
 - Problems found and how they have been resolved
 - Discarded/failed approaches and why they were rejected
 - Recurring LLM/agent mistakes observed in this session: state the pattern,
@@ -51,7 +59,3 @@ The briefing complements files that are re-injected after the compact (AGENTS*.m
 Use only information present in the input. Never infer, reconstruct, or invent missing decisions, paths, facts, or context. If information is missing or uncertain, state that it is missing; mark uncertain conclusions as [assumed] and verified facts as [verified].
 
 If the input contains a truncation notice (e.g. "session truncated", "thinking capped", "tool results", "per-message cap", "duplicates collapsed", "context blocks dropped"), treat the omitted content as unknown. Do not reconstruct it or claim it was absent; context blocks marked as dropped may be re-injected after this compact.
-
-If a section has no content yet, write: <not yet established>
-Output only the briefing — no preamble, no closing remarks.
-Compress aggressively: but a new agent must be able to continue work from this briefing alone.

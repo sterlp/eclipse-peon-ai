@@ -5,21 +5,23 @@ description: How to install Eclipse Peon AI
 
 # Installation
 
+::: info Eclipse 2026-09
+Peon AI is built and tested against the Eclipse 2026-09 target platform. Eclipse 2025-12 should
+work too; the one limitation measured there — a Java reference search failing with an upstream JDT
+bug — is described in
+[Troubleshooting](/setup/troubleshooting#reference-search-fails-on-eclipse-older-than-2026-09).
+:::
+
 ## Eclipse marketplace  (Recommended)
 
 - [Peon AI on eclipse marketplace](https://marketplace.eclipse.org/content/peon-ai)
 
-## LM Studio
+## OpenAI
 
-![LM Studio](../assets/lm-studio-setup.png)
+![OpenAI setup](../assets/open-ai-setup.png)
 
-### Google Gemini example
-
-![install ollama](../assets/google-gemini.png)
-
-- URL: https://generativelanguage.googleapis.com
-- Keys: https://aistudio.google.com/api-keys
-- Models: https://ai.google.dev/gemini-api/docs/models
+- Models: https://platform.openai.com/docs/models
+- Keys: https://platform.openai.com/api-keys
 
 ## Update Site
 
@@ -36,7 +38,7 @@ Install directly from Eclipse:
 
 ## Requirements
 
-- Eclipse 2025-12 or newer
+- Eclipse 2026-09 or newer
 - Java 21
 - An LLM provider (Ollama recommended for local use)
 

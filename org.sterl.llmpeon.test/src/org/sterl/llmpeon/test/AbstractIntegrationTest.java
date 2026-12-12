@@ -16,6 +16,12 @@ import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.jdt.core.IClasspathEntry;
+import org.eclipse.jdt.core.JavaCore;
+import org.eclipse.jdt.internal.launching.StandardVMType;
+import org.eclipse.jdt.launching.IVMInstall;
+import org.eclipse.jdt.launching.IVMInstallType;
+import org.eclipse.jdt.launching.JavaRuntime;
 import org.junit.After;
 import org.junit.BeforeClass;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
@@ -82,6 +88,18 @@ public abstract class AbstractIntegrationTest extends AbstractUnitTest {
                 }
                 project.create(desc, monitor);
                 project.open(monitor);
+                
+                var javaProject = JavaCore.create(project);
+                var entries = javaProject.getRawClasspath();
+                var javaContainer = JavaCore.newContainerEntry(jrePath());
+                for (int i = 0; i < entries.length; i++) {
+                    if (entries[i].getEntryKind() == IClasspathEntry.CPE_CONTAINER
+                            && entries[i].getPath().segment(0).equals(JavaRuntime.JRE_CONTAINER)) {
+                        entries[i] = javaContainer;
+                    }
+                }
+                javaProject.setRawClasspath(entries, null);
+                
                 project.build(IncrementalProjectBuilder.FULL_BUILD, new NullProgressMonitor());
                 waiter.complete(null);
             } catch (Exception e) {
@@ -90,6 +108,17 @@ public abstract class AbstractIntegrationTest extends AbstractUnitTest {
         }, new NullProgressMonitor());
 
         waiter.get(10, TimeUnit.SECONDS);
+    }
+    
+    protected static IPath jrePath() {
+        IVMInstall vm = JavaRuntime.getDefaultVMInstall();
+        if (vm == null) {
+            IVMInstallType type = JavaRuntime.getVMInstallType(StandardVMType.ID_STANDARD_VM_TYPE);
+            vm = type.createVMInstall("test-jdk");
+            vm.setName("test-jdk");
+            vm.setInstallLocation(new File(System.getProperty("java.home")));
+        }
+        return JavaRuntime.newJREContainerPath(vm);
     }
 
     protected static boolean isWorkspaceAvailable() {

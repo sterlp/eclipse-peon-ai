@@ -89,7 +89,7 @@ tools use. Create it and you are done, there is nothing to configure:
 
 Skills in the `skills` subfolder of your config directory (default `~/.peon/skills`) are still
 loaded, but that location is **deprecated**: existing skills keep working, new ones belong in
-`~/.agents/skills`. Its base directory is **Window > Preferences > AI Peon > Peon Configuration**
+`~/.agents/skills`. Its base directory is **Window > Preferences > AI Peon > Peon configuration**
 → *Config directory*. A separate Eclipse project works fine — just point the preference at the folder.
 
 At startup, Peon AI reads only the `name` and `description` from each skill (~100 tokens

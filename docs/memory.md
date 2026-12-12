@@ -2,6 +2,23 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
+## Stand 2026-12-11 — Target 2026-09 + Doku-Sweep (Branch `story/target-2026-09`)
+
+- Build-Seite: `releng/llmpeon-target/llmpeon.target` → releases/2026-09, dazu README- und
+  Homepage-Provider-Doku — in `e40294b3`, gepusht, aber nicht in `main` (main = `e49fa210`).
+  Pauls compressor-Prompt mit den härteren Kurzregeln: `29dd7876`. Grund und Reichweite des
+  Target-Sprungs: [adr/0081-target-2026-09-jdt-reference-search.md](adr/0081-target-2026-09-jdt-reference-search.md).
+- Doc-Sweep dazu: CHANGELOG `[2.19.1]` trägt die Eclipse-2026-09-Zeile · ADR-0044-Addendum
+  2026-10-06 auf die Floors verkürzt (Target-Passage ersetzt, nicht angehängt) · ADR-0072 und
+  `resolved-points.md` auf den geprüften p2-Pfad `sterlp.github.io/eclipse-peon-ai/` ·
+  `org.sterl.llmpeon.core/docs/prompts.md` gelöscht, `system-prompts.md` ist die einzige
+  Prompt-Karte (15 Dateien, jede Lade-Stelle mit `file:line` gemessen) · Präferenzen-Pfad in
+  13 Doku-Stellen auf `AI Peon` + `Peon configuration`/`Peon expert configuration` gebracht.
+- Pauls `compressor.md` (Kurzregeln 1–5): SOLL-Zeile in `system-prompts.md` — Briefing ~4000 Token,
+  je Block höchstens 12 Punkte, Duplikate ×n, bei Überlauf alte LESSONS/HOW zuerst.
+- Offen aus diesem Sweep → `open-points.md` (Code-Strings des Präferenzen-Pfads,
+  `EclipseCodeNavigationTool` False Negative + JDT-Interna-Leak, Floors 2025-12, 30-s-Timeouts).
+
 ## Stand 2026-12-05 — Release 2.19.0
 
 - Plan-Werkzeug im Core (`42befb95`) abgenommen, R-PLN-8 nachgebaut, Doku-Sweep
@@ -27,7 +44,9 @@
 
 ## Nächste Schritte
 
-1. CI-Lauf zu `2.19.0` beobachten; fällt er aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).
+1. `story/target-2026-09` mit Paul mergen (Squash) — Doku und Target liegen auf dem Branch;
+   `2.19.1` hat eine CHANGELOG-Sektion, aber noch keinen Tag. CI-Läufe zu `2.19.0`/`2.19.1`
+   beobachten; fällt einer aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -69,6 +88,10 @@
    herum; löschen wäre History-Pflege, nicht meine Entscheidung.
 
 ## Beobachtete Tool-Probleme
+
+- Workspace-Pfade der Doku: core = `/llmpeon-core/docs`, Plugin = `/org.sterl.llmpeon/docs`,
+  `homepage/**` und `README.md` hängen dagegen am Parent — `/llmpeon-parent/homepage/…`. Ein
+  `/llmpeon-homepage/…` gibt es nicht.
 
 - `editFile` ersetzt ALLE Treffer → Anker vorher per Grep auf Eindeutigkeit prüfen, danach Zähl-Check.
   Neu (2026-12-05, selbst ausgelöst): `editFile` verschluckt den **alten** Text, wenn die neue

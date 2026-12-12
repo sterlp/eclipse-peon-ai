@@ -3,6 +3,28 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-11 — Target 2026-09 und Doku-Sweep (Jon)
+
+- ❓ **Präferenzen-Pfad in den Code-Strings.** Registriert ist `Window > Preferences > AI Peon` mit
+  `Peon configuration` / `Peon expert configuration` / `Peon MCP configuration` /
+  `Peon voice configuration` (`plugin.xml:15-46`). Die Docs stehen seit heute auf diesem Pfad, der
+  Code sagt weiterhin „… open Window > Preferences > Peon AI" (`LlmProvider.java:44`,
+  `AIChatView.java:612`) und „Preferences > AI Peon MCP" (`StatusLineWidget.java:100`). Nutzersichtbarer
+  Text, kein Test prüft den Suffix (`ProviderBaseUrlTest` prüft nur „No base URL configured"). Wer den
+  Code ändert, zieht im selben Zyklus die wörtlichen Zitate nach:
+  `homepage/src/setup/configuration.md:18`, `org.sterl.llmpeon/docs/default-inheritance.md:54,101`.
+- ❓ **Referenzsuche lügt an zwei Stellen** (`EclipseCodeNavigationTool.java`): :218-220 wirft jeden
+  Suchfehler als `RuntimeException("Reference search failed: " + e.getMessage())` und gibt damit
+  JDT-Interna ins Modell; :196-198 antwortet „No references found", wenn JDT nach einem verschluckten
+  Fehler null Matches liefert — False Negative im Sinne der AGENTS.md-Regel „A tool must never lie
+  about a limit". Eigene Story in `tool-output-disclosure.md`, kein Doc-Sweep.
+- ⏳ **MANIFEST-Floors bleiben 2025-12** obwohl das Target 2026-09 ist — begründet in
+  [ADR-0081](adr/0081-target-2026-09-jdt-reference-search.md); die Homepage sagt „2026-09 or newer" und
+  erklärt die 2025-12-Ausnahme. Anders entscheiden heißt: Floors heben, und Nutzer auf älterem Eclipse
+  installieren dann gar nicht mehr.
+- ⏳ **Gate-Lücke:** Pauls Timeouts 30 s in `EclipseCodeNavigationToolTest` waren in `e40294b3` schon
+  committet, aber nie gefahren — Paul läuft die Klasse am 2026-12-11 selbst.
+
 ## 2026-12-10 — Smoke-Test-Nachlese (R-OD-9/10)
 
 - ❓ **`AgentsTool.errorText()`** schreibt den vollen Stack in das für den Agenten sichtbare `status()` und

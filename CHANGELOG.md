@@ -9,6 +9,7 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Changed
 
+- Peon AI is now built against the Eclipse 2026-09 target platform, and 2026-09 is the supported Eclipse version. Older releases still install and run — the bundle ranges reach 2025-12 — but there a Java reference search can abort with an upstream JDT error ([eclipse-jdt/eclipse.jdt.core#5188](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/5188)). The fix is in the `jdt.core` that ships with 2026-09, so no Peon AI release can work around it.
 - Java reference searches now accept an optional limit (default 50, maximum 500), disclose total and clamped limits, and explicitly count references without source or line information (R-OD-10).
 - Tool failures now return the cause chain and at most five root-cause stack frames, with an explicit truncation notice instead of the full stack (R-OD-9).
 - File size returned to AI

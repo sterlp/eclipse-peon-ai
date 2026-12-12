@@ -56,6 +56,17 @@ Title, navigation tabs, and Mermaid/component setup are project-specific — add
 
 ## Installation
 
+### Eclipse version
+
+Peon AI is built and tested against the Eclipse 2026-09 target platform.
+
+Eclipse 2025-12 should work as well — every bundle range resolves there, and the only failure
+measured on 2025-12 was a Java reference search aborting with an internal JDT error. That error is
+an upstream bug ([eclipse-jdt/eclipse.jdt.core#5188](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/5188)),
+fixed 2026-07-22 and contained in the `jdt.core` shipped with Eclipse 2026-09; no Peon AI change can
+work around it. Symptom, cause and remedy:
+[Troubleshooting](https://peon-ai-4e.sterl.org/setup/troubleshooting#reference-search-fails-on-eclipse-older-than-2026-09).
+
 ### Eclipse marketplace
 
 - [Peon AI on eclipse marketplace](https://marketplace.eclipse.org/content/peon-ai)
@@ -74,31 +85,31 @@ Title, navigation tabs, and Mermaid/component setup are project-specific — add
 
 ![Install](./homepage/src/assets/install.png)
 
-#### LM Studio
-
-![LM Studio](./homepage/src/assets/lm-studio-setup.png)
-
-#### Gemini
-![google gemnini](./homepage/src/assets/google-gemini.png)
-
 ### Or find a free LLM
 
 - https://models.dev/
 
 ## Configuration
 
-Configure via **Window > Preferences > Peon AI**:
+Configure via **Window > Preferences > AI Peon**:
 
-| Provider | Model | Base URL | API Key |
-|----------|-------|----------|---------|
-| `OLLAMA` | `llama3.2`, `codellama`, `qwen2.5-coder` | `http://localhost:11434` | — |
-| `LM Studio` | `qwen/qwen3.8-27b` | `http://localhost:1234/v1` | — |
-| `OPEN_AI` | `gpt-4o`, `gpt-4o-mini` | `https://api.openai.com/v1` | required |
-| `GOOGLE_GEMINI` | `gemini-3.8-flash` | *(leave empty)* | required |
-| `MISTRAL` | `mistral-large-latest`, `devstral-latest` | *(leave empty)* — `https://api.mistral.ai` for voice | required |
-| `ANTHROPIC` | `claude-sonnet-4-6`, `claude-opus-4-8` | *(leave empty)* | required |
-| `GITHUB_MODELS` | Various (use model picker) | `https://models.inference.ai.azure.com` | GitHub PAT |
-| `GITHUB_COPILOT` | Claude Sonnet/Opus, GPT-5, etc. | *(leave empty)* | OAuth login |
+Example — OpenAI, here against an OpenAI-compatible server; any other one works the same way with its own URL:
+
+![OpenAI setup](./homepage/src/assets/open-ai-setup.png)
+
+Providers in the order of the dropdown, with the label you see there:
+
+| Provider | Dropdown label | Model | Base URL | API Key |
+|----------|----------------|-------|----------|---------|
+| `OPEN_AI` | OpenAI (llama.cpp, unsloth, OmniRoute) | `gpt-4o`, `gpt-4o-mini`, or any model of your server | required — example `https://api.openai.com/v1`; OpenAI-compatible servers use their own URL | required |
+| `LM_STUDIO` | LM Studio (OpenAI-compatible) | `qwen/qwen3.8-27b` | `http://localhost:1234/v1` — built in, may stay empty | — |
+| `OLLAMA` | Ollama | `llama3.2`, `codellama`, `qwen3.8-27b` | `http://localhost:11434` — built in, may stay empty | — |
+| `OPEN_AI_OFFICIAL` | OpenAI-Official Azure Foundry | whatever the endpoint serves — use Refresh | required — your Azure Foundry / OpenAI Responses API endpoint | required |
+| `GITHUB_COPILOT` | OpenAI-GitHub Copilot (subscription) | Claude Sonnet/Opus, GPT-5, etc. | `https://api.githubcopilot.com` — built in, may stay empty | OAuth login |
+| `GOOGLE_GEMINI` | Google Gemini | `gemini-3.8-flash` | *(leave empty)* | Google AI Studio key |
+| `MISTRAL` | Mistral | `mistral-large-latest`, `devstral-latest` | *(leave empty)* | required |
+| `ANTHROPIC` | Anthropic Claude | `claude-sonnet-4-6`, `claude-opus-4-8` | *(leave empty)* for `api.anthropic.com`, or your gateway URL | required |
+| `GITHUB_MODELS` | GitHub Models (PAT) | the GitHub catalog — use Refresh | `https://models.github.ai/inference` — built in, may stay empty | GitHub PAT |
 
 > **OpenAI-compatible APIs** (LM Studio, OpenRouter, vLLM, GitHub Models, …): use appropriate provider or `OPEN_AI` with custom base URL.
 > 
@@ -136,7 +147,7 @@ Example workflows:
 ## .peon Config Directory (`~/.peon`)
 
 Customize Peon AI with agents, commands, and skills — change the base directory via
-**Window > Preferences > Peon AI**:
+**Window > Preferences > AI Peon**:
 
 ```text
 ~/.peon/
@@ -161,7 +172,7 @@ Customize Peon AI with agents, commands, and skills — change the base director
 ## Requirements
 
 - Java 21
-- Eclipse 2025-12 or newer
+- Eclipse 2026-09 or newer — why, and the 2025-12 situation: [Eclipse version](#eclipse-version)
 
 ## Exclude gh-pages from pull
 

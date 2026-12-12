@@ -9,7 +9,7 @@ description: How to build Eclipse Peon AI
 
 - Java 21
 - Maven 3.9+
-- Eclipse 2025-12 with PDE (Plugin Development Environment)
+- Eclipse 2026-09 with PDE (Plugin Development Environment)
 
 ## Build Commands
 

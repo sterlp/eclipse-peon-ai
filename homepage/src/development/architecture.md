@@ -23,7 +23,7 @@ llm-peon/
 ├── org.sterl.llmpeon.core/         # Standalone Maven JAR (non-OSGi)
 ├── org.sterl.llmpeon.test/         # Test module for core library
 ├── releng/
-│   ├── llmpeon-target/             # Target platform (Eclipse 2025-12)
+│   ├── llmpeon-target/             # Target platform (Eclipse 2026-09)
 │   ├── llmpeon-feature/           # Eclipse feature
 │   └── llmpeon-update-site/       # p2 repository
 ├── docs/                          # Design docs / ADRs
