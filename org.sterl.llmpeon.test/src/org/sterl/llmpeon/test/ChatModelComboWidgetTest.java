@@ -309,7 +309,7 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     private BuiltWidget newWidget(String model, List<String> committed) {
         var parent = new Composite(shell, SWT.NONE);
         parent.setLayout(new RowLayout(SWT.HORIZONTAL));
-        var widget = new ChatModelComboWidget(parent, ActionsBarWidget.COMBO_WIDTH,
+        var widget = new ChatModelComboWidget(parent, 200,
                 () -> ModelComboWidget.baseSnapshot(mockLlmServer.newConfig(model)), committed::add);
         widget.setModel(model); // like AIChatView.applyConfig
         return new BuiltWidget(parent, widget);
