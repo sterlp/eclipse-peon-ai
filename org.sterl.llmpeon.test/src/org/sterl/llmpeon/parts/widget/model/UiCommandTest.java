@@ -84,6 +84,22 @@ public class UiCommandTest {
     }
 
     @Test
+    public void shouldSerializeSetScrollLockCommand() throws Exception {
+        // GIVEN the scroll lock command for both states
+        var locked = new SetScrollLockCommand(true);
+        var unlocked = new SetScrollLockCommand(false);
+
+        // WHEN serialized
+        String json = mapper.writeValueAsString(locked);
+
+        // THEN type + payload reach the browser channel (chat.html reads event.data.locked)
+        assertEquals("setScrollLock", locked.type());
+        assertTrue(json, json.contains("\"type\":\"setScrollLock\""));
+        assertTrue(json, json.contains("\"locked\":true"));
+        assertTrue(mapper.writeValueAsString(unlocked).contains("\"locked\":false"));
+    }
+
+    @Test
     public void shouldReturnCorrectTypeValues() {
         // WHEN type() is called on each command
         assertEquals("setTheme", SetThemeCommand.LIGHT.type());

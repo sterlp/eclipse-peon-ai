@@ -2,6 +2,7 @@ package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -9,7 +10,10 @@ import java.lang.reflect.Proxy;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
@@ -35,14 +39,16 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
         // GIVEN a header bar in the test shell
         var bar = ui(this::newBar);
 
-        // THEN it renders exactly five children: tokens · divider · roster · codegraph · hammer
+        // THEN it renders exactly six children: tokens · divider · roster · scrollLock · codegraph · hammer
         var children = ui(() -> bar.getChildren());
-        assertEquals(5, children.length);
+        assertEquals(6, children.length);
         assertTrue("tokens readout expected first", children[0] instanceof TokenHeaderWidget);
         assertTrue("divider expected second", children[1] instanceof Label);
         assertTrue("roster expected third", children[2] instanceof AiAgentStatusWidget);
-        assertTrue("codegraph indicator expected fourth", children[3] instanceof Label);
-        assertTrue("hammer expected last", children[4] instanceof Button);
+        assertTrue("scroll lock toggle expected fourth", children[3] instanceof Button b && b.getSelection() == false
+                && b.getImage() != null);
+        assertTrue("codegraph indicator expected fifth", children[4] instanceof Label);
+        assertTrue("hammer expected last", children[5] instanceof Button);
     }
 
     // R-CG-8
@@ -103,17 +109,82 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
         assertStopImage(label);
     }
 
+    @Test
+    public void scrollLockToggle_keepsColoredIconAndPaintsFrameWhenLocked() {
+        // GIVEN a header bar, initially unlocked
+        var bar = ui(this::newBar);
+        var button = ui(() -> (Button) bar.getChildren()[3]);
+        var icon = ui(button::getImage);
+        assertEquals("Scroll Lock: off", ui(button::getToolTipText));
+
+        // WHEN the user locks
+        ui(() -> {
+            button.setSelection(true);
+            button.notifyListeners(SWT.Selection, new Event());
+            return null;
+        });
+
+        // THEN the icon stays full-color (console style) and the tooltip says "on"
+        assertSame("the icon must stay full-color in both states", icon, ui(button::getImage));
+        assertEquals("Scroll Lock: on", ui(button::getToolTipText));
+
+        // THEN a frame is painted around the button while locked
+        assertTrue("locked state must paint the active frame", ui(() -> paintHasFrame(button)));
+
+        // WHEN the user unlocks again
+        ui(() -> {
+            button.setSelection(false);
+            button.notifyListeners(SWT.Selection, new Event());
+            return null;
+        });
+
+        // THEN the tooltip says "off" and no frame is painted
+        assertEquals("Scroll Lock: off", ui(button::getToolTipText));
+        assertTrue("unlocked state must not paint a frame", ui(() -> !paintHasFrame(button)));
+    }
+
+    /**
+     * Fires the button's PaintListeners onto an offscreen image pre-filled black and reports
+     * whether a non-black pixel landed one pixel inside the top-left corner — the painted
+     * active frame (drawn inset by 1px so the hover background stays visible around it).
+     */
+    private static boolean paintHasFrame(Button button) {
+        if (button.getBounds().width < 4 || button.getBounds().height < 4) {
+            button.setSize(40, 40);
+        }
+        var bounds = button.getBounds();
+        var image = new Image(button.getDisplay(), bounds.width, bounds.height);
+        try {
+            var gc = new GC(image);
+            try {
+                gc.setBackground(button.getDisplay().getSystemColor(SWT.COLOR_BLACK));
+                gc.fillRectangle(0, 0, bounds.width, bounds.height);
+                var paint = new Event();
+                paint.gc = gc;
+                button.notifyListeners(SWT.Paint, paint);
+                int rgb = image.getImageData().getPixel(1, 1);
+                return ((rgb >> 16) & 0xFF) > 32 || ((rgb >> 8) & 0xFF) > 32 || (rgb & 0xFF) > 32;
+            } finally {
+                gc.dispose();
+            }
+        } finally {
+            image.dispose();
+        }
+    }
+
     private HeaderBarWidget newBar() {
         return new HeaderBarWidget(shell, SWT.NONE,
                 () -> "Peon-PO",
                 () -> List.<ToolStatus>of(),
                 () -> List.<AiAgent>of(),
                 agent -> {},
-                () -> false);
+                () -> false,
+                locked -> {});
     }
 
     private static Label codegraphLabel(HeaderBarWidget bar) {
-        return (Label) bar.getChildren()[3];
+        // children: tokens, divider, roster, scrollLock, codegraph, hammer
+        return (Label) bar.getChildren()[4];
     }
 
     /** codegraph.svg renders 24x24 (32x32 viewBox) — the STOP elcl16 icon renders 16x16. */

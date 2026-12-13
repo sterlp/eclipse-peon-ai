@@ -176,6 +176,11 @@
             overflow-y: auto;
         }
 
+        /* Scroll lock: the reader reviews history — keep the live overlay small. */
+        body.scroll-locked .live-chunk {
+            max-height: 60px;
+        }
+
         .live-chunk::after {
             content: "▊";
             font-size: 10px;
@@ -333,8 +338,17 @@
             }
             return self.renderToken(tokens, idx, options, env);
         };
+        // Scroll lock: while locked, appended output must not jump the view to the bottom.
+        let scrollLocked = false;
+
+        // Explicit jump — always honoured (host command; e.g. the question widget must become
+        // visible even while locked, R-UI1).
         function scrollToBottom() {
             window.scrollTo(0, document.body.scrollHeight);
+        }
+
+        function autoScrollToBottom() {
+            if (!scrollLocked) scrollToBottom(); // the lock only suppresses auto-follow
         }
 
         function toolMessage(message) {
@@ -352,7 +366,7 @@
                 div.innerHTML = message;
                 container.appendChild(div);
             }
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
 
@@ -383,7 +397,7 @@
 
             // Scroll page to bottom after live preview becomes visible
             if (wasHidden) {
-                scrollToBottom();
+                autoScrollToBottom();
             }
         }
 
@@ -409,7 +423,7 @@
                 div.innerHTML = md.render(message.message ?? "");
                 container.appendChild(div);
             }
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
         document.addEventListener("click", e => {
@@ -483,7 +497,7 @@
                 colorScheme: document.body.getAttribute('data-peon-theme') || 'light'
             });
             diff2htmlUi.draw();
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
         function clearMessages() {
@@ -510,6 +524,11 @@
                         break;
                     case "scrollToBottom":
                         scrollToBottom();
+                        break;
+                    case "setScrollLock":
+                        scrollLocked = !!event.data.locked;
+                        document.body.classList.toggle("scroll-locked", scrollLocked);
+                        if (!scrollLocked) scrollToBottom(); // locking freezes in place; unlocking resumes follow
                         break;
                 }
             } else if (event.data.role) {
