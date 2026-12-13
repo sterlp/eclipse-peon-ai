@@ -43,6 +43,26 @@ public class ChatHtmlScrollLockTest {
                 !body.contains("scrollLocked"));
     }
 
+    // The question widget grows after the explicit jump; the webview viewport shrink is
+    // delivered to the DOM asynchronously and can land AFTER the scroll command. The page
+    // tracks whether the reader sits at the bottom and re-applies the jump on resize — no
+    // time-based flag, so an unrelated later resize never yanks a locked reader down.
+    @Test
+    public void viewportResizeKeepsTheBottomReaderAtTheBottom() throws IOException {
+        var html = ChatHtmlSource.load();
+
+        var body = ChatHtmlSource.functionBody(html, "scrollToBottom");
+        assertTrue("scrollToBottom must refresh the bottom position synchronously (the scroll event may arrive after a resize):\n"
+                + body, body.contains("refreshAtBottom()"));
+        assertTrue("the fix must not fall back to a time-based flag:\n" + body, !body.contains("setTimeout"));
+        assertTrue("the resize must re-apply the jump only from the tracked bottom position:\n" + html,
+                html.contains("if (atBottom) window.scrollTo(0, document.body.scrollHeight)"));
+        assertTrue("the bottom position must be tracked on scroll:\n" + html,
+                html.contains("addEventListener(\"scroll\", refreshAtBottom"));
+        assertTrue("the bottom position must be tracked on DOM growth (locked reader stays put):\n" + html,
+                html.contains("new MutationObserver(refreshAtBottom)"));
+    }
+
     @Test
     public void setScrollLockCommandIsHandledAndUnlockResumesFollowing() throws IOException {
         var html = ChatHtmlSource.load();

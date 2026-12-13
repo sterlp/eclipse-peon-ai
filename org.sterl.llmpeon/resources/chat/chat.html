@@ -341,11 +341,29 @@
         // Scroll lock: while locked, appended output must not jump the view to the bottom.
         let scrollLocked = false;
 
+        // Sticky bottom: the host can shrink the webview viewport right after a jump (the
+        // question widget grows) and the resize reaches the DOM afterwards. Track whether the
+        // reader sits at the bottom — on scroll and on DOM growth, so a locked reader mid-
+        // history is never yanked down — and re-apply the jump on resize when they do.
+        let atBottom = true;
+        const refreshAtBottom = () => {
+            if (!document.body) return; // parser mutations arrive before body exists
+            atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 4;
+        };
+        window.addEventListener("scroll", refreshAtBottom, { passive: true });
+        // documentElement, not body: this script runs in <head>, where body does not exist yet.
+        new MutationObserver(refreshAtBottom).observe(document.documentElement, { childList: true, subtree: true });
+
         // Explicit jump — always honoured (host command; e.g. the question widget must become
         // visible even while locked, R-UI1).
         function scrollToBottom() {
             window.scrollTo(0, document.body.scrollHeight);
+            refreshAtBottom(); // the scroll event may fire after a resize — update synchronously
         }
+
+        window.addEventListener("resize", () => {
+            if (atBottom) window.scrollTo(0, document.body.scrollHeight);
+        });
 
         function autoScrollToBottom() {
             if (!scrollLocked) scrollToBottom(); // the lock only suppresses auto-follow
