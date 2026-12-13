@@ -27,8 +27,6 @@ import org.sterl.llmpeon.shared.StringUtil;
  */
 public class ActionsBarWidget extends Composite {
 
-    public static final int COMBO_WIDTH = 120;
-
     private final Button btnClear;
     private Button btnImplement;
     private final Button btnCompact;
@@ -75,7 +73,7 @@ public class ActionsBarWidget extends Composite {
         setLayout(rowLayout);
 
         buildAgentCombo(onAgentChange);
-        modelCombo = new ChatModelComboWidget(this, COMBO_WIDTH, modelSnapshot, onModelChange);
+        modelCombo = new ChatModelComboWidget(this, 180, modelSnapshot, onModelChange);
 
         btnCompact = new Button(this, SWT.PUSH);
         buildCompact(onCompress);
@@ -116,7 +114,7 @@ public class ActionsBarWidget extends Composite {
 
     private void buildAgentCombo(Consumer<AiAgent> onAgentChange) {
         agentCombo = new Combo(this, SWT.READ_ONLY);
-        agentCombo.setLayoutData(new RowData(COMBO_WIDTH, SWT.DEFAULT));
+        agentCombo.setLayoutData(new RowData(100, SWT.DEFAULT));
         rebuildAgentItems();
         agentCombo.select(0);
         agentCombo.setToolTipText("Select an Agent");

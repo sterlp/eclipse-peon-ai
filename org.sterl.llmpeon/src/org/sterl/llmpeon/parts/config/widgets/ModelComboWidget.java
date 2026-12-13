@@ -154,8 +154,13 @@ public class ModelComboWidget {
             var configured = StringUtil.stripToNull(modelCombo.getText());
             var idx = indexOfIgnoreCase(items, configured);
             modelCombo.setItems(items.toArray(String[]::new));
-            if (idx >= 0) modelCombo.select(idx);
-            else if (configured != null) modelCombo.setText(configured);
+            // macOS SWT: setItems clears the text and select() alone does not restore it (measured
+            // 2026-12-13: idx=27 yet text='' — the chat combo showed empty after every list apply).
+            // setText with the canonical server ID does; the typed-text branch below already relied on it.
+            if (idx >= 0) {
+                modelCombo.select(idx);
+                modelCombo.setText(items.get(idx));
+            } else if (configured != null) modelCombo.setText(configured);
         });
     }
 
