@@ -176,6 +176,11 @@
             overflow-y: auto;
         }
 
+        /* Scroll lock: the reader reviews history — keep the live overlay small. */
+        body.scroll-locked .live-chunk {
+            max-height: 60px;
+        }
+
         .live-chunk::after {
             content: "▊";
             font-size: 10px;
@@ -333,8 +338,35 @@
             }
             return self.renderToken(tokens, idx, options, env);
         };
+        // Scroll lock: while locked, appended output must not jump the view to the bottom.
+        let scrollLocked = false;
+
+        // Sticky bottom: the host can shrink the webview viewport right after a jump (the
+        // question widget grows) and the resize reaches the DOM afterwards. Track whether the
+        // reader sits at the bottom — on scroll and on DOM growth, so a locked reader mid-
+        // history is never yanked down — and re-apply the jump on resize when they do.
+        let atBottom = true;
+        const refreshAtBottom = () => {
+            if (!document.body) return; // parser mutations arrive before body exists
+            atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 4;
+        };
+        window.addEventListener("scroll", refreshAtBottom, { passive: true });
+        // documentElement, not body: this script runs in <head>, where body does not exist yet.
+        new MutationObserver(refreshAtBottom).observe(document.documentElement, { childList: true, subtree: true });
+
+        // Explicit jump — always honoured (host command; e.g. the question widget must become
+        // visible even while locked, R-UI1).
         function scrollToBottom() {
             window.scrollTo(0, document.body.scrollHeight);
+            refreshAtBottom(); // the scroll event may fire after a resize — update synchronously
+        }
+
+        window.addEventListener("resize", () => {
+            if (atBottom) window.scrollTo(0, document.body.scrollHeight);
+        });
+
+        function autoScrollToBottom() {
+            if (!scrollLocked) scrollToBottom(); // the lock only suppresses auto-follow
         }
 
         function toolMessage(message) {
@@ -352,7 +384,7 @@
                 div.innerHTML = message;
                 container.appendChild(div);
             }
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
 
@@ -383,7 +415,7 @@
 
             // Scroll page to bottom after live preview becomes visible
             if (wasHidden) {
-                scrollToBottom();
+                autoScrollToBottom();
             }
         }
 
@@ -409,7 +441,7 @@
                 div.innerHTML = md.render(message.message ?? "");
                 container.appendChild(div);
             }
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
         document.addEventListener("click", e => {
@@ -483,7 +515,7 @@
                 colorScheme: document.body.getAttribute('data-peon-theme') || 'light'
             });
             diff2htmlUi.draw();
-            scrollToBottom();
+            autoScrollToBottom();
         }
 
         function clearMessages() {
@@ -510,6 +542,11 @@
                         break;
                     case "scrollToBottom":
                         scrollToBottom();
+                        break;
+                    case "setScrollLock":
+                        scrollLocked = !!event.data.locked;
+                        document.body.classList.toggle("scroll-locked", scrollLocked);
+                        if (!scrollLocked) scrollToBottom(); // locking freezes in place; unlocking resumes follow
                         break;
                 }
             } else if (event.data.role) {

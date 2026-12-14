@@ -50,11 +50,12 @@ public class HeaderBarWidget extends Composite {
             Supplier<List<ToolStatus>> toolStatus,
             Supplier<List<AiAgent>> statusAgents,
             Consumer<AiAgent> onSlaveCompactClick,
-            Supplier<Boolean> turnInFlight) {
+            Supplier<Boolean> turnInFlight,
+            Consumer<Boolean> onScrollLockToggle) {
         super(parent, style);
         this.activeAgentName = activeAgentName;
         this.toolStatus = toolStatus;
-        GridLayout layout = new GridLayout(5, false);
+        GridLayout layout = new GridLayout(6, false);
         layout.marginHeight = 0;
         layout.marginWidth = 4;
         setLayout(layout);
@@ -77,12 +78,23 @@ public class HeaderBarWidget extends Composite {
         roster.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         roster.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
-        // Codegraph indicator (R-CG-8): non-clickable in v1, sits between the roster and the
+        var dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
+
+        // Scroll lock toggle: while locked, appended output must not jump the view to the bottom.
+        Button scrollLock = SwtUtil.createToggleButton(this,
+                ImageUtil.loadImage(this, dark ? ImageUtil.SCROLL_LOCK_DARK : ImageUtil.SCROLL_LOCK),
+                onScrollLockToggle);
+        scrollLock.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
+        scrollLock.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        scrollLock.setToolTipText("Scroll Lock: off");
+        scrollLock.addListener(SWT.Selection, e ->
+                scrollLock.setToolTipText(scrollLock.getSelection() ? "Scroll Lock: on" : "Scroll Lock: off"));
+
+        // Codegraph indicator (R-CG-8): non-clickable in v1, sits between the scroll lock and the
         // hammer. All state images are preloaded here — setCodegraphState only swaps references.
         codegraph = new Label(this, SWT.NONE);
         codegraph.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
         codegraph.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
-        var dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
         codegraphOn = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.CONNECTED, dark));
         codegraphOff = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.OFF, dark));
         codegraphError = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.ERROR, dark));

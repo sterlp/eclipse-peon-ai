@@ -135,7 +135,8 @@ public class AIChatView implements EclipseAiMonitor {
                 aiService::getToolStatus,
                 aiService::getStatusAgents,
                 this::doCompressAgent,
-                () -> inFlightTurns.get() > 0);
+                () -> inFlightTurns.get() > 0,
+                enabled -> chatHistory.setScrollLocked(enabled));
         headerBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         // R-CG-8: the service fires from its Job thread — hop to the UI thread, then render.
         aiService.setCodegraphStateListener(state -> EclipseUtil.runInUiThread(parent,

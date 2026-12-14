@@ -27,7 +27,10 @@ public class ImageUtil {
     private static final String COMPACT_DARK_PATH = "platform:/plugin/org.sterl.llmpeon/icons/compact_dark.svg";
 
     public static final String PIN = "platform:/plugin/org.eclipse.ui.console/icons/full/elcl16/pin.svg";
-    
+
+    public static final String SCROLL_LOCK = "platform:/plugin/org.sterl.llmpeon/icons/scroll-lock.svg";
+    public static final String SCROLL_LOCK_DARK = "platform:/plugin/org.sterl.llmpeon/icons/scroll-lock_dark.svg";
+
     public enum Icon {
         COMPACT(COMPACT_PATH, COMPACT_DARK_PATH),
         REFRESH(PATH + "refresh.svg", PATH + "refresh_dark.svg")

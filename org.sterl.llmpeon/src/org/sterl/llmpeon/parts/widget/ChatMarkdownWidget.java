@@ -23,6 +23,7 @@ import org.sterl.llmpeon.parts.shared.EclipseUtil;
 import org.sterl.llmpeon.parts.widget.model.HideLiveStatusCommand;
 import org.sterl.llmpeon.parts.widget.model.LiveStatusCommand;
 import org.sterl.llmpeon.parts.widget.model.ScrollToBottomCommand;
+import org.sterl.llmpeon.parts.widget.model.SetScrollLockCommand;
 import org.sterl.llmpeon.parts.widget.model.SetThemeCommand;
 import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.shared.LiveStatus;
@@ -56,6 +57,7 @@ public class ChatMarkdownWidget extends Composite {
     private volatile boolean browserReady = false;
     private final java.util.Queue<String> pendingMessages = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private volatile String currentTheme = "light";
+    private volatile boolean scrollLocked = false;
 
     public ChatMarkdownWidget(Composite parent, int style) {
         super(parent, style);
@@ -208,6 +210,12 @@ public class ChatMarkdownWidget extends Composite {
         postMessage(ScrollToBottomCommand.INSTANCE);
     }
 
+    /** Scroll lock — while locked, appended output does not jump the view to the bottom; state survives a browser reload. */
+    public void setScrollLocked(boolean locked) {
+        this.scrollLocked = locked;
+        postMessage(new SetScrollLockCommand(locked));
+    }
+
     public void onStreamingChunk(OnPartialAiResponse r) {
         switch (r.type()) {
             case START -> {
@@ -275,6 +283,7 @@ public class ChatMarkdownWidget extends Composite {
         browser.setText(loadChatHtml());
         currentTheme = EclipseUiUtil.resolveTheme();
         postMessage("light".equals(currentTheme) ? SetThemeCommand.LIGHT : SetThemeCommand.DARK);
+        if (scrollLocked) postMessage(new SetScrollLockCommand(true)); // fresh page starts unlocked
     }
 
     public void appendMessage(ChatMessage msg) {
