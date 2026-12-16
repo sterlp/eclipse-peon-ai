@@ -475,7 +475,7 @@ class ContextTrimComponentTest {
     @Test
     void pictureMessageDoesNotStealTheLastRealUserSlot() {
         // GIVEN — the real question, a long thinking turn and a picture message after it; budget fits stage 1
-        var picture = PictureFixtures.of(new Picture("/work/a.png", "image/png", "AAAA", 4));
+        var picture = PictureFixtures.of(new Picture("/work/a.png", "image/png", "AAAA", 4, 4));
         var messages = List.<ChatMessage>of(user("real-question " + "B".repeat(2000)), ai("a", "T".repeat(15000)), picture);
 
         // WHEN
@@ -490,8 +490,8 @@ class ContextTrimComponentTest {
     @Test
     void picturePlaceholdersSurviveTheStageCut() {
         // GIVEN — same shape, two pictures; the budget forces stage 1 (state-only render of earlier user messages)
-        var a = PictureFixtures.of(new Picture("/work/a.png", "image/png", "AAAA", 4));
-        var b = PictureFixtures.of(new Picture("/work/b.png", "image/png", "BBBB", 4));
+        var a = PictureFixtures.of(new Picture("/work/a.png", "image/png", "AAAA", 4, 4));
+        var b = PictureFixtures.of(new Picture("/work/b.png", "image/png", "BBBB", 4, 4));
         var messages = List.<ChatMessage>of(user("real-question " + "B".repeat(2000)), ai("a", "T".repeat(15000)), a, b);
 
         // WHEN

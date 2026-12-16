@@ -48,6 +48,18 @@ class ReadPictureToolLoopTest {
         Files.writeString(tmp.resolve("notes.txt"), "hello");
     }
 
+    // UC-RP-10
+    @Test
+    void largePictureReachesMemoryAsJpeg() throws IOException {
+        Files.write(tmp.resolve("large.png"), org.sterl.llmpeon.shared.PictureFixtures.largeScreenshotBytes());
+        var run = run(call("1", "diskReadPicture", "{\"filePath\":\"large.png\"}"));
+        assertThat(((ToolExecutionResultMessage) run.secondRequest().get(2)).text()).contains("JPEG 85 %");
+        var images = run.memory().getCopy().stream().filter(UserMessage.class::isInstance)
+                .flatMap(message -> images(message).stream()).toList();
+        assertThat(images).hasSize(1);
+        assertThat(images.getFirst().image().mimeType()).isEqualTo("image/jpeg");
+    }
+
     // UC-RP-1
     @Test
     void pictureArrivesAsUserMessageBehindTheResultAfterAnOk() {

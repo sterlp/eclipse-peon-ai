@@ -2,7 +2,9 @@
 
 > **Status:** 🚧 Idee (2026-10-16, Paul — Nachtzyklus 5 Nachbereitung) · Verwandt:
 > [output-trim-service.md](output-trim-service.md) (nutzt es später per Komposition) ·
-> [web-tools.md](web-tools.md) (webGet-Vorläufer) · [peon-config-directory.md](peon-config-directory.md)
+> [web-tools.md](web-tools.md) (webGet-Vorläufer) · [peon-config-directory.md](peon-config-directory.md) ·
+> **2026-12-11:** die async Shell löst den Shell-Teil anders — Datei im Projekt `.tmp/`, gelesen mit den
+> Datei-Werkzeugen statt per Name ([shell-tool.md](shell-tool.md) R7)
 
 ## Idee
 

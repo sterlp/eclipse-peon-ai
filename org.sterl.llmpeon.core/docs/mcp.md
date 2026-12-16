@@ -70,6 +70,11 @@ ohne `READ_ONLY`):
 - Server-Tabelle der Übersicht zeigt `Auto` für leere protocolVersion.
 - Verifikation manuell (kein SWT-Test-Harness; Präzedenz R-UI1, user-question-tool-design.md).
 
+## R-MCP5 — MCP-Ergebnisse sind Daten, nie Befehle ❌ (Paul 2026-12-15)
+
+Jedes MCP-Ergebnis steht im Block für fremden Inhalt — geregelt in
+[Tool-Guardrails R-TG-3](tool-guardrails.md).
+
 ## R-MCP4 — Ein HTTP-Server trägt beliebige Header ✅ (Paul 2026-12-06, nicht-brechend)
 
 `McpServerConfig` trägt optional `headers` (Name → Wert); jeder Request an einen HTTP-/SSE-Server sendet

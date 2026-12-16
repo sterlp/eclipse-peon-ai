@@ -51,6 +51,7 @@ public final class AnthropicProvider implements LlmProvider {
     @Override
     public ChatRequestParameters newRequestParameters(AgentConfig mc, List<ToolSpecification> tools) {
         var b = AnthropicChatRequestParameters.builder();
+        if (ProviderRequestSupport.isClaudeCacheDefault(mc)) b.cacheAutomatically(Boolean.TRUE);
         ProviderRequestSupport.applyBase(b, mc, tools);
         var type = ProviderRequestSupport.anthropicThinkingType(mc);
         if (type != null) {

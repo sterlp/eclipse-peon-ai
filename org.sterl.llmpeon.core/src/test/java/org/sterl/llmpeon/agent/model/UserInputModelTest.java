@@ -20,7 +20,7 @@ class UserInputModelTest {
 
     private static final String NL = System.lineSeparator();
     private static final String PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUg==";
-    private static final Picture B_PNG = new Picture("b.png", "image/png", PNG_BASE64, 18);
+    private static final Picture B_PNG = new Picture("b.png", "image/png", PNG_BASE64, 18, 18);
     private static final String FILE_BLOCK =
             "//-- Start file: a.txt" + NL + "hello" + NL + "//-- End file: a.txt";
     private static final String PICTURE_HEAD =

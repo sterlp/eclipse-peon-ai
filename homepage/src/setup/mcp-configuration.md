@@ -77,6 +77,64 @@ Codegraph is a **built-in** feature — do not add a `codegraph` entry here. It 
 | Server | Type | Hosting | Best for |
 |---|---|---|---|
 | [Context7](https://context7.com) | HTTP | Cloud (free) | Up-to-date docs for React, Spring, Vite and many other frameworks. No setup required. |
-| [DuckDuckGo MCP](https://github.com/nickclyde/duckduckgo-mcp-server) | STDIO (`uvx duckduckgo-mcp-server`) | Local | Privacy-friendly web search without an API key. |
+| [DuckDuckGo MCP](https://github.com/nickclyde/duckduckgo-mcp-server) | STDIO (`uvx duckduckgo-mcp-server`) | Local | Privacy-friendly web search without an API key. DuckDuckGo blocks some (corporate) networks as bots — then use SearXNG. |
+| [SearXNG MCP](https://www.npmjs.com/package/mcp-searxng) | STDIO (`npx -y mcp-searxng`, Env `SEARXNG_URL=http://127.0.0.1:8888`) | Self-hosted | Web search through your own [SearXNG](https://docs.searxng.org) instance (queries Google, DuckDuckGo and more, no API key). See below. |
+| [Playwright MCP](https://github.com/microsoft/playwright-mcp) | STDIO (`npx -y @playwright/mcp@latest --headless`) | Local | A browser for the agents: navigate, snapshot, click, screenshot. See below. |
 | [docs-mcp-server](https://github.com/arabold/docs-mcp-server) | HTTP (Streamable or legacy SSE) | Self-hosted | Any documentation site you can crawl. Fully private — nothing leaves your machine. |
 | [openapi-mcp](https://github.com/janwilmake/openapi-mcp-server) | HTTP | Self-hosted | REST APIs with an OpenAPI 3.x spec. Exposes each endpoint as a callable tool. |
+### Web search with your own SearXNG
+
+If the built-in `webSearch` (DuckDuckGo) returns no results or a bot check — common behind corporate networks —
+run a local [SearXNG](https://docs.searxng.org) and connect it via MCP.
+
+1. Create `settings.yml` — SearXNG only answers JSON after you enable it:
+
+   ```yaml
+   use_default_settings: true
+   server:
+     secret_key: "<random, e.g. openssl rand -hex 32>"
+     limiter: false
+   search:
+     formats:
+       - html
+       - json
+   ```
+
+2. Start it (Docker), reachable only from your machine:
+
+   ```bash
+   docker run -d --name searxng --restart unless-stopped \
+     -p 127.0.0.1:8888:8080 -v "$PWD":/etc/searxng searxng/searxng:latest
+   curl -s 'http://127.0.0.1:8888/search?q=test&format=json' | head -c 200
+   ```
+
+3. Add the MCP server:
+
+   ```
+   Type:      STDIO (local process)
+   Name:      searxng
+   Command:   npx
+   Arguments: -y mcp-searxng
+   Env:       SEARXNG_URL=http://127.0.0.1:8888
+   ```
+
+   Requires Node.js (`npx`) on the `PATH` Eclipse runs with. The agents then get `searxng_web_search`
+   and `web_url_read`. The variable name must be exactly `SEARXNG_URL` — with any other name the server
+   connects but every search answers "SEARXNG_URL not set".
+
+### Browser for the agents: Playwright MCP
+
+[Playwright MCP](https://github.com/microsoft/playwright-mcp) gives the agents a real browser: open a URL, read
+the page as an accessibility snapshot, click, fill forms, take screenshots. It runs as a plain STDIO process —
+no server to start. Useful for checking a web UI you are building.
+
+```
+Type:      STDIO (local process)
+Name:      playwright
+Command:   npx
+Arguments: -y @playwright/mcp@latest --headless --output-dir /tmp/playwright-mcp
+```
+
+Uses an installed Chrome; otherwise run `npx playwright install chromium` once. Without `--output-dir` it writes
+its snapshot files to `.playwright-mcp/` in the working directory of Eclipse.
+

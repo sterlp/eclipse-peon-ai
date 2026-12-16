@@ -27,8 +27,8 @@ class ThreadSafeMemoryPictureTest extends AbstractMemoryFileTest {
     void twoPicturesGetOneUserMessageEachBehindAllResults() {
         // GIVEN
         var memory = new ThreadSafeMemory();
-        var img1 = PictureFixtures.of(new Picture(tmp.resolve("a.png").toString(), "image/png", "AAAA", 4));
-        var img2 = PictureFixtures.of(new Picture(tmp.resolve("b.png").toString(), "image/png", "BBBB", 4));
+        var img1 = PictureFixtures.of(new Picture(tmp.resolve("a.png").toString(), "image/png", "AAAA", 4, 4));
+        var img2 = PictureFixtures.of(new Picture(tmp.resolve("b.png").toString(), "image/png", "BBBB", 4, 4));
 
         // WHEN
         memory.addResult(response(), results(), List.of(img1, img2));
@@ -59,7 +59,7 @@ class ThreadSafeMemoryPictureTest extends AbstractMemoryFileTest {
         var dir = Files.createDirectory(tmp.resolve(UUID.randomUUID().toString()));
         var store = new FileAgentHistoryStore(dir.resolve("history.jsonl"));
         var memory = new ThreadSafeMemory(store);
-        var picture = new Picture(tmp.resolve("ui/login.png").toString(), "image/png", "iVBORw0KGgo=", 8);
+        var picture = new Picture(tmp.resolve("ui/login.png").toString(), "image/png", "iVBORw0KGgo=", 8, 8);
         memory.addResult(response(), results(), List.of(PictureFixtures.of(picture)));
 
         // WHEN — restore into a new memory

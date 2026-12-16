@@ -230,7 +230,7 @@ The **Extra body (JSON)** field sets raw JSON that is merged into the **Dev agen
 The field follows the provider **live**: it appears as soon as you switch to a provider that supports an extra body — **OpenAI**, **LM Studio**, **GitHub Copilot** and **Anthropic** — and hides again for **Ollama**, **Google Gemini**, **Mistral**, **GitHub Models** and **OpenAI-official**. No Apply, no tab switch.
 
 - **Hidden ≠ deleted:** switching to a provider without extra-body support hides the field but **never deletes** the stored JSON — switch back and it is there again. While hidden, it is simply not sent.
-- **Empty = unset** — no extra body is sent.
+- **Empty** keeps the [prompt-caching defaults](./advanced-configuration.md#prompt-caching): Claude caching is on; use `{}` to disable its default. GPT-5 keeps its per-agent cache key.
 - Three paste-ready **example buttons** (GPT / Claude / llama.cpp) sit under the field; clicking one **replaces** the current content (see [Extra Body / Prompt Caching](./advanced-configuration.md#examples)).
 
 ### Tools

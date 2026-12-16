@@ -25,7 +25,7 @@ import dev.langchain4j.data.message.UserMessage;
 class UserMessageBuilderTest {
 
     private static final String NL = System.lineSeparator();
-    private static final Picture PNG = new Picture("b.png", "image/png", "AQID", 3);
+    private static final Picture PNG = new Picture("b.png", "image/png", "AQID", 3, 3);
     private final UserMessageBuilder subject = new UserMessageBuilder();
 
     private static String block(String head, String body) {

@@ -14,7 +14,7 @@ import org.sterl.llmpeon.shared.Picture;
 class QueuedInputModelTest {
 
     private static final Instant AT = Instant.ofEpochMilli(1_700_000_000_123L);
-    private static final Picture PNG = new Picture("b.png", "image/png", "iVBORw0KGgoAAAANSUhEUg==", 18);
+    private static final Picture PNG = new Picture("b.png", "image/png", "iVBORw0KGgoAAAANSUhEUg==", 18, 18);
 
     // queued-user-messages Regel 13
     @Test

@@ -76,7 +76,7 @@ public class WebFetchTool extends AbstractTool {
         if (fetched.status() >= 400) {
             // R-WEB-3: status plus snippet of the first lines, never the full body
             return "Failed to fetch " + url + ". HTTP status " + fetched.status()
-                    + System.lineSeparator() + FileLines.extract(fetched.page().text(), 1, SNIPPET_LINES);
+                    + System.lineSeparator() + WebBlock.lines(url, fetched.page().text(), 1, SNIPPET_LINES);
         }
         FetchedPage page = fetched.page();
         String text = page.text();
@@ -100,7 +100,8 @@ public class WebFetchTool extends AbstractTool {
         }
         int shownEnd = Math.min(end, total);
 
-        StringBuilder builder = new StringBuilder(FileLines.extract(text, start, shownEnd));
+        StringBuilder builder = new StringBuilder(WebBlock.lines(url, text, start, shownEnd));
+        builder.append(System.lineSeparator());
         // the label qualifies the content, the read-on hint stays the last token
         builder.append("lines ").append(start).append('\u2013').append(shownEnd).append(" of ").append(total)
                 .append(" (").append(page.pathLabel()).append(')');
@@ -153,6 +154,9 @@ public class WebFetchTool extends AbstractTool {
 
     /** One fetched page as the caller receives it: the text and how it was produced (R-WEB-13). */
     private record FetchedPage(String text, boolean convertedFromHtml) {
+        FetchedPage {
+            text = WebBlock.defuse(text);
+        }
 
         String pathLabel() {
             return convertedFromHtml ? "converted from HTML" : "raw text";

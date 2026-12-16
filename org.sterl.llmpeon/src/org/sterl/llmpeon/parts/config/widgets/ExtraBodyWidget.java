@@ -34,6 +34,7 @@ public class ExtraBodyWidget {
     private final Label label;
     private final Text jsonText;
     private final Composite examplesRow;
+    private final Label cacheHint;
     private final Label statusLabel;
     private boolean statusShown; // a paste happened → the status label carries feedback
     private boolean gateOpen;
@@ -63,6 +64,11 @@ public class ExtraBodyWidget {
         gd.heightHint = 80;
         jsonText.setLayoutData(gd);
         examplesRow = buildExamplesRow();
+        cacheHint = new Label(parent, SWT.WRAP);
+        cacheHint.setText("Empty = Claude prompt cache on. A custom body replaces the default — then add cache_control yourself.");
+        var hintGd = new GridData(SWT.FILL, SWT.CENTER, true, false);
+        hintGd.horizontalSpan = 2;
+        cacheHint.setLayoutData(hintGd);
         statusLabel = new Label(parent, SWT.NONE);
         var statusGd = new GridData(SWT.FILL, SWT.CENTER, true, false);
         statusGd.horizontalSpan = 2;
@@ -105,6 +111,7 @@ public class ExtraBodyWidget {
         SwtUtil.setVisible(label, supports);
         SwtUtil.setVisible(jsonText, supports);
         SwtUtil.setVisible(examplesRow, supports);
+        SwtUtil.setVisible(cacheHint, supports);
         SwtUtil.setVisible(statusLabel, supports && statusShown);
         parent.layout();
     }

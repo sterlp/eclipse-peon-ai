@@ -5,11 +5,13 @@ package org.sterl.llmpeon.shared;
  * {@code displayPath} is the path in the tool family's own dialect (R-RP-7), never a path to resolve here.
  * Never log or print {@link #base64()}.
  */
-public record Picture(String displayPath, String mime, String base64, long sizeBytes) {
+public record Picture(String displayPath, String mime, String base64, long sizeBytes, long originalSizeBytes) {
 
     /** The text result of the tool call — the picture itself follows as a user message (R-RP-1). */
     public String resultText() {
-        return "📷 " + displayPath + " (" + kb() + ") — picture follows in the next user message";
+        var size = originalSizeBytes == sizeBytes ? kb()
+                : FileUtils.sizeLabel(originalSizeBytes) + " → " + kb() + ", JPEG 85 %";
+        return "📷 " + displayPath + " (" + size + ") — picture follows in the next user message";
     }
 
     public String kb() {

@@ -257,6 +257,49 @@ class PerAgentConnectionE2ETest {
                 .isEqualTo("custom");
     }
 
+    @Test
+    void anthropicClaudeNoBody_cacheMarkerExactlyOnce() {
+        String raw = cacheRequest(AiProvider.ANTHROPIC, "claude-sonnet-4", null);
+        assertThat(parse(raw).path("cache_control").path("type").asText()).isEqualTo("ephemeral");
+        assertThat(raw.split("\"cache_control\"", -1).length - 1).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.NullAndEmptySource
+    @org.junit.jupiter.params.provider.ValueSource(strings = "  ")
+    void openAiClaudeBlankBody_cacheMarkerOnWire(String extraBody) {
+        String raw = cacheRequest(AiProvider.OPEN_AI, "claude-sonnet-4", extraBody);
+        assertThat(parse(raw).path("cache_control").path("type").asText()).isEqualTo("ephemeral");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = AiProvider.class, names = {"OPEN_AI", "ANTHROPIC"})
+    void claudeEmptyObjectBody_noCacheControl(AiProvider provider) {
+        assertThat(cacheRequest(provider, "claude-sonnet-4", "{}")).doesNotContain("\"cache_control\"");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = AiProvider.class, names = {"OPEN_AI", "ANTHROPIC"})
+    void claudeCustomBody_keepsUserKeysNoCacheControl(AiProvider provider) {
+        String raw = cacheRequest(provider, "claude-sonnet-4", "{\"temperature\":0.2}");
+        assertThat(parse(raw).path("temperature").asDouble()).isEqualTo(0.2);
+        assertThat(raw).doesNotContain("\"cache_control\"");
+    }
+
+    @Test
+    void nonClaudeModel_noCacheControl() {
+        assertThat(cacheRequest(AiProvider.OPEN_AI, "llama-3", null)).doesNotContain("\"cache_control\"");
+    }
+
+    private String cacheRequest(AiProvider provider, String model, String extraBody) {
+        var base = LlmConfig.builder().providerType(provider).model("base-model")
+                .url(baseStub.getUrl()).apiKey("test-key").build();
+        baseStub.queueResponse("cached");
+        var agent = AgentConfig.builder().provider(provider).model(model).extraBody(extraBody).build();
+        assertThat(runLoop(new ConfiguredChatModel(base), agent).aiMessage().text()).isEqualTo("cached");
+        return baseStub.getLastRequestBody();
+    }
+
     private LlmConfig baseConfig(Variant v) {
         return LlmConfig.builder()
                 .providerType(v.provider())

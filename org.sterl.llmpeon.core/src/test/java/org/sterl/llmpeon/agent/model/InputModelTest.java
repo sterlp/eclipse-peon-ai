@@ -20,7 +20,7 @@ class InputModelTest {
 
     private static final String NL = System.lineSeparator();
     private static final String PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUg==";
-    private static final Picture SHOT = new Picture("shot.png", "image/png", PNG_BASE64, 18);
+    private static final Picture SHOT = new Picture("shot.png", "image/png", PNG_BASE64, 18, 18);
 
     // R-TR-10
     // R-TR-1

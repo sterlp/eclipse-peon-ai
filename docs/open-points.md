@@ -3,6 +3,29 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-15 — Plugin-Backlog (Paul)
+
+- ❓ **MCP-Login (OAuth2) im Plugin** — die Fabrik hat ihn ([aifactory `docs/mcp.md`](../../aifactory/docs/mcp.md),
+  R-MCS-6), das Plugin noch nicht. Gemeinsames im Core, nur der Browser-Schritt je Consumer.
+- ❓ **Bug: Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer)** bei `npx -y mcp-searxng`
+  (Paul-Plugin); mit `2025-11-25` verbindet es. Gemessen per stdio: der Server beantwortet `initialize` mit
+  leerer Version korrekt (`2025-11-25`) — der Fehler entsteht also vermutlich im Client-Pfad „Auto" des Core.
+  Homepage verspricht, dass Auto funktioniert.
+- ❓ **Eclipse-Browser als Werkzeug** — ein Agent öffnet eine URL im internen Eclipse-Browser und holt sich ein
+  Bild davon (`readPicture`), um zu sehen, wo er ist (UI-Abnahme, Login-Seiten). Nur Plugin; Fabrik-Gegenstück
+  offen (kein Browser im Container).
+
+## 2026-12-15 — Zeilen eines Mitglieds unter „SEARCH" (Paul, Plugin-Screenshot)
+
+- ❓ **Devs Text und Tool-Zeilen erscheinen nach einem Search-Lauf eine Weile unter „SEARCH"**, nach dem
+  Neuaufbau aus der History richtig. Gemessen (lokale Tests, nicht committet): der sequentielle Ablauf
+  Jon → `searchAgent` → `buildWithDev` stempelt korrekt „Dev". Reproduziert ist nur ein verwandter Race:
+  eine geteilte Tool-Instanz hält Request/Monitor in Instanzfeldern (`AbstractTool` `monitor`/`request`,
+  gesetzt in `SmartToolExecutor.run`); laufen zwei Loops gleichzeitig durch dieselbe Instanz, bekommt die
+  Tool-Zeile des einen den Absender des anderen. Erklärt Devs AI-Text nicht. Nächster Schritt: Origin
+  direkt vor `AIChatView.onChatResponse` gegen das Browser-Payload loggen und das tatsächlich geladene
+  Core-Jar prüfen. Fabrik: gleicher Core-Pfad, `SseTurnMonitor` routet nur nach Origin.
+
 ## 2026-12-11 — Target 2026-09 und Doku-Sweep (Jon)
 
 - ❓ **Präferenzen-Pfad in den Code-Strings.** Registriert ist `Window > Preferences > AI Peon` mit

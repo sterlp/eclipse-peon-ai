@@ -7,6 +7,9 @@ idPrefix: TD
 > **Status:** ✅ done (2026-09-22, Paul)
 > **Fachdoc:** dieses Doc   **ADRs:** [ADR-0053](../../docs/adr/0053-call-stats-shared-helper.md)
 
+> **❌ Position (Paul 2026-12-15):** Dauer + Uhrzeit wandern an den **Anfang** des Ergebnisses —
+> [Tool-Guardrails R-TG-2](tool-guardrails.md); wo unten „am Ende" steht, gilt das bis zum Umbau.
+
 **Ziel:** Der LLM sieht am Ende von langlaufenden Tool-Aufrufen **Dauer + Uhrzeit** — er kann
 Timeout/Retry skalieren, Hangs einordnen und Tageszeit-Kontext ableiten. Vorbild ist das bestehende
 Muster in `PoDelegateTool` („done. Context: … (1m 5s, 14:32)"). Scope-Entscheidung Paul (Option B):

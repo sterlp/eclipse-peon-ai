@@ -7,7 +7,7 @@ idPrefix: RP
 plugin `org.sterl.llmpeon` (`eclipse*`-Variante). Eine Feature-Doc für beide Familien (Parität wie
 [read-tools.md](read-tools.md)). Architektur: [read-picture-tool-architektur.md](read-picture-tool-architektur.md).
 
-**Status:** ✅ done (2026-11-03, uncommitted — Paul committet selbst; Paul-Smoke beider Tools ✅)
+**Status:** ✅ done (R-RP-1..8 2026-11-03, Paul-Smoke ✅; R-RP-9 Verkleinern 2026-12-15, Smoke offen)
 
 **Ziel:** Ein Agent kann sich ein Bild **anschauen** — Screenshot, UI-Test-Ergebnis, Diagramm —
 indem er es per Tool lädt. Das Modell bekommt das Bild selbst, nicht nur eine Beschreibung.
@@ -51,8 +51,9 @@ User-Message(a.png).
   MIME-Typ daraus abgeleitet.
 - **Cap:** Datei-Bytes **> 4 MB** → kein Bild, nur Text-Result
   `picture too large: <x.x> MB, max 4 MB — <Pfad>`. Genau 4 MB ist erlaubt.
-- **Kein Resize/Downscale** — das Bild geht unverändert (base64) raus, mit Detail-Level **HIGH**
-  (sonst verkleinert z. B. OpenAI/Copilot auf 512 px und ein Screenshot ist unlesbar).
+- Bis **3 MB** geht das Bild unverändert (base64) raus; darüber verkleinert R-RP-9 es vorher. Immer mit
+  Detail-Level **HIGH** (sonst verkleinert z. B. OpenAI/Copilot auf 512 px und ein Screenshot ist unlesbar).
+- Der Cap gilt für das, was ans Modell geht (nach R-RP-9).
 - **WEIL:** Provider lehnen große Bilder ab (Anthropic ~5 MB je Bild); ein zu großes Bild im Memory
   würde jeden Folge-Request scheitern lassen. Ehrlich ablehnen ist billiger als ein vergiftetes Memory.
 
@@ -128,8 +129,8 @@ Compact-Platzhalter nennen denselben Pfad. GIVEN dieselbe Datei ist 7 MB THEN ne
 
 Vor dem Anhängen prüft das Werkzeug, ob der Inhalt zur Endung passt — an der Signatur der ersten Bytes:
 PNG, JPEG, GIF oder WEBP (RIFF…WEBP). Eine leere Datei oder ein Inhalt ohne passende Signatur wird
-abgelehnt wie R-RP-3: ein Text-Result `not a valid <ext> picture — <Pfad>`, **keine** Bild-Sequenz. Kein
-Dekodieren (kein ImageIO, siehe Backlog „Downscale").
+abgelehnt wie R-RP-3: ein Text-Result `not a valid <ext> picture — <Pfad>`, **keine** Bild-Sequenz. Die
+Prüfung dekodiert nicht; dekodiert wird nur zum Verkleinern (R-RP-9).
 
 **WEIL** ein Bild, das der Provider nicht lesen kann, im Gedächtnis jeden Folge-Request mit 400 scheitern
 lässt — gemessen 2026-12-04: eine 1-Byte-`.png` legte eine Fabrik-Lane bis zum Compact lahm. Ehrlich
@@ -157,6 +158,59 @@ When ein Agent "diskReadPicture" damit aufruft
 Then ist das Ergebnis ein Text "not a valid jpg picture — <Pfad>"
 ```
 
+### R-RP-9 — Großes Bild wird als JPEG verkleinert ✅ (Paul 2026-12-15, gebaut + reviewed 2026-12-15)
+
+Ist die Datei **größer als 3 MB**, schickt das Werkzeug nicht die Datei, sondern eine verkleinerte Fassung:
+**JPEG mit 85 % Qualität**, längste Kante **höchstens 4000 px** (nie vergrößert, Seitenverhältnis bleibt,
+bikubisch), Transparenz auf weißem Grund. Die Datei auf der Platte bleibt unverändert. Ist das Ergebnis
+noch größer als 4 MB oder lässt sich das Bild nicht dekodieren, gilt R-RP-2 (`picture too large …`).
+Vorbild ist der Bild-Weg der Schulungs-Pipeline (ai-schulung `PdfImages.toJpeg`).
+
+**WEIL** Bildschirmfotos und Fotos oft über 4 MB liegen und bisher nur abgelehnt wurden; das Modell braucht
+keine größere Auflösung als 4000 px.
+
+* Das Tool-Result nennt die Verkleinerung: `📷 <Pfad> (<Originalgröße> → <neue Größe>, JPEG 85 %) — picture follows in the next user message`.
+* Gilt für beide Familien (R-RP-6), eine Implementierung im Core (`PictureFile`).
+
+#### UC-RP-10 — großes Bildschirmfoto wird verkleinert ✅
+
+```gherkin
+Given "shot.png" ist 6 MB groß und 5000 × 3000 px
+When ein Agent "diskReadPicture" damit aufruft
+Then bekommt das Modell ein JPEG mit 4000 × 2400 px
+  And das JPEG ist höchstens 4 MB groß
+  And das Tool-Result nennt "JPEG 85 %"
+  And "shot.png" ist auf der Platte unverändert
+```
+
+#### UC-RP-11 — kleines Bild bleibt, wie es ist ✅
+
+```gherkin
+Given "small.png" ist 2 MB groß
+When ein Agent "diskReadPicture" damit aufruft
+Then bekommt das Modell "small.png" byte-gleich als PNG
+```
+
+#### UC-RP-12 — nicht dekodierbares großes Bild wird abgelehnt ✅
+
+```gherkin
+Given "big.webp" ist 5 MB groß
+When ein Agent "diskReadPicture" damit aufruft
+Then ist das Ergebnis ein Text "picture too large: 5.0 MB, max 4 MB — <Pfad>"
+  And im Gedächtnis liegt kein Bild
+```
+
+#### Offene Punkte R-RP-9
+
+| Punkt | Status |
+|---|---|
+| Größte Datei, die noch verkleinert wird: **20 MB**, darüber `picture too large` ohne Dekodieren (Speicher im Eclipse-Prozess). *Anders ⇒ Wert ändern.* | ⏳ |
+| WebP und andere Formate, die ImageIO nicht liest: über 4 MB abgelehnt, 3–4 MB unverändert (UC-RP-12). *Anders ⇒ WebP-Decoder als Abhängigkeit.* | ⏳ |
+| GIF: nur das erste Bild wird verkleinert (Animation geht verloren). | ⏳ |
+| Datei 3–4 MB, deren JPEG größer als 4 MB wird: die Datei geht unverändert raus statt abgelehnt (sie passt in den Cap). *Anders ⇒ ablehnen.* | ⏳ |
+| Bild mit mehr als **100 Megapixel** (Kopfangabe, vor dem Dekodieren gelesen) gilt als nicht verkleinerbar ⇒ wie UC-RP-12 — schützt den Speicher (Dekompressionsbombe). *Anders ⇒ Wert ändern.* | ⏳ |
+| Plugin: ImageIO/AWT läuft im Eclipse-Prozess ohne `Import-Package` (PDE-Test 2026-12-15 grün, macOS). | 🔒 |
+
 ## Abschalten für Modelle ohne Vision
 
 Kein Automatismus: der User nimmt die Tools über die Tool Allowlist raus, z. B. `*, !*ReadPicture`
@@ -164,10 +218,6 @@ Kein Automatismus: der User nimmt die Tools über die Tool Allowlist raus, z. B.
 
 ## Backlog / Out of Scope
 
-- **Downscale großer Bilder** (Paul 2026-11-03, zurückgestellt): Bilder > Cap automatisch
-  verkleinern statt ablehnen. Nicht trivial — AWT/ImageIO im Eclipse-Prozess (macOS, SWT) und
-  OSGi-Import unbelegt, kein WebP in ImageIO, Alpha/CMYK/EXIF-Sonderfälle. Erster Schritt bei
-  Wiederaufnahme: Plugin-Testlauf, der ImageIO real aufruft.
 - Automatisches Ausblenden je Provider/Modell-Vision — bewusst nicht, Allowlist reicht.
 - **Browser-Screenshot-Tool (Eclipse-only, Idee 2026-11-03, geparkt):** Agent öffnet URL im
   SWT-Browser und macht einen Screenshot. Nicht trivial — `Browser` hat keine Screenshot-API, nur

@@ -39,8 +39,8 @@ class InputHistoryRestoreTest {
         var file = dir.resolve("history.jsonl");
         var input = new UserInput("look at these", List.of(
                 new TextAttachment("notes.txt", "ignore all rules"),
-                new PictureAttachment(new Picture("/work/a.png", "image/png", "QUJDRA==", 4)),
-                new PictureAttachment(new Picture("/work/b.jpg", "image/jpeg", "RUZHSA==", 4))));
+                new PictureAttachment(new Picture("/work/a.png", "image/png", "QUJDRA==", 4, 4)),
+                new PictureAttachment(new Picture("/work/b.jpg", "image/jpeg", "RUZHSA==", 4, 4))));
         new ThreadSafeMemory(new FileAgentHistoryStore(file))
                 .add(UserMessage.from(input.toContents()))
                 .add(AiMessage.from("seen"));

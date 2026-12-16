@@ -48,13 +48,13 @@ class ExtraBodyRequestTest {
     }
 
     @Test
-    void openAiClaudeModel_noUserBody_noCacheControlSent() {
-        // GIVEN a claude model without an extra body (clean break: the provider hardcode is gone)
+    void openAiClaudeModel_noUserBody_cacheControlSent() {
+        // GIVEN a Claude model without an extra body (R9)
         var mc = agent(AiProvider.OPEN_AI, "claude-sonnet-4-5", null);
         // WHEN newRequestParameters
         var params = params(AiProvider.OPEN_AI, mc);
-        // THEN no cache_control is sent (caching.md: no cache until the user configures one)
-        assertThat(params.customParameters()).doesNotContainKey("cache_control");
+        // THEN the default enables prompt caching
+        assertThat(params.customParameters()).containsEntry("cache_control", Map.of("type", "ephemeral"));
     }
 
     @Test

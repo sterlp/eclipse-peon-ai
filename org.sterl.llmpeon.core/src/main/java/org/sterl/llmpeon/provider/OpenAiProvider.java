@@ -63,7 +63,7 @@ public final class OpenAiProvider implements LlmProvider {
         var effort = ProviderRequestSupport.effortFor(mc);
         if (effort != null) b.reasoningEffort(effort);
 
-        var custom = ProviderRequestSupport.mergeCustomParameters(defaultCacheKeyEntries(mc), mc);
+        var custom = ProviderRequestSupport.mergeCustomParameters(defaultEntries(mc), mc);
         if (custom != null) b.customParameters(custom);
 
         return b.build();
@@ -74,7 +74,8 @@ public final class OpenAiProvider implements LlmProvider {
      * {@code prompt_cache_key} so long shared prefixes hit the provider KV-cache. A
      * non-blank user value in the extra body wins (merge); no model or no agent id → no key.
      */
-    private Map<String, Object> defaultCacheKeyEntries(AgentConfig mc) {
+    private Map<String, Object> defaultEntries(AgentConfig mc) {
+        if (ProviderRequestSupport.isClaudeCacheDefault(mc)) return ProviderRequestSupport.CLAUDE_CACHE_CONTROL;
         if (!StringUtil.hasValue(mc.getModel()) || !StringUtil.hasValue(mc.getId())) return null;
         if (!mc.getModel().toLowerCase(Locale.ROOT).startsWith(GPT5_PREFIX)) return null;
         return Map.of(PROMPT_CACHE_KEY, DEFAULT_CACHE_KEY_PREFIX + mc.getId());

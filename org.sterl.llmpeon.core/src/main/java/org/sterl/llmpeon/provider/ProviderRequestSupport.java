@@ -25,6 +25,15 @@ import dev.langchain4j.model.openaiofficial.OpenAiOfficialResponsesChatRequestPa
 /** Shared static request-building helpers for the {@link LlmProvider} classes (1:1 from the old enum). */
 public final class ProviderRequestSupport {
 
+    private static final String CLAUDE_PREFIX = "claude";
+    static final Map<String, Object> CLAUDE_CACHE_CONTROL = Map.of("cache_control", Map.of("type", "ephemeral"));
+
+    static boolean isClaudeCacheDefault(AgentConfig mc) {
+        return StringUtil.hasValue(mc.getModel())
+                && mc.getModel().toLowerCase(Locale.ROOT).startsWith(CLAUDE_PREFIX)
+                && StringUtil.hasNoValue(mc.getExtraBody());
+    }
+
     private ProviderRequestSupport() {
     }
 

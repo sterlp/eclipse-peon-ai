@@ -10,11 +10,14 @@ import java.util.Map;
 
 /**
  * The one place that validates and loads a picture (R-RP-2/3, org.sterl.llmpeon.core/docs/read-picture-tool.md).
- * No resize — the bytes go out unchanged.
+ * Large decodable pictures are reduced in memory; the source file stays unchanged (R-RP-9).
  */
 public final class PictureFile {
 
     public static final long MAX_BYTES = 4L * 1024 * 1024;
+    public static final long SHRINK_ABOVE = 3L * 1024 * 1024;
+    public static final long MAX_DECODE_BYTES = 20L * 1024 * 1024;
+    private static final PictureShrink SHRINK = new PictureShrink(PictureShrink.MAX_PIXELS);
 
     private static final Map<String, String> MIME = Map.of(
             "png", "image/png",
@@ -28,7 +31,7 @@ public final class PictureFile {
     private PictureFile() {}
 
     /**
-     * Extension (case-insensitive) → size cap (before reading) → read + base64.
+     * Extension → decode cap → read + signature → optional shrink → send cap + base64.
      * @throws IllegalArgumentException with the user-facing reason; the tool executor turns it into a text result
      */
     public static Picture load(Path file) {
@@ -48,7 +51,7 @@ public final class PictureFile {
         }
         try {
             long size = Files.size(abs);
-            if (size > MAX_BYTES) {
+            if (size > MAX_DECODE_BYTES) {
                 throw new IllegalArgumentException(String.format(Locale.ROOT,
                         "picture too large: %.1f MB, max 4 MB — %s", size / (1024.0 * 1024.0), displayPath));
             }
@@ -56,7 +59,18 @@ public final class PictureFile {
             if (!validSignature(bytes, extension(abs))) {
                 throw new IllegalArgumentException("not a valid " + extension(abs) + " picture — " + displayPath);
             }
-            return new Picture(displayPath, mime, Base64.getEncoder().encodeToString(bytes), bytes.length);
+            if (size > SHRINK_ABOVE) {
+                var jpeg = SHRINK.toJpeg(bytes);
+                if (jpeg.isPresent() && (jpeg.get().length <= MAX_BYTES || size > MAX_BYTES)) {
+                    bytes = jpeg.get();
+                    mime = "image/jpeg";
+                }
+            }
+            if (bytes.length > MAX_BYTES) {
+                throw new IllegalArgumentException(String.format(Locale.ROOT,
+                        "picture too large: %.1f MB, max 4 MB — %s", size / (1024.0 * 1024.0), displayPath));
+            }
+            return new Picture(displayPath, mime, Base64.getEncoder().encodeToString(bytes), bytes.length, size);
         } catch (NoSuchFileException e) {
             throw new IllegalArgumentException("File not found: " + displayPath);
         } catch (IOException e) {

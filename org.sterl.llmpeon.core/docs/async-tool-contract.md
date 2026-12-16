@@ -7,7 +7,8 @@ idPrefix: ASY
 **Technische Heimat:** core `org.sterl.llmpeon.tool` (Marker-Interface + `ToolService.executeLoop`),
 je Tool die eigene Implementierung (`ShellTool`, `AgentsTool`, …).
 
-> **Status:** ❌ specified (Paul 2026-11-26) — das SOLL steht, gebaut ist nichts.
+> **Status:** ❌ specified (Paul 2026-11-26, überarbeitet 2026-12-11: kein Warte-Werkzeug für das
+> Modell, Ergebnis kommt automatisch) — das SOLL steht, gebaut ist nichts.
 > Verwandt: [Tool-Loop](tool-loop.md) (dieselbe Recovery-Mechanik) ·
 > [Shell-Tool](shell-tool.md) (R4 Timeout = Tree-Kill + Partial Output) ·
 > [Agents-Tool](agents-tool.md) · [Async Agents](async-agents.md) (🚧, kommt zuletzt).
@@ -28,69 +29,23 @@ antwortet erneut — diesmal auf Basis des Ergebnisses.
 ### R-ASY-1 — Async ist ein Marker, kein Zwang ❌
 
 Ein Tool ist genau dann async, wenn es das Marker-Interface implementiert. Nur dann gelten die
-Regeln dieses Docs; alle anderen Tools bleiben unverändert. Das Interface trägt drei Methoden, und
-**alle drei sind `@Tool`** — das Modell darf selbst fragen und selbst warten:
+Regeln dieses Docs; alle anderen Tools bleiben unverändert. Das Interface dient **nur dem Loop**:
+er fragt darüber, ob ein Job des Tools noch arbeitet, und wartet darauf.
 
-| Fachlich | Java-Signatur | Bedeutung |
-|---|---|---|
-| `isBusy()` | `String isBusy()` | Welche Jobs dieses Tools laufen gerade? |
-| `wait(timeout)` | `String awaitResult(long timeoutSeconds)` | Auf das laufende Ergebnis warten, höchstens so lange. |
-| `wait()` | `String awaitResult()` | Dasselbe mit dem Default-Tool-Timeout — delegiert auf die Variante darüber. |
+**Das Modell bekommt kein Warte-, Status- oder Abbruch-Werkzeug** (Paul 2026-12-11). Es startet
+einen Job, arbeitet weiter, und das Ergebnis kommt von selbst (R-ASY-7); endet sein Turn vorher,
+wartet der Loop (R-ASY-3). Was das Modell während des Laufs nachlesen will, liest es über den Weg,
+den das Tool dafür vorsieht — beim Shell-Tool die Ausgabe-Datei ([R7](shell-tool.md)). **WEIL**
+jedes Werkzeug Beschreibung und Tokens in jedem Aufruf kostet und ein Modell, das warten kann,
+pollt statt zu arbeiten.
 
-Die Java-Namen weichen bewusst ab: `Object` besitzt `public final void wait()` und `wait(long)`.
-Ein `String wait()` ist in Java **nicht implementierbar** — fachlich bleibt es „warten". Die Einheit
-ist **Sekunden**, nie Millisekunden (keine Verwechslung mit `Object.wait`).
-
-**Cancel gehört nicht in den Marker.** Ob ein laufender Job abbrechbar ist, entscheidet das Tool und
+**Cancel gehört nicht in den Marker.** Ob und wie ein laufender Job endet, entscheidet das Tool und
 beschreibt es in seinem eigenen Doc. Ein Marker-Interface, das Fähigkeiten erzwingt, die nicht jedes
 Tool hat, erzeugt genau die werfenden Defaults, die wir gerade entfernt haben
 ([R-ACT-2](agent-contract.md)).
 
-Die `@Tool`-Namen sind **je Tool eindeutig** (`shellIsBusy`, `shellWait`, `shellWaitWithTimeout`, …);
-die beiden Warte-Varianten brauchen zwei verschiedene Namen. Jede Implementierung annotiert ihre drei
-Methoden **selbst**: die Registrierung liest `getDeclaredMethods()` an der Klasse, eine Annotation am
-Interface wird nicht gefunden.
-
 Der Marker ist **tool-weit**, nicht job-adressiert: keine Job-ID als Parameter. Die ID ist ein
 Korrelationswert im Text (R-ASY-6), kein Schlüssel einer API.
-
-### R-ASY-2 — `isBusy()` antwortet mit Lage, nicht mit „ja" ❌
-
-Läuft nichts, ist die Antwort leer. Läuft etwas, nennt die Antwort **je laufendem Job**:
-
-* seine **Job-ID** (R-ASY-6) — mehrere Jobs desselben Tools sind so unterscheidbar,
-* **wie lange** nichts mehr passiert ist, als fertige Dauer („last update 2m ago"), nicht als
-  Zeitstempel, aus dem das Modell selbst rechnen müsste,
-* die **letzten drei Zeilen** der Ausgabe; bei einem Agenten statt dessen seine **letzte Nachricht**.
-
-Die Dauer kommt aus derselben Formatierung wie die Zeit-Disclosure
-(`StringUtil.humanElapsed`, [tool-time-disclosure.md](tool-time-disclosure.md)) — gemessene Werte,
-nichts geschätzt, eine Schreibweise im ganzen Produkt.
-
-```gherkin
-Given das Tool hat keinen laufenden Job
-When das Modell isBusy aufruft
-Then ist die Antwort leer
-```
-
-#### UC-ASY-1: Ein laufender Job zeigt seinen Stand
-
-```gherkin
-Given ein async Job läuft und hat zuletzt vor 2 Minuten etwas ausgegeben
-When das Modell isBusy aufruft
-Then nennt die Antwort die Job-ID
-  And die vergangene Zeit seit der letzten Ausgabe als Dauer
-  And die letzten drei Zeilen der Ausgabe
-```
-
-#### UC-ASY-4: Zwei Jobs desselben Tools sind unterscheidbar
-
-```gherkin
-Given zwei async Jobs desselben Tools laufen
-When das Modell isBusy aufruft
-Then nennt die Antwort beide Job-IDs
-  And je Job seinen eigenen Stand
-```
 
 ### R-ASY-3 — Eine finale Antwort mit laufendem Job wird nicht zugestellt ❌
 
@@ -107,8 +62,13 @@ zugestelltes Ergebnis bereit? Trifft eines davon zu:
 
 Arbeiten mehrere, wird **seriell** auf alle gewartet; alle Ergebnisse kommen gemeinsam.
 
+**Gilt für jeden Agenten gleich** (Paul 2026-12-11) — Jon wie jedes Mitglied, im Plugin wie in der
+Fabrik. Ein synchron delegiertes Mitglied gibt seine Antwort damit erst an den Auftraggeber zurück,
+wenn alle seine Jobs fertig und ihm nachgereicht sind; seine verworfene Antwort erreicht den
+Auftraggeber nie.
+
 **Fertig ist nicht zugestellt.** Wird ein Job fertig, während das Modell antwortet, meldet
-`isBusy()` nichts mehr — gesehen hat das Modell sein Ergebnis trotzdem nicht. Deshalb hält auch ein
+das Tool keinen laufenden Job mehr — gesehen hat das Modell sein Ergebnis trotzdem nicht. Deshalb hält auch ein
 bereitliegendes Ergebnis allein die Antwort zurück. Ohne diese Regel verlöre man genau das Ergebnis,
 für das der Vertrag da ist.
 
@@ -162,12 +122,13 @@ Then wird diese Antwort nicht zugestellt
 
 ### R-ASY-4 — Was beim Ablauf des Wartens passiert, entscheidet das Tool ❌
 
-`wait()` hat ein Ende; was dann geschieht, ist **Sache des Tools** und steht in dessen Doc. Zwei
-Festlegungen gelten schon jetzt:
+Das Warten des Loops hat ein Ende; was dann geschieht, ist **Sache des Tools** und steht in dessen
+Doc. Zwei Festlegungen gelten schon jetzt:
 
 * **Shell-Tool:** Ablauf des Wartens ist der **Timeout-Fall, den es heute schon gibt** — Tree-Kill
-  des Prozessbaums, ehrliche Dauer, Partial Output ([R4](shell-tool.md)). Keine neue Logik, kein
-  zweiter Pfad. Danach arbeitet das Tool nicht mehr, der Loop läuft weiter.
+  des Prozessbaums, ehrliche Dauer, Partial Output ([R4](shell-tool.md)); den Timeout eines async
+  Jobs regelt [R5](shell-tool.md). Keine neue Logik, kein zweiter Pfad. Danach arbeitet das Tool
+  nicht mehr, der Loop läuft weiter.
 * **Agent (async):** es wird **auf die Antwort gewartet**, so wie es der synchrone Tool-Call heute
   tut. Fachlich ändert sich nichts — nur der technische Weg dorthin ist ein anderer.
 
@@ -212,7 +173,7 @@ das fertige Ergebnis auf dem Weg zum Loop.
   (`SmartToolExecutor`), ein Job, der den Call überlebt, hätte dort nichts, woran er sein Ergebnis
   hängen könnte. Er merkt sich beim Start Kontext und ID und parkt später dorthin.
 * **Reihenfolge am Ende eines Jobs:** erst den vollständigen Ergebnistext bauen, dann parken, dann
-  aufhören „busy" zu sein. Sonst gäbe es ein Fenster, in dem weder `isBusy()` noch der Parkplatz
+  aufhören „busy" zu sein. Sonst gäbe es ein Fenster, in dem weder der Marker noch der Parkplatz
   etwas meldet und das Ergebnis unsichtbar bliebe.
 * **Ein Abholer.** Nur der äußerste Loop eines Tool-Service holt ab. Der Such-Agent fährt heute
   einen eigenen Unterloop auf demselben Service — holte der mit ab, nähme er dem Aufrufer sein
@@ -229,27 +190,22 @@ Then parkt er sein Ergebnis unter seiner Job-ID
 
 ### R-ASY-7 — Ein Ergebnis hat genau einen Weg zum Modell ❌
 
-Der Parkplatz wird **automatisch** an die Tool-Results einer Runde angehängt. Deshalb gibt der
-direkte Rückgabewert von `awaitResult()` den Ergebnistext **nicht** noch einmal zurück — er nennt
-nur, was fertig ist: „done, id=shell-7". Der Text steht ohnehin schon im Ergebnisblock derselben
-Antwort. Zwei Wege zum selben Modell bedeuteten denselben Text zweimal im Kontext, bezahlt in Token,
-plus eine Dedup-Konvention, die ein nackter `String` nicht hergibt.
+Der Parkplatz wird **automatisch** an die Tool-Results der nächsten Runde angehängt — läuft der
+Turn noch, erfährt das Modell vom Ende eines Jobs mit seiner nächsten Tool-Antwort, ohne danach zu
+fragen. Endet der Turn vorher, holt R-ASY-3 das Ergebnis ab. Der **Parkplatz ist der einzige
+Besitzer des Ergebnistextes**: jedes Ergebnis erreicht das Modell genau einmal, nie doppelt.
 
-Das gilt für jeden Weg: ob der Loop nach R-ASY-3 wartet oder das Modell selbst `awaitResult()` ruft
-— der **Parkplatz ist der einzige Besitzer des Ergebnistextes**.
+Was darüber hinaus nachlesbar sein soll (die volle Ausgabe statt des gekürzten Ergebnisses), legt
+das Tool selbst ab — beim Shell-Tool als Datei ([R7](shell-tool.md)). Das Nachlesen dort ist keine
+zweite Zustellung, sondern eine Abfrage des Modells mit seinen Datei-Werkzeugen.
 
-Davon unberührt bleiben tool-eigene Methoden, die auf einem **bereits gelieferten** Ergebnis
-arbeiten: das Shell-Tool erlaubt weiterhin, in seiner letzten Ausgabe zu suchen. Das ist keine
-zweite Zustellung, sondern eine Abfrage auf etwas, das das Modell schon gesehen hat. Das Shell-Tool
-hält dafür **genau ein** Ergebnis vor — das des letzten Laufs; ein neuer Lauf ersetzt es.
-
-#### UC-ASY-7: Das Warten liefert den Text nicht doppelt
+#### UC-ASY-7: Ein fertiger Job meldet sich mit der nächsten Tool-Antwort
 
 ```gherkin
-Given ein async Job ist fertig und sein Ergebnis liegt im Parkplatz
-When das Modell awaitResult aufruft
-Then nennt der Rückgabewert nur die fertige Job-ID und ihren Zustand
-  And der Ergebnistext steht genau einmal im Ergebnisblock derselben Antwort
+Given ein async Job ist fertig geworden, während der Turn weiterläuft
+When das Modell seinen nächsten Tool-Call stellt
+Then steht das Ergebnis des Jobs bei dessen Tool-Antwort
+  And dasselbe Ergebnis kommt im weiteren Turn kein zweites Mal
 ```
 
 ## Ablauf
@@ -264,12 +220,12 @@ sequenceDiagram
     L->>T: start
     T->>K: ID ziehen
     K-->>T: shell-7
-    T-->>L: "async gestartet, id=shell-7"
+    T-->>L: "async gestartet, id=shell-7, Datei .tmp/…"
     L-->>M: Tool-Result
     M->>L: finale Antwort (ohne Tool-Calls)
-    L->>T: isBusy()
-    T-->>L: shell-7 läuft, last update 2m ago
-    L->>T: wait()
+    L->>T: arbeitet noch etwas?
+    T-->>L: shell-7 läuft
+    L->>T: warten
     Note over T: Ablauf des Wartens:<br/>Shell killt und liefert Partial,<br/>Agent wartet auf seine Antwort
     T->>K: Ergebnis parken (shell-7)
     L->>K: alles abholen
@@ -303,7 +259,8 @@ sequenceDiagram
 |---|---|---|
 | O1 | Job-IDs für mehrere gleichzeitige Jobs desselben Tools. | 🔒 entschieden Paul 2026-11-26 — geteilter Tool-Kontext als ID-Quelle, R-ASY-6 |
 | O2 | Bekommt das Shell-Tool den Async-Modus als **Flag** am bestehenden `shellRunCommand` oder als eigenes Tool? | 🔒 entschieden Paul 2026-11-27 — **Flag** am bestehenden Tool, siehe [R5](shell-tool.md) |
-| O3 | Was ein ausdrückliches `awaitResult()` des Modells direkt zurückgibt. | 🔒 entschieden Paul 2026-11-26 — nur Zustand, der Body kommt über den Parkplatz (R-ASY-7) |
+| O3 | Was ein ausdrückliches `awaitResult()` des Modells direkt zurückgibt. | 🔒 gegenstandslos Paul 2026-12-11 — das Modell hat kein Warte-Werkzeug mehr (R-ASY-1) |
+| O5 | Ein Ergebnis, das nach dem Ende des Turns fertig wird, weckt den untätigen Agenten als Nachricht des Werkzeugs (opencode-Muster). | ❓ später — heute verhindert R-ASY-3 den Fall; braucht die Event-Architektur und einen schlankeren Agent-Vertrag (Paul 2026-12-11) |
 | O4 | Fehler-/Interrupt-Rückgaben des Shell-Tools ohne Stats-Suffix. | 🔒 entschieden Paul 2026-11-26 — eigenes Cleanup **vor** diesem Vertrag, als [R-TD-6](tool-time-disclosure.md) spezifiziert |
 
 ## Was dieser Vertrag nicht löst

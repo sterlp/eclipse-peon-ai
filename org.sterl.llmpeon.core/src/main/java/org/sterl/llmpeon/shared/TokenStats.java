@@ -31,6 +31,17 @@ public class TokenStats {
     private final AtomicLong cachedRead = new AtomicLong();
     private final AtomicLong cachedWrite = new AtomicLong();
 
+    public TokenStats() {
+        this(0, 0, 0, 0);
+    }
+
+    public TokenStats(long sent, long received, long cachedRead, long cachedWrite) {
+        this.sent.set(sent);
+        this.received.set(received);
+        this.cachedRead.set(cachedRead);
+        this.cachedWrite.set(cachedWrite);
+    }
+
     /** Adds real usage only; {@code null} usage or {@code null} counts are ignored. */
     public void add(@Nullable TokenUsage usage) {
         if (usage == null) return;

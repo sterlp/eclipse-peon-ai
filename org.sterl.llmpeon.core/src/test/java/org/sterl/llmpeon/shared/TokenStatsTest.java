@@ -11,6 +11,24 @@ import dev.langchain4j.model.output.TokenUsage;
 class TokenStatsTest {
 
     @Test
+    void startValuesConstructor() {
+        var stats = new TokenStats(100, 50, 30, 10);
+        assertThat(stats.getSent()).isEqualTo(100);
+        assertThat(stats.getReceived()).isEqualTo(50);
+        assertThat(stats.getCachedRead()).isEqualTo(30);
+        assertThat(stats.getCachedWrite()).isEqualTo(10);
+        assertThat(stats.isEmpty()).isFalse();
+
+        stats.add(AnthropicTokenUsage.builder()
+                .inputTokenCount(20).outputTokenCount(5)
+                .cacheReadInputTokens(7).cacheCreationInputTokens(3).build());
+        assertThat(stats.getSent()).isEqualTo(120);
+        assertThat(stats.getReceived()).isEqualTo(55);
+        assertThat(stats.getCachedRead()).isEqualTo(37);
+        assertThat(stats.getCachedWrite()).isEqualTo(13);
+    }
+
+    @Test
     void starts_empty() {
         var stats = new TokenStats();
         assertThat(stats.isEmpty()).isTrue();

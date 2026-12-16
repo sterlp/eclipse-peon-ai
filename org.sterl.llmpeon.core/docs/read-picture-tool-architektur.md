@@ -28,7 +28,13 @@
 - **Compact/Schätzung:** `ChatMessageUtil` (einziger Renderer) ersetzt Bilder durch
   `[picture removed for compact: <Pfad>]` und zählt je Bild pauschal 4.800 Zeichen (R-RP-4).
 - **Persistenz:** unverändert — der langchain4j-Codec serialisiert die Bild-User-Message (R-RP-5).
-- **Out-of-Scope:** Bild im Tool-Result (Provider-abhängig), Downscale, Vision-Erkennung.
+- **Verkleinern (R-RP-9, Design 2026-12-15):** `PictureFile.load` bleibt der **eine** Lade-Weg. Über 3 MB
+  ruft er eine reine Funktion `PictureShrink` (Package `shared`, Bytes → JPEG-Bytes, ImageIO/AWT headless,
+  kein Dateizugriff) und prüft deren Ergebnis gegen den 4-MB-Cap. Ein `null`/Fehler beim Dekodieren
+  heißt „nicht verkleinerbar" → R-RP-2-Meldung. Die Datei auf der Platte wird nie geschrieben. Das
+  `Picture`-Ergebnis trägt Mime, Base64, Bytes und die Originalgröße, damit das Tool-Result die
+  Verkleinerung nennen kann.
+- **Out-of-Scope:** Bild im Tool-Result (Provider-abhängig), Vision-Erkennung.
 
 ## Schnittstellen & Abhängigkeiten
 

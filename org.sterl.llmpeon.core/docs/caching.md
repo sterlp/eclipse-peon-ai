@@ -63,8 +63,7 @@ UI **nur**, wenn der Provider extra-body-Parameter unterstützt (Capability-Bool
   Config verfügbar → stabiler, eigener Cache-Key je Agent). Merge-Semantik unverändert (2a):
   **nicht-leerer** User-Wert im extra body gewinnt; **leerer Body `{}` und
   `prompt_cache_key: ""` zählen als unset → Default bleibt** (leerer Body überschreibt den
-  Default NICHT). Anthropic: kein Default (Beispiel-Belegung via R3, Direkt-API profitiert
-  nicht). Nicht im Scope: Breakpoints (`prompt_cache_breakpoint`/`prompt_cache_options`) —
+  Default NICHT). Claude-Modelle: eigener Default nach R9. Nicht im Scope: Breakpoints (`prompt_cache_breakpoint`/`prompt_cache_options`) —
   der User kann sie bei Bedarf selbst im JSON extra body setzen. Referenz (Azure, GPT-5.6+):
   https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/prompt-caching
   GIVEN ein OpenAI-Agent (z. B. `plan`) mit einem `gpt-5*`-Modell, ohne extra body
@@ -79,6 +78,42 @@ UI **nur**, wenn der Provider extra-body-Parameter unterstützt (Capability-Bool
   GIVEN ein OpenAI-Agent mit einem Modell OHNE `gpt-5*`-Prefix (z. B. `llama` via Gateway)
   WHEN der Agent einen Call macht
   THEN der Request trägt KEIN `prompt_cache_key` (kein fremder Parameter an fremden Endpoints)
+- **R9 ✅ Claude-Default-Cache-Body (Paul 2026-12-11/12, Plugin und Fabrik; gebaut 2026-12-14, Sichtprüfung Plugin-Hinweis steht aus):** ein Agent mit einem `claude*`-Modell
+  (Prefix ohne Groß-/Kleinschreibung), bei dem der extra body **leer** ist (nicht gesetzt oder nur Leerzeichen),
+  bekommt den Cache-Marker `cache_control: {"type": "ephemeral"}` im obersten Teil des Requests. **WEIL** ohne
+  diesen Marker Claude nicht cacht, egal über welchen Provider, und langchain4j ihn nicht von selbst setzt
+  (Paul 2026-12-14). Je Provider:
+  * **`OPEN_AI`** (OpenAI-kompatibel, Gateways): als Body des Claude-Beispiels (R3). LM Studio und GitHub Copilot
+    nicht — wie R8; ob Copilot einen Marker oben im Request annimmt, ist ungemessen (offener Punkt unten).
+  * **Anthropic** (direkte API): über die Cache-Option von langchain4j, die genau diesen Marker oben im Request
+    setzt (`cacheAutomatically`, gemessen an langchain4j 1.23.0), je Request nach dem Modell des Agenten — nicht
+    als zusätzlicher Body-Schlüssel, damit der Marker nie doppelt im Request steht.
+  * Gilt für jeden Agenten mit `claude*`-Modell, auch Compact (R6 gilt für Modelle ohne diesen Default).
+    Ungültiges JSON im Body zählt als „etwas steht drin". Steht **irgendetwas** im extra body, auch `{}`, setzt Peon **nichts** dazu; `{}` ist damit der
+  Weg, den Default abzuschalten. Anders als R8 (`{}` zählt dort als unset, Merge je Schlüssel). Hebt für
+  `claude*` den Clean Break „kein stiller Default" (2026-08-30, unten) auf, so wie R8 für `gpt-5*`.
+  **Hinweis am Feld (Plugin und Fabrik, Paul 2026-12-12):** unter jedem Extra-Body-Feld steht als Hilfetext
+  „Empty = Claude prompt cache on. A custom body replaces the default — then add cache_control yourself."
+  (UI englisch). Kein Test auf den Wortlaut.
+  **Homepage (mit dem Bau):** ein Abschnitt „Prompt caching" in `homepage/src/setup/advanced-configuration.md`
+  ersetzt „No cache by default": Claude (R9) und GPT-5 (R8) cachen ohne Einstellung, die meisten anderen
+  Provider brauchen keine; Einstellung lohnt vor allem bei llama.cpp (Slots, R6) und Anthropic (Abschalten per
+  `{}`). Die Claude-Zeile der Beispieltabelle verliert „nur hinter Gateways".
+  GIVEN ein Anthropic-Agent mit dem Modell "claude-sonnet-4" ohne extra body
+  WHEN der Agent einen Call macht
+  THEN der Request trägt oben `cache_control = {"type": "ephemeral"}` genau einmal
+  GIVEN ein Agent mit dem Modell "claude-sonnet-4" ohne extra body
+  WHEN der Agent einen Call macht
+  THEN der Request trägt `cache_control = {"type": "ephemeral"}`
+  GIVEN ein Agent mit dem Modell "claude-sonnet-4" und dem extra body `{}`
+  WHEN der Agent einen Call macht
+  THEN der Request trägt KEIN `cache_control`
+  GIVEN ein Agent mit dem Modell "claude-sonnet-4" und dem extra body `{"temperature": 0.2}`
+  WHEN der Agent einen Call macht
+  THEN der Request trägt `temperature = 0.2` und KEIN `cache_control`
+  GIVEN ein Agent mit dem Modell "llama-3" ohne extra body
+  WHEN der Agent einen Call macht
+  THEN der Request trägt KEIN `cache_control`
 - **R6 ✅ Lokal-Provider / "no cache" (llama.cpp):** begrenzter Cache-Slots — ein Agent, der
   **nicht** cachen soll (z. B. Compact-Agent mit langem, statischem Kontext), bekommt einfach
   **kein Caching-Snippet** konfiguriert → belegt keinen Slot. (Absence = no cache.)
@@ -97,11 +132,15 @@ dem per-agent extra body (R1/R1a). Was früher da war (historisch):
   im neuen Design legt der User den Key selbst im JSON extra body fest.
 
 **Konsequenz (PO-Entscheidung 2026-08-30, Clean Break):** kein Cache, solange der User nichts
-konfiguriert — keine Migration, kein stiller Default. **Claude-Direkt-API verliert natives
-Caching** (`cache_control` gehört in die System-/Tool-Blöcke, nicht in den Top-Level-Body) —
-bewusst akzeptiert + in der Homepage-Doku vermerkt.
+konfiguriert — keine Migration, kein stiller Default. Für `gpt-5*` (R8) und `claude*` (R9) seither
+aufgehoben; R9 gibt der Claude-Direkt-API das Caching über langchain4j zurück.
 
-## Open Questions (alle ✅ geklärt, Stand 2c)
+## Open Questions
+
+* ❓ **GitHub Copilot + Claude (R9):** nimmt der Copilot-Endpunkt `cache_control` oben im Request an oder
+  antwortet er mit 400? Ungemessen — bis dahin kein Default dort (Jon 2026-12-14).
+
+### Geklärt (Stand 2c)
 
 1. ~~Hardcode-Flatten~~ — entschieden 2026-08-21: **alles** über extra body, Hardcode wird zu
    UI-Beispielen (R1); entfernt in 2c (Clean Break).

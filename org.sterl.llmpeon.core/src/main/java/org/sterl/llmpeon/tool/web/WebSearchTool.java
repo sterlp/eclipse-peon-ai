@@ -36,7 +36,6 @@ public class WebSearchTool extends AbstractTool {
     static final int HARD_MAX_RESULTS = 10;
     static final int SNIPPET_MAX_CHARS = 200;
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     /**
      * R-WEB-14: the engine names the cause (DuckDuckGoWebSearchEngine#bodyOrThrow); the guidance rides
@@ -96,7 +95,7 @@ public class WebSearchTool extends AbstractTool {
 
         String result = shown.isEmpty() //
                 ? zeroResults(query, returned.size())
-                : render(shown, honestTotal(results), maxResults);
+                : render(query, shown, honestTotal(results), maxResults);
         onTool("Searched '" + query + "': " + shown.size() + " results " + StringUtil.charsSuffix(result));
         return result;
     }
@@ -114,9 +113,14 @@ public class WebSearchTool extends AbstractTool {
     }
 
     /** The numbered blocks, then only the disclosures that apply — each on its own line. */
-    private static String render(List<WebSearchOrganicResult> shown, long total, Integer requested) {
+    private static String render(String query, List<WebSearchOrganicResult> shown, long total, Integer requested) {
+        String block = WebBlock.of("search " + query, String.join(System.lineSeparator(), hitLines(shown)));
+        List<String> lines = disclosures(shown, total, requested);
+        return lines.isEmpty() ? block : block + System.lineSeparator() + String.join(System.lineSeparator(), lines);
+    }
+
+    private static List<String> hitLines(List<WebSearchOrganicResult> shown) {
         List<String> lines = new ArrayList<>();
-        boolean snippetTruncated = false;
         for (int i = 0; i < shown.size(); i++) {
             WebSearchOrganicResult hit = shown.get(i);
             lines.add((i + 1) + ". " + oneLine(hit.title()));
@@ -124,10 +128,17 @@ public class WebSearchTool extends AbstractTool {
             String snippet = oneLineOrNull(hit.snippet());
             if (snippet != null) {
                 String limited = truncate(snippet, SNIPPET_MAX_CHARS);
-                snippetTruncated |= limited.length() < snippet.length();
+
                 lines.add("   " + limited);
             }
         }
+        return lines;
+    }
+
+    private static List<String> disclosures(List<WebSearchOrganicResult> shown, long total, Integer requested) {
+        List<String> lines = new ArrayList<>();
+        boolean snippetTruncated = shown.stream().map(hit -> oneLineOrNull(hit.snippet()))
+                .anyMatch(snippet -> snippet != null && snippet.length() > SNIPPET_MAX_CHARS);
         if (requested != null && requested > HARD_MAX_RESULTS) {
             lines.add("maxResults capped at " + HARD_MAX_RESULTS + " (requested " + requested + ")");
         }
@@ -138,7 +149,7 @@ public class WebSearchTool extends AbstractTool {
         if (snippetTruncated) {
             lines.add("snippets truncated to " + SNIPPET_MAX_CHARS + " characters");
         }
-        return String.join(System.lineSeparator(), lines);
+        return lines;
     }
 
     private static int effectiveLimit(Integer requested) {
@@ -177,7 +188,7 @@ public class WebSearchTool extends AbstractTool {
 
     /** Titles and snippets arrive as web content: one line each keeps the numbered block intact. */
     private static String oneLine(String value) {
-        return WHITESPACE.matcher(value).replaceAll(" ").strip();
+        return WebBlock.oneLine(WebBlock.defuse(value));
     }
 
     private static String oneLineOrNull(String value) {

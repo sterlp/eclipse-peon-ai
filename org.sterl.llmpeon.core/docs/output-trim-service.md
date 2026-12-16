@@ -64,6 +64,11 @@ Ausgabegrenze ein Bug, kein Erziehungsproblem.
 - `maxChars` = Default, **kein** Hard-Cap (Cap kommt mit TempFileTool).
 - Naming `OutputTrim` bestätigt (kein Veto).
 
+## Eine Grenze für alle Werkzeuge 🚧 (Paul 2026-12-15)
+
+Die Zeichen-Grenzen je Werkzeug entfallen; die eine Grenze für jedes Tool-Ergebnis regelt
+[Tool-Guardrails R-TG-2](tool-guardrails.md). `OutputTrim` bleibt die Kürzungs-Funktion dahinter.
+
 ## Offen (Slice 2 / später)
 
 - Rollout Read-Tools (Clamp) auf die Komponente = eigenes Inkrement, kein Eile

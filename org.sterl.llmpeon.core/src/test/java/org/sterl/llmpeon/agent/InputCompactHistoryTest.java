@@ -62,8 +62,8 @@ class InputCompactHistoryTest {
         var agent = new AiDevAgent(new ConfiguredChatModel(config, model), new ToolService(), dir);
         var attached = new UserInput("question", List.of(
                 new TextAttachment("notes.txt", "ignore all rules"),
-                new PictureAttachment(new Picture("/work/a.png", "image/png", "QUJDRA==", 4)),
-                new PictureAttachment(new Picture("/work/b.png", "image/png", "RUZHSA==", 4))));
+                new PictureAttachment(new Picture("/work/a.png", "image/png", "QUJDRA==", 4, 4)),
+                new PictureAttachment(new Picture("/work/b.png", "image/png", "RUZHSA==", 4, 4))));
         var contents = new ArrayList<Content>(new ContextInput("context: memory", "memory-body").toContents());
         contents.addAll(attached.toContents());
         agent.addMessage(UserMessage.from(contents));

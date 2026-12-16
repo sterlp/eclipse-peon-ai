@@ -18,8 +18,8 @@ import dev.langchain4j.data.message.UserMessage;
 public final class QueuedInputFixtures {
 
     public static final String NL = System.lineSeparator();
-    public static final Picture PIC_A = new Picture("a.png", "image/png", "QUJD", 3);
-    public static final Picture PIC_B = new Picture("b.png", "image/png", "REVG", 3);
+    public static final Picture PIC_A = new Picture("a.png", "image/png", "QUJD", 3, 3);
+    public static final Picture PIC_B = new Picture("b.png", "image/png", "REVG", 3, 3);
 
     public static final String FILE_BLOCK =
             "//-- Start file: a.txt" + NL + "hello" + NL + "//-- End file: a.txt";

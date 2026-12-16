@@ -97,7 +97,7 @@ Only **Anthropic** still resolves the generic on (`true`) — using its built-in
 
 ## Extra Body / Prompt Caching
 
-Each agent's section has an **Extra body (JSON)** field: raw JSON merged into that agent's request body. The **Dev agent**'s extra body lives on the main [Peon configuration](./configuration.md#extra-body-json) page (**Extra body (JSON)** in the **Default for all agents** group); there the field is hidden when the base provider does not support an extra body — **hidden ≠ deleted**: the stored JSON survives the switch and is never removed by it. This is also where **prompt caching** is configured — Peon no longer enables caching by itself, so **no cache is sent until you configure one** (a deliberate clean break, no silent default, no migration).
+Each agent's section has an **Extra body (JSON)** field: raw JSON merged into that agent's request body. The **Dev agent**'s extra body lives on the main [Peon configuration](./configuration.md#extra-body-json) page (**Extra body (JSON)** in the **Default for all agents** group); there the field is hidden when the base provider does not support an extra body — **hidden ≠ deleted**: the stored JSON survives the switch and is never removed by it. This is also where you override the [prompt-caching defaults](#prompt-caching).
 
 ### Examples
 
@@ -106,7 +106,7 @@ Three paste-ready examples sit under the field (shown only for providers that su
 | Example | Body | Effect |
 |---------|------|--------|
 | **GPT** | `{"prompt_cache_key": "llmpeon"}` | Azure-OpenAI explicit prompt-caching key. On other OpenAI-compatible endpoints the top-level field is ignored (harmless). |
-| **Claude** | `{"cache_control": {"type": "ephemeral"}}` | The ephemeral cache marker — effective for Claude behind OpenAI-compatible gateways (LiteLLM & co.) that forward the field. |
+| **Claude** | `{"cache_control": {"type": "ephemeral"}}` | The ephemeral cache marker for Claude (OpenAI-compatible gateways and the direct Anthropic API). |
 | **llama.cpp** | `{"chat_template_kwargs": {"enable_thinking": false}}` | Disables thinking/reasoning in llama.cpp models. |
 
 GPT-5* agents get a default per-agent cache key `peon-ai-<agent>`; override it in the JSON body.
@@ -116,11 +116,11 @@ Click the example button to insert it into the field (it replaces the current co
 Cache hits are visible in the chat's token header: `↑ sent  ↓ received  ⇄ cache-read` — the `⇄` counter accumulates tokens served from the prompt cache (cache writes are shown in the header's tooltip).
 
 
-### No cache by default
+### Prompt caching
 
-Since the clean break, the provider no longer injects `cache_control` (Claude) or the native Anthropic cache flags on its own. If you want prompt caching, paste the matching example for your provider.
-
-> **Note for direct Anthropic API users:** native system/tool caching (`cache_control` inside the system/tool blocks) is a build-time flag Peon no longer sets, and it cannot be re-enabled through the top-level extra body. Direct Claude API users therefore lose automatic prompt caching; the `cache_control` example works for Claude behind an OpenAI-compatible gateway instead.
+- **Claude** (`claude*`, case-insensitive): an empty extra body enables prompt caching via `cache_control: {"type": "ephemeral"}` with the OpenAI provider or the direct Anthropic API. Any custom body replaces this default — add `cache_control` yourself to keep caching, or use `{}` to disable the default.
+- **GPT-5**: Peon sends the per-agent cache key `peon-ai-<agent>` automatically; override `prompt_cache_key` in the extra body if needed.
+- **Most other providers** need no extra-body setting. Configure it mainly for **llama.cpp** cache slots or to disable the Claude default.
 
 ## Tool allowlist
 

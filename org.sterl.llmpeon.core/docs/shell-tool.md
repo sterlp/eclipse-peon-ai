@@ -149,33 +149,119 @@ AND die Rückkehr erfolgt ohne die vollen 3s des Join-Sicherheitsnetzes
 Tests: `runOsCommand_timeout_partialOutputUsesSameTrim` (newline-terminierte **und** unterminierte
 Variante), `shellRunCommand_timeout_reportsMeasuredDurationAndTime` (ShellToolTest, core).
 
-### R5 — Async ist ein Flag, kein zweites Tool (❌ specified 2026-11-27, Paul)
+### R5 — Async ist ein Flag, kein zweites Tool (❌ specified 2026-11-27, Paul; überarbeitet 2026-12-11)
 
 Ein lang laufender Befehl darf **asynchron** starten: `shellRunCommand` bekommt dafür ein optionales
 `async`-Flag (Default **aus** — ohne Flag ändert sich nichts). Es gibt **kein** zweites Shell-Tool:
 Beschreibung, Arbeitsverzeichnis, `filter`, `maxChars`, Bestätigung und Timeout sind in beiden Fällen
 dieselben; ein zweites Tool wäre eine zweite Beschreibung, die dieselben Parameter erklärt, und ein
-zweiter Ort, an dem eine Änderung vergessen wird.
+zweiter Ort, an dem eine Änderung vergessen wird. Es gibt auch **kein** Warte-, Lese- oder
+Abbruch-Werkzeug (Paul 2026-12-11, [R-ASY-1](async-tool-contract.md)).
 
-- **Mit `async`** antwortet der Aufruf sofort mit der **Job-ID** (R-ASY-6,
-  [async-tool-contract.md](async-tool-contract.md)); der Prozess läuft weiter. Das Ergebnis holt das
-  Modell über `shellWait`/`shellWaitWithTimeout` ab — oder der Tool-Loop reicht es nach, wenn das
-  Modell es vergisst (R-ASY-3).
-- **Ablauf des Wartens** ist der bestehende Timeout-Pfad aus R4 — Tree-Kill, ehrliche Dauer, Partial
-  Output. Kein zweiter Pfad, keine neue Logik.
+- **Mit `async`** antwortet der Aufruf sofort mit der **Job-ID** (R-ASY-6) und dem **Pfad der
+  Ausgabe-Datei** (R7); der Prozess läuft weiter. Die Datei ist das Ergebnis des Starts: das Modell
+  liest und durchsucht sie mit seinen Datei-Werkzeugen, auch während der Job läuft.
+- **Ende eines Jobs:** das Ergebnis kommt automatisch mit der nächsten Tool-Antwort (R-ASY-7) oder,
+  wenn der Turn vorher endet, über R-ASY-3. Es nennt Job-ID, Exit-Code, Dauer und den Pfad der Datei;
+  die Ausgabe darin ist **dieselbe Kürzung wie beim synchronen Aufruf** — `maxChars` (R1) und
+  `filter` (R2) aus dem startenden Aufruf, in Zeichen, keine zweite Grenze.
+- **Timeout:** `timeout` leer heißt Default. Der Default eines async Jobs ist das **Fünffache** des
+  synchronen Defaults (heute 60 s ⇒ 5 min); ein gesetzter `timeout` gilt unverändert. Läuft der Job
+  darüber, endet er über den bestehenden Timeout-Pfad aus R4 — Tree-Kill, ehrliche Dauer, Partial
+  Output. Kein zweiter Pfad, keine neue Logik; ein Timeout macht einen synchronen Aufruf nie zum Job.
 - Das Stats-Suffix (R-TD-6, [tool-time-disclosure.md](tool-time-disclosure.md)) trägt auch der
-  asynchrone Ausgang; die Startmeldung nennt die Dauer bis zum Start, das abgeholte Ergebnis die
-  Laufzeit des Jobs.
+  asynchrone Ausgang; die Startmeldung nennt die Dauer bis zum Start, das Ergebnis die Laufzeit des
+  Jobs.
 
+```gherkin
+Given ein Command ohne async-Flag
+When shellRunCommand läuft
+Then verhält sich das Tool unverändert
+  And das Ergebnis steht synchron im Rückgabewert
 ```
-GIVEN ein Command ohne async-Flag
-WHEN shellRunCommand läuft
-THEN verhält sich das Tool unverändert (synchron, Ergebnis im Rückgabewert)
 
-GIVEN ein Command mit async=true
-WHEN shellRunCommand aufgerufen wird
-THEN kehrt der Aufruf sofort mit der Job-ID zurück
-AND der Prozess läuft weiter
+```gherkin
+Given ein Command mit async=true
+When shellRunCommand aufgerufen wird
+Then kehrt der Aufruf sofort mit der Job-ID und dem Pfad der Ausgabe-Datei zurück
+  And der Prozess läuft weiter
+```
+
+```gherkin
+Given ein async Job mit maxChars=2000 und filter="ERROR" ist fertig
+When das Ergebnis dem Modell zugestellt wird
+Then nennt es Job-ID, Exit-Code, Dauer und den Pfad der Ausgabe-Datei
+  And die Ausgabe ist gefiltert und auf 2000 Zeichen gekürzt wie beim synchronen Aufruf
+```
+
+```gherkin
+Given ein async Job ohne timeout läuft länger als 5 Minuten
+When sein Timeout abläuft
+Then wird der Prozessbaum beendet
+  And das Ergebnis enthält die Partial Output und den Pfad der Ausgabe-Datei
+```
+
+### R7 — Die Ausgabe eines async Jobs liegt als Datei im Projekt (❌ specified 2026-12-11, Paul)
+
+Ein async Job schreibt seine **volle** Ausgabe in eine Datei im Projekt, nicht in den Speicher:
+`<projekt>/.tmp/shell-<yyyyMMdd>-<HHmmss>-<job-id>.log`, z. B.
+`.tmp/shell-20261211-142530-shell-3.log`. **WEIL** die Datei im Plugin wie in der Fabrik mit den
+Datei-Werkzeugen erreichbar ist, auch wenn die `disk*`-Werkzeuge aus sind — ein eigenes
+Lese-Werkzeug entfällt.
+
+- **Name gültig unter Windows:** nur Ziffern, Buchstaben und `-`, kein `:`. Die Job-ID macht zwei
+  Jobs derselben Sekunde unterscheidbar.
+- **Nie im Git:** das Tool legt beim ersten Schreiben `.tmp/.gitignore` mit dem Inhalt `*` an —
+  der Ordner schließt sich selbst aus, in jedem Repo, ohne die `.gitignore` des Projekts zu ändern.
+- **Aufräumen:** beim Start eines Jobs bleiben nur die **letzten 10** `shell-*.log` in `.tmp/`; ältere
+  löscht das Tool. Zusätzlich ist jede Datei zum Löschen bei JVM-Ende vorgemerkt.
+- **Ohne Projekt** (kein Projekt-Pfad bekannt, R3) läuft der Befehl **synchron**, auch mit
+  `async=true`, und das Ergebnis sagt es. **WEIL** es dann keinen Ort für die Datei gibt; in der
+  Fabrik hat jede Lane ein Projekt, der Fall entsteht nur im Plugin.
+- **Eclipse:** eine außerhalb von Eclipse entstandene Datei sieht der Workspace erst nach einem
+  Refresh. Bis die Fabrik-/Plugin-Ereignisse das automatisch tun, sagt die Tool-Beschreibung es dem
+  Modell ausdrücklich (Refresh des Projekts, wenn die Datei fehlt).
+
+```gherkin
+Given ein Projekt ohne Ordner ".tmp"
+When ein async Job startet
+Then liegt seine Ausgabe in ".tmp/shell-<yyyyMMdd>-<HHmmss>-<job-id>.log"
+  And ".tmp/.gitignore" enthält "*"
+```
+
+```gherkin
+Given kein Projekt ist gewählt
+When ein Befehl mit async=true startet
+Then läuft er synchron
+  And das Ergebnis nennt, dass er synchron lief
+```
+
+```gherkin
+Given in ".tmp" liegen bereits 10 Dateien "shell-*.log"
+When ein weiterer async Job startet
+Then liegen danach wieder 10 Dateien "shell-*.log" in ".tmp"
+  And die älteste ist gelöscht
+```
+
+### R8 — Mehrere Jobs laufen parallel, derselbe Befehl nur einmal (❌ specified 2026-12-11, Paul)
+
+Ein Agent darf mehrere async Jobs gleichzeitig laufen lassen (z. B. Backend- und Frontend-Tests).
+Startet er **denselben Befehl im selben Arbeitsverzeichnis**, während dieser noch läuft, wird der
+Start abgelehnt; die Meldung nennt den laufenden Job und seine Datei. Kein automatischer Abbruch des
+alten Jobs. Dass sich zwei verschiedene Builds im selben Checkout stören (z. B. `target/`), bleibt
+Sache des Agenten.
+
+```gherkin
+Given der async Job "shell-3" mit "mvn test" läuft im Projekt
+When der Agent "mvn test" im selben Verzeichnis async startet
+Then wird der Start abgelehnt
+  And die Meldung nennt "shell-3" und den Pfad seiner Ausgabe-Datei
+```
+
+```gherkin
+Given der async Job "shell-3" mit "mvn test" läuft im Projekt
+When der Agent "pnpm test" async startet
+Then laufen beide Jobs
 ```
 
 ### R6 — Die Shell arbeitet, aber umgeht keine Datei-Grenzen (✅ done 2026-11-29, Paul)
