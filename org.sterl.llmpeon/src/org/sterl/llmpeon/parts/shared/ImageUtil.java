@@ -33,7 +33,8 @@ public class ImageUtil {
 
     public enum Icon {
         COMPACT(COMPACT_PATH, COMPACT_DARK_PATH),
-        REFRESH(PATH + "refresh.svg", PATH + "refresh_dark.svg")
+        REFRESH(PATH + "refresh.svg", PATH + "refresh_dark.svg"),
+        EDIT(PATH + "edit.svg", PATH + "edit_dark.svg")
         ;
         
         

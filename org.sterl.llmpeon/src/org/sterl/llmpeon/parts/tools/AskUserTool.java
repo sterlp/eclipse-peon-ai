@@ -44,7 +44,7 @@ public class AskUserTool extends AbstractEclipseTool {
                     """) 
             String question,
             @P(name = "predefinedAnswers", description = """
-                    Optional answer choices displayed as selectable radio buttons - plain text only (no Markdown).
+                    Optional answer choices displayed as selectable answer buttons - plain text only (no Markdown).
                     If omitted, the user can provide a free-form text answer.
                     """, required = false) 
             List<String> predefinedAnswers) {
