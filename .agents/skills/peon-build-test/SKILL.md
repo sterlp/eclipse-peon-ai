@@ -104,6 +104,23 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   Measured after repair: 493/493 in 28 s, no trust/clear dialog — `PdeTestLaunchConfig
   .applyUnattended` sets `clearws=false`, `askclear=false`. A leftover `.bak` is disposable
   (regenerable snapshots + JDT index only).
+- Third first-blocker for a PDE launch (measured 2026-12-18): after a target-platform bump the runtime
+  workspace `<ws>/.metadata/peon-test-ws` can still carry an older `version.ini` (4.38) while the launch
+  resolves a newer platform (4.41). `IDEApplication.checkValidWorkspace` then opens a MODAL
+  version-mismatch dialog before the first test: `eclipseRunJavaTests` times out with `Tests: 0` and the
+  console shows only `WARNING: Using incubator modules`. Diagnose, do not guess — the one-time
+  workspace-trust dialog is a different blocker and was blamed here from memory before anything was
+  measured. `jstack <pid>` filtered on `MessageDialog|checkValidWorkspace`, then compare the launch's
+  platform version with `peon-test-ws/.metadata/version.ini`. Repair is the same reversible move as the
+  stale link above: rename `peon-test-ws`, the next launch recreates it (measured: full suite, 526 tests,
+  40 s). Never click-script the dialog and never switch the version warning off.
+- A browser-stubbed test client has to answer asynchronously (measured 2026-12-18, `McpLoginJobTest`):
+  `McpLoginJob.receive` calls `browser.accept(...)` on the login thread and only afterwards
+  `receiver.receive(...)` (`org.sterl.llmpeon/src/org/sterl/llmpeon/parts/config/McpLoginJob.java:55-56`),
+  so a stub that reads its HTTP response inline blocks both sides and the launch hangs inside
+  `readAllBytes` until the receiver's timeout. Run the stub on its own thread
+  (`CompletableFuture.runAsync`) and join it with a bounded `get(5, TimeUnit.SECONDS)` after `login()`.
+
 
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
   counting run (see above)**; the manual workspace approval applies only to a NEW test class.
