@@ -62,12 +62,13 @@ Answer click.
 - **GIVEN** a click on the **Edit button** (edit icon, tooltip "Edit answer") next to an
   answer button **WHEN** clicked **THEN** the **full** answer text moves into the text field,
   gets focus and the **caret sits at the end of the text** — nothing is submitted
-- **GIVEN** each answer button is **individually sized to its text** and stays **at most
-  3 lines** high (R-UI3) — it grows up to the dynamic width (widget width − edit column),
-  and only beyond that is truncated with `…`. The limit adapts to the window size (resizing
-  shortens/extends the buttons accordingly). No fixed pixel limit (e.g. 300 px). Each answer
-  button's tooltip shows the full answer **only while its text is truncated** (no tooltip when
-  the button shows the full text); the edit button tooltip is exclusively "Edit answer".
+- **GIVEN** each answer button **fills the width of its row** so every row ends at the same right
+  edge (R-UI4) and stays **at most 3 lines** high (R-UI3) — the text budget is the row width
+  minus the edit column, and only beyond that is truncated with `…`. The limit adapts to the
+  window size (resizing shortens/extends the buttons accordingly). No fixed pixel limit
+  (e.g. 300 px). Each answer button's tooltip shows the full answer **only while its text is
+  truncated** (no tooltip when the button shows the full text); the edit button tooltip is
+  exclusively "Edit answer".
 - The radio list and the "Enter own answer" option are gone — free text still comes from the
   text field (+ Answer/Ctrl+Enter). Cancel button and R-UI1 scroll behavior unchanged.
 
@@ -89,6 +90,21 @@ Answer click.
   text via the text field still works
 - **GIVEN** the window gets bigger or smaller (also purely vertical) **WHEN** resized **THEN**
   cap and button truncation adapt accordingly
+
+### R-UI4: Ruhige, bündige Antwortliste ❌ specified (2026-12-18, Paul)
+Die Antwortzeilen lesen sich als eine Liste und nicht als Stapel einzelner Kästen: alle
+Antwortknöpfe sind gleich breit, die Bearbeitungsköpfe bilden eine Kante am selben Abstand zum
+rechten Rand, und der weiße Abstand zwischen zwei Antwortknöpfen ist deutlich kleiner als eine
+Zeilenhöhe. Grund: bei unterschiedlich breiten Knöpfen blieb die Bearbeitungs-Spalte unruhig.
+
+```gherkin
+Given das Question-Widget zeigt vier Antworten, davon eine deutlich kürzer als die anderen
+When das Layout abgeschlossen ist
+Then haben alle Antwortknöpfe dieselbe Breite
+  And jeder Bearbeitungskopf endet am selben Abstand zum rechten Rand des Antwortbereichs
+  And der Abstand zwischen zwei Antwortknöpfen beträgt höchstens 8 Pixel
+  And der Text einer kurzen Antwort steht links und wird nicht gestreckt
+```
 
 ## Key Technical Decisions
 
