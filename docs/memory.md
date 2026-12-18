@@ -2,6 +2,30 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
+## Stand 2026-12-18 — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
+
+- Alle vier Agenten gepingt (Plan/Dev/Review/searchAgent) — alle antworten, keiner hat geschrieben.
+  Websuche funktioniert wieder ohne 202: 2 Suchen über searchAgent, belegt langchain4j **1.25.0** /
+  `langchain4j-mcp` **1.25.0-beta35** (10.12., Central-Metadaten) — wir weiter auf `1.23.0`/`1.23.0-beta33`.
+- CHANGELOG lief der Realität hinterher: Tags `2.19.2` (13.12.) und `2.20.0` (14.12., Scroll Lock) hatten nie
+  eine Sektion, `55287726` + `6358dd6e` ebenfalls nicht. Nachgeschnitten auf Pauls Wunsch: `2.20.1`
+  (MCP-OAuth2-Login, SearXNG-Feld, Tool-Guardrails, untrusted-Block, Bild > 3 MB, Browser-Header,
+  Claude-Cache) · `2.20.0` · `2.19.2`. Commit `3aad5a23` (nur CHANGELOG.md, 56 +/0−), **nicht gepusht**.
+- `test_project/.classpath` (macOS-spezifischer JRE-Container) bleibt bewusst ungecommitted — Paul hat nicht
+  geantwortet; er ist laut seiner Ansage "keine Code-Änderungen" nicht Teil des Zyklus.
+- Befunde aus Pauls Doku-Sicht (seine Commits, inhaltlich ✅ verlinkt in `core/docs/index.md`):
+  1. `mcp.md` hat kein `idPrefix` → R-MCP6 (OAuth, 6 Szenarien) ist für den Linter unsichtbar, UNBELEGT/✅
+     nicht prüfbar. Vor einer Teilnahme erst den Altbestand (R-MCP1…5) durchzählen.
+  2. `VERWAIST UC-TG-4b` — Testmarker existiert, im Doc gibt es nur UC-TG-4: Plugin-Parität (Grep, lange Zeile)
+     fehlt als Szenario. Ein Szenario in `tool-guardrails.md` oder Marker auf UC-TG-4 — Marker-Drogen sind
+     Regel-Lücken.
+  3. `McpConnectionServiceTest` trägt neue OAuth-Tests ohne UC-IDs (`McpOAuthLoginTest` hat nur UC-RP-*).
+- Lint-Lage: **44 findings** (Baseline war 42) — Zuwachs = UC-TG-4b + die OAuth-Test-IDs; Rest bekannter Altbestand.
+- Meine eigene Falle, erneut und teuer: `diskReplaceLines` hat statt zu replacen **eingefügt**, `diskEditFile`
+  mit `### Changed` (13 Treffer!) ersetzt — CHANGELOG musste ich per `git checkout` zurückholen. Regel: vor
+  jedem Replace die Trefferzahl des Ankers greppen; bei Sektions-Einfügung Komplettschreiben durch Dev
+  (so geschehen: ein Hunk, 56 +/0−) oder Block in eine Datei unter `peon-plan/` legen und einfügen lassen.
+
 ## Stand 2026-12-11 — Target 2026-09 + Doku-Sweep (Branch `story/target-2026-09`)
 
 - Build-Seite: `releng/llmpeon-target/llmpeon.target` → releases/2026-09, dazu README- und
