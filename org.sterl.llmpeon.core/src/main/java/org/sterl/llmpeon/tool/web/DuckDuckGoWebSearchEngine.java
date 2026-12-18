@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.random.RandomGenerator;
 
 import org.sterl.llmpeon.shared.ArgsUtil;
 
@@ -32,12 +33,22 @@ public class DuckDuckGoWebSearchEngine implements WebSearchEngine {
 
     static final String DEFAULT_ENDPOINT = "https://html.duckduckgo.com/html/";
 
-    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    private record BrowserProfile(String userAgent, String clientHints, String platform) {}
+
+    private static final String CHROMIUM_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+    private static final String CHROMIUM_HINTS = "\"Chromium\";v=\"143\", \"Not_A Brand\";v=\"99\", ";
+    private static final List<BrowserProfile> BROWSER_PROFILES = List.of(
+            new BrowserProfile(CHROMIUM_USER_AGENT, CHROMIUM_HINTS + "\"Google Chrome\";v=\"143\"", "\"Windows\""),
+            new BrowserProfile(CHROMIUM_USER_AGENT + " Edg/143.0.0.0", CHROMIUM_HINTS + "\"Microsoft Edge\";v=\"143\"", "\"Windows\""),
+            new BrowserProfile("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15", null, null));
+    private static final String ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    private static final String ACCEPT_ENCODING = "identity";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     private final String endpoint;
     private final HttpClient httpClient;
+    private final RandomGenerator random;
 
     public DuckDuckGoWebSearchEngine() {
         this(DEFAULT_ENDPOINT);
@@ -45,7 +56,13 @@ public class DuckDuckGoWebSearchEngine implements WebSearchEngine {
 
     /** Test seam: a local server instead of DuckDuckGo, everything else identical. */
     public DuckDuckGoWebSearchEngine(String endpoint) {
+        this(endpoint, RandomGenerator.getDefault());
+    }
+
+    public DuckDuckGoWebSearchEngine(String endpoint, RandomGenerator random) {
         ArgsUtil.requireNonBlank(endpoint, "endpoint");
+        ArgsUtil.requireNonNull(random, "random");
+        this.random = random;
         this.endpoint = endpoint;
         this.httpClient = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.ALWAYS)
@@ -82,12 +99,20 @@ public class DuckDuckGoWebSearchEngine implements WebSearchEngine {
     private String fetch(String searchTerms) {
         ArgsUtil.requireNonBlank(searchTerms, "searchTerms");
 
-        HttpRequest request = HttpRequest.newBuilder(
+        BrowserProfile profile = BROWSER_PROFILES.get(random.nextInt(BROWSER_PROFILES.size()));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(
                     URI.create(endpoint + "?q=" + URLEncoder.encode(searchTerms, StandardCharsets.UTF_8)))
                 .timeout(REQUEST_TIMEOUT)
-                .header("User-Agent", USER_AGENT)
-                .GET()
-                .build();
+                .header("User-Agent", profile.userAgent())
+                .header("Accept", ACCEPT)
+                .header("Accept-Encoding", ACCEPT_ENCODING)
+                .header("Accept-Language", "en-US,en;q=0.9");
+        if (profile.clientHints() != null) {
+            builder.header("sec-ch-ua", profile.clientHints())
+                    .header("sec-ch-ua-mobile", "?0")
+                    .header("sec-ch-ua-platform", profile.platform());
+        }
+        HttpRequest request = builder.GET().build();
 
         try {
             return bodyOrThrow(httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));

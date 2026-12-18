@@ -70,10 +70,81 @@ ohne `READ_ONLY`):
 - Server-Tabelle der Übersicht zeigt `Auto` für leere protocolVersion.
 - Verifikation manuell (kein SWT-Test-Harness; Präzedenz R-UI1, user-question-tool-design.md).
 
-## R-MCP5 — MCP-Ergebnisse sind Daten, nie Befehle ❌ (Paul 2026-12-15)
+## R-MCP5 — MCP-Ergebnisse sind Daten, nie Befehle ✅ (Paul 2026-12-15)
 
 Jedes MCP-Ergebnis steht im Block für fremden Inhalt — geregelt in
 [Tool-Guardrails R-TG-3](tool-guardrails.md).
+
+## R-MCP6 — OAuth2-Login für einen MCP-Server im Plugin ✅ (Paul 2026-12-17; gebaut + reviewed 2026-12-17, Abnahme im Plugin gegen arc1 steht aus)
+
+Ein HTTP-Server, der OAuth2 verlangt, lässt sich im Plugin anmelden — wie in der Fabrik
+([aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6). Erkennung und Login-Ablauf (Discovery,
+Client-Registrierung, PKCE, Token holen und erneuern) gehören in den Core; Fabrik und Plugin nutzen denselben Weg.
+
+* **Nur im Speicher:** Token und Refresh-Token leben nur, solange Eclipse läuft; nach einem Neustart meldet sich
+  der Nutzer neu an. Nichts landet in Preferences oder auf der Platte.
+* **Ein Server reißt die anderen nicht mit (Paul 2026-12-17):** jeder Fehler beim Verbinden trifft nur seinen
+  Server — OAuth2 verlangt (401 mit `resource_metadata`, wie R-MCS-5), falsche URL, Prozess startet nicht. Alle
+  anderen verbinden. Der Fehler erscheint wie heute als Problem-Meldung mit Servername und Grund; der Server
+  bleibt inaktiv bis zum nächsten Neustart oder bis der Nutzer die MCP-Preferences speichert.
+* **Eine Aufforderung je Server und Neustart:** Eclipse fragt einmal „MCP server *X* requires a login“ mit
+  **Login**. Login öffnet den Browser; der Login-Server leitet an einen lokalen Port des Plugins
+  (`http://127.0.0.1:<port>`) zurück, das Plugin nimmt den Code selbst an, holt den Token und verbindet genau
+  diesen Server — ohne Neustart.
+* **Weggeklickt = aus:** wer die Aufforderung schließt, ohne sich anzumelden, hat den Server bis zum Neustart aus;
+  Eclipse fragt nicht erneut. Das merkt sich das Plugin nur im Speicher.
+* **Reset über die MCP-Config:** speichert der Nutzer die MCP-Preferences, vergisst das Plugin jedes „weggeklickt“
+  — beim nächsten Verbinden fragt es wieder. In den MCP-Preferences steht bei einem solchen Server zusätzlich ein
+  **Login**-Knopf.
+* Ein bereits angemeldeter Server bleibt beim Speichern der Preferences angemeldet, solange er derselbe ist. Ändert
+  sich der Server während eines offenen Logins, verfällt dessen Token — er geht nie an eine andere Adresse.
+* Scheitert die Erneuerung des Tokens (Login-Server lehnt den Refresh-Token ab), entfallen Token und
+  Refresh-Token; die Client-Registrierung bleibt. Der Server verlangt wieder den Login.
+
+```gherkin
+Given die MCP-Server "docs" und "arc1" sind eingetragen
+  And "arc1" verlangt OAuth2
+When das Plugin die MCP-Server verbindet
+Then ist "docs" verbunden
+  And Eclipse fragt einmal "MCP server arc1 requires a login"
+```
+
+```gherkin
+Given Eclipse fragt "MCP server arc1 requires a login"
+When der Nutzer "Login" wählt
+  And sich im Browser anmeldet
+Then ist "arc1" verbunden
+  And die Werkzeuge von "arc1" stehen den Agenten zur Verfügung
+```
+
+```gherkin
+Given Eclipse fragt "MCP server arc1 requires a login"
+When der Nutzer die Aufforderung schließt
+  And das Plugin die MCP-Server erneut verbindet
+Then bleibt "arc1" aus
+  And Eclipse fragt nicht erneut
+```
+
+```gherkin
+Given die MCP-Server "docs" und "broken" sind eingetragen
+  And "broken" startet nicht
+When das Plugin die MCP-Server verbindet
+Then ist "docs" verbunden
+  And eine Problem-Meldung nennt "broken" und den Grund
+  And "broken" bleibt inaktiv, bis Eclipse neu startet oder die MCP-Preferences gespeichert werden
+```
+
+```gherkin
+Given der Nutzer hat die Aufforderung für "arc1" geschlossen
+When er die MCP-Preferences speichert
+Then fragt Eclipse beim nächsten Verbinden wieder "MCP server arc1 requires a login"
+```
+
+```gherkin
+Given "arc1" ist per OAuth2 angemeldet
+When Eclipse neu startet
+Then fragt Eclipse wieder "MCP server arc1 requires a login"
+```
 
 ## R-MCP4 — Ein HTTP-Server trägt beliebige Header ✅ (Paul 2026-12-06, nicht-brechend)
 

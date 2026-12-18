@@ -18,7 +18,7 @@ Werkzeug (Skill `component-architecture`: „Cross-cutting rule = one small func
 
 ## Regeln
 
-### R-TG-1 — Eine geordnete Kette für jedes Tool-Ergebnis ❌ (Paul 2026-12-15)
+### R-TG-1 — Eine geordnete Kette für jedes Tool-Ergebnis ✅ (Paul 2026-12-15)
 
 Jedes Tool-Ergebnis läuft im Tool-Loop durch eine **geordnete Liste von Guardrails**, bevor es das Modell
 erreicht. Ein Guardrail ist eine kleine Funktion: `(Art des Werkzeugs, Werkzeugname, Ergebnis) → neues Ergebnis`.
@@ -28,12 +28,17 @@ Tags werden nie gekürzt.
 1. Längen-Grenze ([R-TG-2](tool-guardrails.md))
 2. Fremder Inhalt ([R-TG-3](tool-guardrails.md))
 
-### R-TG-2 — Ein Ergebnis über der Grenze wird gekürzt, mit Vermerk ❌ (Paul 2026-12-15)
+### R-TG-2 — Ein Ergebnis über der Grenze wird gekürzt, mit Vermerk ✅ (Paul 2026-12-15; Core + Plugin, Fabrik-Feld offen)
 
 Über der Grenze kürzt `OutputTrim` ([Output-Trim](output-trim-service.md)) auf Kopf + Ende, auch innerhalb einer
 einzelnen langen Zeile; dazu kommt der Vermerk
 `(result trimmed: original <N> chars, shown <M> — limit your result)`. Der Vermerk steht nach dem End-Tag eines
 Blocks ([R-TG-3](tool-guardrails.md)), nie darin — er ist eine Bitte an das Modell, keine fremde Aussage.
+
+**Chat-Zeile:** die Werkzeug-Zeile nennt weiter die Originalgröße; wurde gekürzt, meldet der Tool-Loop direkt
+danach eine Zeile mit beiden Größen — `(120.000 chars, trimmed to 60.000 chars)`, volle Zahlen mit
+Tausender-Trennung nach der Locale (Paul 2026-12-16; exakt statt `k`, wie [R-RS-2](tool-result-size.md)). Bei MCP
+trägt die bestehende Zeile `MCP <name> done.` beide Größen.
 
 **Zusätze eines Werkzeugs stehen am Anfang seines Ergebnisses** (Paul 2026-12-15: ab jetzt alle Werkzeuge) —
 Kopfzeile mit Größe, Zeilen gesamt, Inhaltsart, Fortsetzung, Exit-Code, Dauer ([Tool-Time-Disclosure](tool-time-disclosure.md)),
@@ -44,14 +49,16 @@ Ausgabe wichtig ist; ein Maven-Build hat sein Ergebnis hinten und bleibt damit e
 **Grenze (Zeichen):** eigenes Feld in der Config direkt nach dem Compact-Budget (Plugin: Preferences nach „Auto
 compact after"; Fabrik: Config-Seite nach dem Token-Fenster). Leer ⇒ `max(compact / 4 * 3, 25000)` — wächst mit
 großen Kontexten (1 Mio. Tokens ⇒ 750.000 Zeichen), nie unter 25.000; wer bei kleinem Kontext weniger will, trägt
-die Grenze selbst ein.
+die Grenze selbst ein. Die Grenze ist **eine globale Einstellung** für alle Agenten; maßgeblich ist das globale
+Compact-Budget — ein eigenes Budget eines Agenten wirkt nur auf dessen Compact, nie auf die Guardrails (Paul
+2026-12-16).
 
 **Werkzeuge verlieren ihre eigenen Zeichen-Grenzen** samt Tests (Shell `maxChars`, Grep-Gesamtgrenze,
 Zeilen-Kappung auf 500 Zeichen, Such-Snippets auf 200 Zeichen — alle im selben Zug). Paul: „wir ändern nie die
 Anzahl der Treffer, wir entschlacken nur die Werkzeuge, die heute zusätzlich Zeichen zählen; Zeilen ≠ Zeichen".
 Zeilen-, Treffer- und Fenster-Grenzen (Grep 100 Zeilen, Suche 8/10 Treffer, webFetch 500 Zeilen) bleiben.
 
-#### UC-TG-1 — longResultIsTrimmedWithNote ❌
+#### UC-TG-1 — longResultIsTrimmedWithNote ✅
 
 ```gherkin
 Given die Grenze ist "1000" Zeichen
@@ -69,7 +76,7 @@ Then ist die Zeile auf Anfang und Ende gekürzt
   And der Vermerk nennt "original 3000 chars"
 ```
 
-#### UC-TG-2 — shortResultIsUntouched ❌
+#### UC-TG-2 — shortResultIsUntouched ✅
 
 ```gherkin
 Given die Grenze ist "1000" Zeichen
@@ -79,7 +86,7 @@ Then ist es unverändert
   And es trägt keinen Vermerk
 ```
 
-#### UC-TG-3 — defaultLimitFollowsCompactBudget ❌
+#### UC-TG-3 — defaultLimitFollowsCompactBudget ✅
 
 ```gherkin
 Given das Feld für die Grenze ist leer
@@ -99,7 +106,7 @@ Given im Feld für die Grenze steht "5000"
 Then ist die Grenze "5000" Zeichen
 ```
 
-#### UC-TG-4 — toolsNoLongerCountChars ❌
+#### UC-TG-4 — toolsNoLongerCountChars ✅
 
 ```gherkin
 Given die Grenze ist "60000" Zeichen
@@ -122,7 +129,7 @@ Then steht das Snippet ungekürzt im Ergebnis
   And die Zahl der Treffer bleibt höchstens "8"
 ```
 
-### R-TG-3 — Fremder Inhalt steht in einem Block, der ihn als Daten kennzeichnet ❌ (Paul 2026-12-15)
+### R-TG-3 — Fremder Inhalt steht in einem Block, der ihn als Daten kennzeichnet ✅ (Paul 2026-12-15)
 
 Fremd ist das Ergebnis **jedes** MCP-Werkzeugs (jedes Servers, auch des eingebauten Codegraph — eine Ausnahme wäre
 Extra-Code; ein MCP-Ergebnis ist nie eine Anweisung, schon gar nicht vom Nutzer) und jedes eingebauten Werkzeugs,
@@ -139,7 +146,7 @@ Head: `mcp: <server>/<werkzeug>` bzw. `web: <url>` / `web: search <query>` ([R-W
 **WEIL** Suchtreffer und Seiten genauso fremder Inhalt sind wie `webFetch`, und ein Hinweis nur oben im Kontext
 nach Compact oder in langem Verlauf weit weg steht.
 
-#### UC-TG-5 — mcpResultIsTrimmedThenWrapped ❌
+#### UC-TG-5 — mcpResultIsTrimmedThenWrapped ✅
 
 ```gherkin
 Given die Grenze ist "1000" Zeichen

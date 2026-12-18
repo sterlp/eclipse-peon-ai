@@ -41,13 +41,13 @@ class ShellToolHooksTest {
     }};
 
     private String run(String command) {
-        return tool.shellRunCommand(command, tempDir.toString(), 5, null, null);
+        return tool.shellRunCommand(command, tempDir.toString(), 5, null);
     }
 
     @Test
     void environmentCustomizerEntersChildEnvironment() {
         tool.setEnvironmentCustomizer(env -> env.put("FOO", "bar"));
-        assertEquals("cwd=" + tempDir + "\nbar\n(0s, 12:00)", run("printenv FOO"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\nbar", run("printenv FOO"));
     }
 
     @Test
@@ -56,13 +56,13 @@ class ShellToolHooksTest {
             env.put("HOOK_INHERITED", "present");
             assertEquals("present", env.remove("HOOK_INHERITED"));
         });
-        assertEquals("cwd=" + tempDir + "\n(0s, 12:00)", run("printenv HOOK_INHERITED; true"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\n", run("printenv HOOK_INHERITED; true"));
     }
 
     @Test
     void outputFilterMasksOutputCommandLineAndTerminalLine() throws Exception {
         tool.setOutputFilter(text -> text.replace(SECRET, "[REDACTED]"));
-        assertEquals("cwd=" + tempDir + "\n[REDACTED]\n(0s, 12:00)", run("printf '%s\\n' '" + SECRET + "'"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\n[REDACTED]", run("printf '%s\\n' '" + SECRET + "'"));
         assertEquals("Running: `printf '%s\\n' '[REDACTED]'` in " + tempDir, messages.getFirst().message());
         assertTrue(messages.getLast().message().startsWith("Command finished (exit 0)"));
         messages.forEach(message -> assertFalse(message.message().contains(SECRET)));
@@ -79,7 +79,7 @@ class ShellToolHooksTest {
 
         var missing = tempDir.resolve(SECRET);
         var error = assertThrows(IllegalArgumentException.class,
-                () -> tool.shellRunCommand("true", missing.toString(), 5, null, null));
+                () -> tool.shellRunCommand("true", missing.toString(), 5, null));
         assertTrue(error.getMessage().contains("[REDACTED]"));
         assertFalse(error.getMessage().contains(SECRET));
 
@@ -92,7 +92,7 @@ class ShellToolHooksTest {
             }
         });
         messages.clear();
-        String result = tool.shellRunCommand("echo '" + SECRET + "'", deleted.toString(), 5, null, null);
+        String result = tool.shellRunCommand("echo '" + SECRET + "'", deleted.toString(), 5, null);
         assertTrue(result.contains("Error executing command:"));
         assertFalse(result.contains(SECRET));
         assertTrue(messages.stream().anyMatch(message -> message.role() == SimpleMessage.Type.PROBLEM));
@@ -100,27 +100,27 @@ class ShellToolHooksTest {
     }
 
     @Test
-    void secretIsMaskedBeforeLineCut() {
+    void secretIsMaskedBeforeSearchFilter() {
         tool.setOutputFilter(text -> text.replace(SECRET, "[REDACTED]"));
-        String prefix = "x".repeat(OutputTrim.MAX_LINE_CHARS - SECRET.length() / 2);
-        String result = run("printf '%s\\n' '" + prefix + SECRET + "'");
-        assertFalse(result.contains("hook-se"), "line trimming must not expose a secret fragment");
-        String filtered = tool.shellRunCommand("printf '%s\\n' '" + SECRET + "'", tempDir.toString(), 5, null, "^hook-secret");
+        String result = run("printf '%s\\n' '" + SECRET + "'");
+        assertTrue(result.contains("[REDACTED]"));
+        assertFalse(result.contains(SECRET));
+        String filtered = tool.shellRunCommand("printf '%s\\n' '" + SECRET + "'", tempDir.toString(), 5, "^hook-secret");
         assertTrue(filtered.contains("showing 0 of 1 lines"), "the search filter must see masked lines");
     }
 
     @Test
     void withoutHooksBehaviourIsUnchanged() {
-        assertEquals("cwd=" + tempDir + "\nplain\nExit code: 7\n(0s, 12:00)", run("printf 'plain\\n'; exit 7"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\nExit code: 7\nplain", run("printf 'plain\\n'; exit 7"));
         var originalMessages = List.copyOf(messages);
         messages.clear();
         tool.setEnvironmentCustomizer(env -> {});
         tool.setOutputFilter(text -> text);
-        assertEquals("cwd=" + tempDir + "\nplain\nExit code: 7\n(0s, 12:00)", run("printf 'plain\\n'; exit 7"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\nExit code: 7\nplain", run("printf 'plain\\n'; exit 7"));
         assertEquals(originalMessages, messages);
         tool.setEnvironmentCustomizer(null);
         tool.setOutputFilter(null);
-        assertEquals("cwd=" + tempDir + "\nplain\nExit code: 7\n(0s, 12:00)", run("printf 'plain\\n'; exit 7"));
+        assertEquals("(0s, 12:00)\ncwd=" + tempDir + "\nExit code: 7\nplain", run("printf 'plain\\n'; exit 7"));
     }
 
     @Test

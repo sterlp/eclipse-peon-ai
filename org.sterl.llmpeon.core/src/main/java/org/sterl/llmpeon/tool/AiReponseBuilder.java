@@ -9,7 +9,6 @@ import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.exception.ExceptionUtil;
 import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.shared.GrepHit;
-import org.sterl.llmpeon.shared.OutputTrim;
 import org.sterl.llmpeon.shared.SearchQuery;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.shared.TextFileTypes;
@@ -116,11 +115,8 @@ public class AiReponseBuilder {
     /**
      * R8: renders grep hits as {@code file:line: text} (1-based, unpadded), replacing the old
      * per-file occurrence counts. Caps: {@code maxFiles} distinct files, {@code maxLines} lines
-     * total (cross-file); the rendered body then goes through {@link OutputTrim} — per-line cap
-     * {@link OutputTrim#MAX_LINE_CHARS} on the FULL rendered line plus the
-     * {@link OutputTrim#DEFAULT_MAX_CHARS} head/tail window. Honesty stays in the output: mode
-     * hint (R2c), type-filter hint (R6a/R6b), the line-cap disclosure and the truncated-line
-     * disclosure.
+     * total (cross-file). Character trimming belongs to the central tool guardrails.
+     * Mode, type-filter and line-cap disclosures remain part of the result.
      */
     public static String grepComplete(List<GrepHit> hits, SearchQuery query, int maxFiles, int maxLines,
             String extension) {
@@ -131,7 +127,6 @@ public class AiReponseBuilder {
             var h = hits.get(i);
             lines.add(h.file() + ":" + h.line() + ": " + h.text());
         }
-        var trim = OutputTrim.trim(lines, OutputTrim.DEFAULT_MAX_CHARS);
 
         String suffix = query.modeHint();
         if (total > maxLines) {
@@ -145,11 +140,7 @@ public class AiReponseBuilder {
             suffix += System.lineSeparator()
                     + "... result capped at " + maxFiles + " files. Narrow your search path.";
         }
-        if (trim.truncatedLines() > 0) {
-            suffix += System.lineSeparator()
-                    + trim.truncatedLines() + " line(s) truncated at " + OutputTrim.MAX_LINE_CHARS + " chars";
-        }
-        return grepComplete(lines.isEmpty() ? List.of() : List.of(trim.text()), suffix);
+        return grepComplete(lines, suffix);
     }
 
     public static String searchComplete(List<String> results, String suffix) {

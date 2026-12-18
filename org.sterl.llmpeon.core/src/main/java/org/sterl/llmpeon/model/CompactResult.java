@@ -1,7 +1,7 @@
 package org.sterl.llmpeon.model;
 
 import org.jspecify.annotations.Nullable;
-import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 
 /**
  * Outcome of a compact attempt (R-CIB-6, Da-Dok F9): the status plus the numbers that back it.
@@ -52,9 +52,9 @@ public record CompactResult(Status status, Stats stats, String cause, @Nullable 
      */
     public String resultLine() {
         return switch (status) {
-            case COMPACTED -> "compressed " + stats.messageCount() + " messages ~" + StringUtil.toK(stats.estimateBefore())
-                    + " → input ~" + StringUtil.toK(stats.estimateAfter())
-                    + ", result " + StringUtil.toK(stats.resultChars())
+            case COMPACTED -> "compressed " + stats.messageCount() + " messages ~" + NumberUtil.formatShort(stats.estimateBefore())
+                    + " → input ~" + NumberUtil.formatShort(stats.estimateAfter())
+                    + ", result " + NumberUtil.formatShort(stats.resultChars())
                     + ", stage: " + stageDescription(stats.stage())
                     + requestPart(stats);
             case SKIPPED_SMALL -> "compact skipped: context too small";

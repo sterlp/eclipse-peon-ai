@@ -1,174 +1,299 @@
 package org.sterl.llmpeon.parts.config;
 
+import java.time.Clock;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.concurrent.ConcurrentHashMap;
+import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.MultiStatus;
+import org.eclipse.swt.program.Program;
+import org.sterl.llmpeon.mcp.oauth.InMemoryMcpTokenStore;
+import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
+import org.sterl.llmpeon.mcp.oauth.McpToken;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Map;
 import java.util.function.Consumer;
 
-import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.jobs.Job;
 import org.sterl.llmpeon.mcp.CodegraphServerFactory;
 import org.sterl.llmpeon.mcp.McpServerConfig;
 import org.sterl.llmpeon.mcp.McpService;
+import org.sterl.llmpeon.mcp.oauth.OAuthProbe;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.tool.ToolService;
 
-/**
- * Manages the MCP server connection lifecycle for the view.
- * Reads configuration from preferences, schedules background jobs for connecting,
- * and notifies the caller of state changes via a callback.
- *
- * <p>ADR-0069: this service is the OWNER of the user-group {@link McpService} — it creates it,
- * calls {@code connect()} exactly once and is its only closer (owner closes last, after
- * detaching every registry). The registries merely ADOPT the service
- * ({@code adoptMcpGroup}), so exactly one process exists per server configuration.
- */
 public class McpConnectionService {
-
-    private static final ILog LOG = Platform.getLog(McpConnectionService.class);
-
-    /** ADR-0067: every agent-facing registry MCP connects to (shared + Jon's own). */
     private final List<ToolService> toolServices;
     private final Consumer<Boolean> onStateChange;
-
-    /** Last applied MCP state (server list + effective enabled flag). UI-thread confined. */
+    private final Map<String, ServerState> servers = new ConcurrentHashMap<>();
     private volatile McpApplied lastApplied;
-    /** ADR-0069: the owned, currently-live user-group service (this service is its only closer). */
-    private volatile McpService liveService;
+    private final ThreadLocal<ServerState> loginState = new ThreadLocal<>();
+    private final Set<String> asked = new HashSet<>();
+    private LoginPrompter prompter = (name, answer) -> answer.accept(false);
+    private final Job refresh = Job.create("Refreshing MCP logins", monitor -> {
+        refreshTokens();
+        if (!monitor.isCanceled()) scheduleRefresh();
+    });
 
-    private record McpApplied(List<McpServerConfig> servers, boolean enabled) {}
-
-    /** The MCP state the current preferences would produce. */
-    private McpApplied desiredState() {
-        var servers = McpPreferenceInitializer.loadServers();
-        return new McpApplied(servers, !servers.isEmpty() && McpPreferenceInitializer.isMcpEnabled());
+    public synchronized void setLoginPrompter(LoginPrompter prompter) { this.prompter = prompter; }
+    public synchronized boolean loginRequired(String name) {
+        var state = servers.get(name);
+        return state != null && state.loginRequired;
+    }
+    protected void performLogin(String name) throws Exception {
+        var owner = loginState.get();
+        var job = new McpLoginJob(owner.logins, url -> {
+            if (!Program.launch(url)) throw new IllegalStateException("Cannot open login browser");
+        });
+        synchronized (this) {
+            if (servers.get(name) != owner) { job.close(); return; }
+            owner.loginJob = job;
+        }
+        try (job) { job.login(name); }
+    }
+    protected java.util.List<String> refreshDue() {
+        return servers.values().stream().flatMap(s -> s.logins.refreshDue().stream()).toList();
+    }
+    protected void saveToken(String name, McpToken token) {
+        loginState.get().tokens.save(name, token, "saved");
+    }
+    protected void scheduleLogin(Runnable task) { Job.create("MCP browser login", monitor -> { task.run(); }).schedule(); }
+    private void scheduleRefresh() { refresh.schedule(30000); }
+    public void refreshTokens() {
+        for (String name : refreshDue()) {
+            ServerState state;
+            synchronized (this) {
+                state = servers.get(name);
+                if (state == null) continue;
+                state.error = null;
+            }
+            detach(name, state);
+            connectServer(state);
+            synchronized (this) { publishState(); }
+        }
+    }
+    public void login(String name) {
+        ServerState state;
+        synchronized (this) {
+            state = servers.get(name);
+            if (state == null || state.waiting) return;
+            state.waiting = true;
+            publishState();
+        }
+        scheduleLogin(() -> {
+            try {
+                loginState.set(state);
+                performLogin(name);
+                synchronized (this) {
+                    if (servers.get(name) != state) { state.tokens.delete(name); return; }
+                    state.error = null;
+                    state.loginRequired = false;
+                }
+                connectServer(state);
+                scheduleRefresh();
+            } catch (Exception failure) {
+                synchronized (this) {
+                    state.error = "MCP server '" + name + "' failed to login: OAuth2 login did not complete";
+                    Platform.getLog(McpConnectionService.class).log(
+                            new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
+                }
+            } finally {
+                loginState.remove();
+                synchronized (this) { state.waiting = false; publishState(); }
+            }
+        });
+    }
+    private boolean publishState() {
+        boolean enabled = servers.values().stream().anyMatch(s -> s.service != null || s.waiting);
+        McpPreferenceInitializer.setMcpEnabled(enabled);
+        onStateChange.accept(enabled);
+        return enabled;
     }
 
-    /**
-     * @param toolServices  the agent-facing registries to connect/disconnect MCP tools on (ADR-0067)
-     * @param onStateChange called on the UI thread with {@code true} when connected,
-     *                      {@code false} when disconnected or on failure
-     */
+    private record McpApplied(List<McpServerConfig> servers, boolean enabled) {}
+    private static class ServerState {
+        final McpServerConfig config;
+        volatile McpService service;
+        volatile McpLoginJob loginJob;
+        volatile String error;
+        volatile boolean loginRequired;
+        volatile boolean waiting;
+        boolean connecting;
+        final InMemoryMcpTokenStore tokens = new InMemoryMcpTokenStore();
+        final McpOAuthLogins logins;
+        ServerState(McpServerConfig config) {
+            this.config = config;
+            logins = new McpOAuthLogins(name -> config, tokens, Clock.systemUTC());
+        }
+    }
+
     public McpConnectionService(List<ToolService> toolServices, Consumer<Boolean> onStateChange) {
         this.toolServices = List.copyOf(toolServices);
         this.onStateChange = onStateChange;
+        prompter = new SwtLoginPrompter();
+        McpPreferenceView.setConnectionService(this);
     }
 
-    /**
-     * Reads current preferences and connects or disconnects MCP as needed.
-     * Should be called whenever the preference page is saved.
-     */
+    private McpApplied desiredState() {
+        var configured = McpPreferenceInitializer.loadServers();
+        return new McpApplied(configured, !configured.isEmpty() && McpPreferenceInitializer.isMcpEnabled());
+    }
+
     public void applyConfig() {
         var desired = desiredState();
-        if (desired.equals(lastApplied)) return;   // R-MCP1b: unchanged config → no reconnect
+        synchronized (this) {
+            asked.clear();
+            boolean failed = servers.values().stream().anyMatch(s -> s.error != null);
+            servers.values().forEach(s -> s.error = null);
+            if (failed && !desired.servers().isEmpty()) desired = new McpApplied(desired.servers(), true);
+            if (desired.equals(lastApplied) && !failed) return;
+        }
         applyState(desired);
     }
 
-    /**
-     * Persists the enabled state and connects or disconnects accordingly.
-     * Called by the MCP toggle button.
-     */
     public void toggle(boolean enabled) {
         McpPreferenceInitializer.setMcpEnabled(enabled);
-        var desired = desiredState();
-        applyState(desired);
+        applyState(desiredState());
     }
 
-    /** Remembers the state and connects or disconnects. No equals-check — the callers own it. */
     private void applyState(McpApplied desired) {
         lastApplied = desired;
-        if (desired.enabled()) {
-            connect();
-        } else {
-            disconnect();
-        }
+        if (desired.enabled()) connect();
+        else disconnect();
     }
 
-    /**
-     * Connects to all configured MCP servers on every registry — the synchronous body of the
-     * connect job (test seam).
-     */
     public IStatus connectServers() {
-        final AtomicBoolean connected = new AtomicBoolean(false);
+        var configured = McpPreferenceInitializer.loadServers().stream()
+                .filter(s -> !CodegraphServerFactory.NAME.equals(s.name())).toList();
+        var removed = new ArrayList<ServerState>();
+        synchronized (this) {
+            for (String name : new ArrayList<>(servers.keySet())) {
+                var current = servers.get(name);
+                if (configured.stream().noneMatch(current.config::equals)) {
+                    servers.remove(name);
+                    removed.add(current);
+                }
+            }
+        }
+        for (var current : removed) detach(current.config.name(), current);
+        var problems = new ArrayList<IStatus>();
+        for (var config : configured) {
+            ServerState state;
+            synchronized (this) {
+                if (!McpPreferenceInitializer.loadServers().contains(config)) continue;
+                state = servers.computeIfAbsent(config.name(), ignored -> new ServerState(config));
+            }
+            if (state.service != null) continue;
+            if (state.error == null) connectServer(state);
+            if (state.error != null) problems.add(new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
+        }
+        boolean connected = publishState();
+        for (var state : servers.values()) {
+            boolean prompt;
+            synchronized (this) {
+                prompt = servers.get(state.config.name()) == state && state.loginRequired && asked.add(state.config.name());
+            }
+            if (prompt) {
+                state.waiting = true;
+                publishState();
+                prompter.ask(state.config.name(), accepted -> {
+                    synchronized (this) {
+                        if (servers.get(state.config.name()) != state) return;
+                        state.waiting = false;
+                        if (!accepted) publishState();
+                    }
+                    if (accepted) login(state.config.name());
+                });
+            }
+        }
+        if (!problems.isEmpty()) return new MultiStatus(
+                PeonConstants.PLUGIN_ID, 0, problems.toArray(IStatus[]::new),
+                String.join("; ", problems.stream().map(IStatus::getMessage).toList()), null);
+        return PeonConstants.okStatus(connected ? "MCP connected to "
+                + servers.values().stream().filter(s -> s.service != null).count() + " server(s)"
+                : "MCP disconnected (no servers configured)");
+    }
+
+    protected String diagnose(McpServerConfig config) { return new OAuthProbe().diagnose(config); }
+
+    private void connectServer(ServerState state) {
+        synchronized (this) {
+            if (servers.get(state.config.name()) != state || state.connecting || state.service != null) return;
+            state.connecting = true;
+        }
+        McpService service = null;
         try {
-            var loaded = McpPreferenceInitializer.loadServers();
-            // R-CG-11: the name "codegraph" belongs to the built-in — reserved, ALWAYS filtered
-            // (decision 2026-10-17: no state coupling of the user path to the built-in).
-            var reserved = loaded.stream().filter(s -> CodegraphServerFactory.NAME.equals(s.name())).count();
-            if (reserved > 0) {
-                LOG.info("skipping reserved built-in MCP server name '" + CodegraphServerFactory.NAME
-                        + "' — managed by the Codegraph built-in, remove the entry from the MCP config");
+            var config = state.config;
+            var token = state.tokens.find(config.name()).orElse(null);
+            if (token != null && token.accessToken() != null) {
+                var headers = new LinkedHashMap<>(config.headers());
+                headers.put("Authorization", "Bearer " + token.accessToken());
+                config = new McpServerConfig(config.name(), config.type(), config.url(), "", config.protocolVersion(),
+                        config.command(), config.args(), config.envVars(), config.workingDirectory(), headers);
             }
-            var servers = loaded.stream()
-                    .filter(s -> !CodegraphServerFactory.NAME.equals(s.name()))
-                    .toList();
-            // ADR-0069: detach FIRST, always — an empty list is a pure disconnect path (no leak)
-            detachUserGroup();
-            if (!servers.isEmpty()) {
-                var service = createMcpService(servers);
-                service.connect(); // throws → group already detached, nothing adopted, liveService null
-                for (var registry : toolServices) registry.adoptMcpGroup(ToolService.USER_GROUP, service);
-                liveService = service;
-                connected.set(true);
+            service = createMcpService(List.of(config));
+            service.connect();
+            boolean current;
+            synchronized (this) {
+                current = servers.get(state.config.name()) == state
+                        && McpPreferenceInitializer.loadServers().contains(state.config);
+                if (current) {
+                    for (var registry : toolServices) registry.adoptMcpGroup("mcp-" + state.config.name(), service);
+                    state.service = service;
+                }
             }
-            return PeonConstants.okStatus(servers.isEmpty()
-                    ? "MCP disconnected (no servers configured)"
-                    : "MCP connected to " + servers.size() + " server(s)");
-        } catch (Exception e) {
-            return PeonConstants.errorStatus("MCP failed to connect: " + e.getMessage(), e);
+            if (!current) service.disconnect();
+        } catch (Exception failure) {
+            if (service != null) {
+                try { service.disconnect(); } catch (Exception ignored) {}
+            }
+            String reason = OAuthProbe.unauthorized(failure) ? diagnose(state.config) : failure.getMessage();
+            state.loginRequired = reason != null && reason.startsWith("OAuth2 login required");
+            var token = state.tokens.find(state.config.name()).orElse(null);
+            if (token != null) {
+                for (String secret : new String[] {token.accessToken(), token.refreshToken(), token.clientSecret()}) {
+                    if (secret != null && !secret.isEmpty() && reason != null) reason = reason.replace(secret, "[REDACTED]");
+                }
+            }
+            state.error = "MCP server '" + state.config.name() + "' failed to connect: " + reason;
         } finally {
-            boolean state = connected.get();
-            McpPreferenceInitializer.setMcpEnabled(state);
-            onStateChange.accept(state);
+            synchronized (this) { state.connecting = false; }
         }
     }
 
-    /** Connects to all configured MCP servers in a background Job. */
     public void connect() {
-        Job.create("Connecting MCP servers", monitor -> {
-            return connectServers();
-        }).schedule();
+        Job.create("Connecting MCP servers", monitor -> { return connectServers(); }).schedule();
     }
 
-    /** Synchronously disconnects all MCP servers and removes their tools — on every registry.
-     *  ADR-0069: detaches the registries and closes the owned service exactly once. */
     public void disconnect() {
-        detachUserGroup();
+        refresh.cancel();
+        List<ServerState> removed;
+        synchronized (this) {
+            removed = List.copyOf(servers.values());
+            servers.clear();
+        }
+        for (var state : removed) detach(state.config.name(), state);
     }
 
-    /**
-     * Returns whether any MCP servers are configured in preferences.
-     */
-    public static boolean hasConfiguredServers() {
-        return !McpPreferenceInitializer.loadServers().isEmpty();
+    private void detach(String name, ServerState state) {
+        if (state.loginJob != null) state.loginJob.close();
+        McpService service;
+        synchronized (this) {
+            var current = servers.get(name);
+            if (current == null || current == state) {
+                for (var registry : toolServices) registry.disconnectMcp("mcp-" + name);
+            }
+            service = state.service;
+            state.service = null;
+        }
+        if (service != null) service.disconnect();
     }
 
-    /**
-     * Returns whether MCP is both enabled and configured.
-     */
-    public static boolean isEnabled() {
-        List<McpServerConfig> servers = McpPreferenceInitializer.loadServers();
-        return !servers.isEmpty() && McpPreferenceInitializer.isMcpEnabled();
-    }
-
-    /** ADR-0069: the one detach sequence — the registries NEVER close, the owner closes the service. */
-    private void detachUserGroup() {
-        for (var registry : toolServices) registry.disconnectMcp();
-        closeLiveService();
-    }
-
-    /**
-     * ADR-0069 test seam: swappable McpService factory (tests adopt canned fakes).
-     */
-    public McpService createMcpService(List<McpServerConfig> servers) {
-        return new McpService(servers);
-    }
-
-    /** ADR-0069: the owner closes the previous generation — volatile read, null out, disconnect. */
-    private void closeLiveService() {
-        var s = liveService;
-        liveService = null;
-        if (s != null) s.disconnect();
-    }
+    public static boolean hasConfiguredServers() { return !McpPreferenceInitializer.loadServers().isEmpty(); }
+    public static boolean isEnabled() { return hasConfiguredServers() && McpPreferenceInitializer.isMcpEnabled(); }
+    public McpService createMcpService(List<McpServerConfig> configured) { return new McpService(configured); }
 }

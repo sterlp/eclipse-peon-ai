@@ -75,7 +75,7 @@ Alle `@Tool`-Beschreibungen folgen einem einheitlichen Muster:
 
 | # | Method | Current Description | Rating | New Description | Why |
 |---|--------|---------------------|--------|-----------------|-----|
-| 13b | `webSearch` (neu 2026-10-23, Nachtzyklus) | `"Search the web via DuckDuckGo. Returns a numbered hit list (title, URL, snippet) — max 8 results (maxResults overrides, hard max 10), disclosed when capped. Page content is not included: read a hit with webFetchAsMarkdown. Rate-limited: the failure says why; do not retry in the same turn."` | ✅ (aktuell, 2026-10-25: 385→212 Zeichen, Paul — Guidance-Kurzform, Details trägt die Failure-Line R-WEB-14; zuvor 2026-10-24 Bug-Triage T-3) | *(kein Change)* | Caps/Disclosure (R-WEB-10), Rate-Limit-Warnung mit Staffelungsempfehlung (R-WEB-14) |
+| 13b | `webSearch` (neu 2026-10-23, Nachtzyklus) | `"Search the web (DuckDuckGo, or the configured SearXNG). Returns a numbered hit list (title, URL, snippet) — max 8 results (maxResults overrides, hard max 10), disclosed when capped. Page content is not included: read a hit with webFetchAsMarkdown. Rate-limited: the failure says why; do not retry in the same turn."` | ✅ (aktuell, 2026-10-25: 385→212 Zeichen, Paul — Guidance-Kurzform, Details trägt die Failure-Line R-WEB-14; zuvor 2026-10-24 Bug-Triage T-3) | *(kein Change)* | Caps/Disclosure (R-WEB-10), Rate-Limit-Warnung mit Staffelungsempfehlung (R-WEB-14) |
 
 ### CompactSessionTool (`org.sterl.llmpeon.tool.tools`)
 

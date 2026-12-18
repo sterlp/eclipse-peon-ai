@@ -68,27 +68,14 @@ dass Projekt-Errors sichtbar sind** (kurzer Timeout statt 180s).
 - GIVEN Fixture-File mit 2 echten JDT-Fehlern WHEN `eclipseBuildProject` THEN die Errors erscheinen
   im Report **und** unter Cap keine Disclosure-Zeile (nichts wurde gekappt).
 
-### R-OD-6 — Grep: Zeilenlängen-Cap gegen Minified-Overflow ✅ done (2026-09-30; **2026-10-17 Cap 2000 → 500 via OutputTrim**)
+### R-OD-6 — Grep: Zeilen ungekürzt, Länge regelt der Guardrail ✅ (2026-12-16; ersetzt die Zeilenkappe 500)
 
-Grep liefert pro Treffer Pfad + Zeilennummer + **die komplette Zeile** — der 100-Zeilen-Cap
-(`MAX_GREP_LINES`) ist ein **Zeilenzähler ohne Längenlimit pro Zeile**. Eine minifizierte
-`.js`/Bundle-Datei (eine einzige Megabyte-Zeile) schiebt damit faktisch die ganze Datei in den
-LLM-Kontext — Hauptverdachtiger für den Context-Overflow (Thinka, 2026-09-30, Grep `replace` workspace-weit).
-
-**SOLL (2026-10-17, Output-Trim-Service Slice 1):** der Zeilen-Cap liegt bei **500 Zeichen**
-(Paul: „500 überall", ersetzt den R-OD-6-Wert 2000) und wird von der geteilten Komponente
-[`OutputTrim`](output-trim-service.md) ausgeführt (`capLine`, Marker `…(+N chars)`) — Cap + Kürzung +
-Disclosure an EINER Stelle, beide Grep-Familien konsistent („one behaviour, one implementation").
-Historie: 2026-09-30 bis 2026-10-16 war der Wert 2000 mit Muster „N line(s) truncated at 2000 chars"
-— Clean Break, kein Alias. Der 0-Treffer-Fall bleibt unverändert (klein).
-
-#### UC-OD-7 — grepClampsMinifiedLine ✅
-- GIVEN minifizierte Datei mit einer 2-MB-Zeile, die matcht WHEN grep THEN die Zeile kommt auf
-  500 Zeichen gekappt zurück (Marker `…(+N chars)`) **und** die Disclosure nennt die Truncation
-  („truncated: N chars total, M shown").
+Grep liefert pro Treffer Pfad + Zeilennummer + **die komplette Zeile**; die 100-Zeilen-Grenze
+(`MAX_GREP_LINES`) bleibt. Eine minifizierte Megabyte-Zeile sprengt den Kontext trotzdem nicht: das ganze
+Ergebnis begrenzt [R-TG-2](tool-guardrails.md) (UC-TG-4). Grep kappt keine Zeile mehr selbst (Paul 2026-12-15).
 
 #### UC-OD-8 — grepNormalLinesUntouched ✅
-- GIVEN normale Zeilen (< Cap) WHEN grep THEN unverändert, keine Truncation-Disclosure.
+- GIVEN normale Zeilen WHEN grep THEN unverändert.
 
 #### UC-OD-9 — grepNoMatchesUnchanged ✅
 - GIVEN Suche ohne Treffer WHEN grep THEN das kleine ehrliche „no matches"-Payload (Guard,

@@ -85,7 +85,7 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         service.applyConfiguration();
 
         // WHEN a shell call happens (e.g. Da Mek via the shared ShellTool)
-        String result = shell().shellRunCommand("echo od6-ok", null, null, null, null);
+        String result = shell().shellRunCommand("echo od6-ok", null, null, null);
 
         // THEN no prompt, the command ran
         assertEquals(0, presenterCalls.get());
@@ -103,13 +103,13 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         activeAgent.set(new AiDevAgent(model(), tools()));
 
         // WHEN a shell call happens — the fake presenter answers "No"
-        String result = shell().shellRunCommand("echo od7-denied", null, null, null, null);
+        String result = shell().shellRunCommand("echo od7-denied", null, null, null);
 
         // THEN the prompt is shown and the denial is visible to the caller
         assertEquals(1, presenterCalls.get());
         assertTrue("question must name the command:\n" + lastQuestion.get(),
                 lastQuestion.get().contains("echo od7-denied"));
-        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertTrue("must start with denial text:\n" + result, result.lines().skip(1).findFirst().orElseThrow().equals("Shell command execution denied!"));
         assertFalse("command must not have been executed:\n" + result, result.contains("od7-denied"));
     }
 
@@ -123,14 +123,14 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         service.applyConfiguration();
 
         // WHEN a shell call happens — the fake presenter answers "No"
-        String result = shell().shellRunCommand("echo od6-always", null, null, null, null);
+        String result = shell().shellRunCommand("echo od6-always", null, null, null);
 
         // THEN prompt shown, denied
         assertEquals(1, presenterCalls.get());
-        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertTrue("must start with denial text:\n" + result, result.lines().skip(1).findFirst().orElseThrow().equals("Shell command execution denied!"));
         assertFalse("command must not have been executed:\n" + result, result.contains("od6-always"));
-        assertTrue("must end with stats suffix (e.g. (0s, 12:17)):\n" + result,
-                result.matches("(?s).*\\(\\d+s, \\d{2}:\\d{2}\\)$"));
+        assertTrue("must start with stats (e.g. (0s, 12:17)):\n" + result,
+                result.lines().findFirst().orElseThrow().matches("\\(\\d+s, \\d{2}:\\d{2}\\)"));
     }
 
     // R-TC-8: unset_noProvider — legacy "true" and empty both mean UNSET (no prompt)
@@ -144,7 +144,7 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
             service.applyConfiguration();
 
             // WHEN a shell call happens
-            String result = shell().shellRunCommand("echo od8-" + raw.length(), null, null, null, null);
+            String result = shell().shellRunCommand("echo od8-" + raw.length(), null, null, null);
 
             // THEN no prompt, the command ran
             assertEquals(0, presenterCalls.get());
@@ -159,7 +159,7 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         service.applyConfiguration();
 
         // WHEN a shell call happens — the fake presenter answers "No"
-        String result = shell().shellRunCommand("echo od6-null", null, null, null, null);
+        String result = shell().shellRunCommand("echo od6-null", null, null, null);
 
         // THEN prompt shown, denied
         assertEquals(1, presenterCalls.get());
@@ -174,11 +174,11 @@ public class ShellApprovalServiceTest extends AbstractUnitTest {
         service.applyConfiguration();
 
         // WHEN a shell call happens — the fake presenter answers "No"
-        String result = shell().shellRunCommand("echo od6-plan", null, null, null, null);
+        String result = shell().shellRunCommand("echo od6-plan", null, null, null);
 
         // THEN prompt shown, denied
         assertEquals(1, presenterCalls.get());
-        assertTrue("must start with denial text:\n" + result, result.startsWith("Shell command execution denied!"));
+        assertTrue("must start with denial text:\n" + result, result.lines().skip(1).findFirst().orElseThrow().equals("Shell command execution denied!"));
         assertFalse("command must not have been executed:\n" + result, result.contains("od6-plan"));
     }
 }

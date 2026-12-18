@@ -24,5 +24,5 @@ bleiben, auch ohne disk-Tools (die nicht immer an sind). Pauls Vorschlag:
 
 - Auto-Delete-Strategie (TTL vs. Zyklus-Ende vs. N-Files-Cap).
 - Verhältnis zu `webGet` (liefert auf Disk herunter — gleicher Namensraum?) und zu disk-Read-Tools.
-- **Hard-Cap für Output-Trim** kommt mit diesem Feature: erst wenn gesichert ist, dass das LLM die
-  volle Ausgabe erreichen kann, wird `maxChars` (Trim-Service) auf Cap geklemmt.
+- Volle Ausgabe trotz Grenze ([R-TG-2](tool-guardrails.md)): erreichbar machen, was der Guardrail kürzt
+  (Shell async schreibt schon in eine Datei, [shell-tool.md](shell-tool.md) R7).

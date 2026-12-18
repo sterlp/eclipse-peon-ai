@@ -334,13 +334,13 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
         if (failures.size() > errorCount) {
             sb.append("Errors capped — fix the first " + errorCount + " problems, or run a specific test class");
         }
-        sb.append(System.lineSeparator()).append(stats.suffix());
+        sb.insert(0, stats.suffix() + System.lineSeparator());
         return sb.toString();
     }
 
     public static String timeoutReport(int testsRan, int failuresSoFar, CallStats stats) {
-        return "Test run timed out after " + stats.duration() + ". " + testsRan + " tests ran, "
-                + failuresSoFar + " failures so far."
-                + System.lineSeparator() + stats.suffix();
+        return stats.suffix() + System.lineSeparator()
+                + "Test run timed out after " + stats.duration() + ". " + testsRan + " tests ran, "
+                + failuresSoFar + " failures so far.";
     }
 }

@@ -38,22 +38,20 @@ STDIO servers run as a local subprocess. Peon AI starts the process and communic
 | Field | Description |
 |---|---|
 | **Command** | Executable to launch, e.g. `uvx` or `npx`. |
-| **Arguments** | Space-separated arguments passed to the command, e.g. `duckduckgo-mcp-server`. |
+| **Arguments** | Space-separated arguments passed to the command, e.g. `-y mcp-searxng`. |
 | **Environment Variables** | Optional environment variables in `KEY=VALUE` format, one per line. Use this to pass tokens or configuration without exposing them in a URL. |
 
-**Example — DuckDuckGo web search via `uvx`:**
-
-![DuckDuckGo STDIO MCP Server](../assets/mcp-duckduckgo-web-search.png)
+**Example — web search through your own SearXNG via `npx`:**
 
 ```
 Type:      STDIO (local process)
-Name:      duckduckgo-mcp
-Command:   uvx
-Arguments: duckduckgo-mcp-server
-Env:       DDG_SAFE_SEARCH=STRICT
+Name:      searxng
+Command:   npx
+Arguments: -y mcp-searxng
+Env:       SEARXNG_URL=http://127.0.0.1:8888
 ```
 
-> **Prerequisite:** `uvx` requires [uv](https://github.com/astral-sh/uv) to be installed and available on the system `PATH`.
+> **Prerequisite:** `npx` requires [Node.js](https://nodejs.org) on the system `PATH`.
 
 ## Enabling MCP
 
@@ -77,15 +75,16 @@ Codegraph is a **built-in** feature — do not add a `codegraph` entry here. It 
 | Server | Type | Hosting | Best for |
 |---|---|---|---|
 | [Context7](https://context7.com) | HTTP | Cloud (free) | Up-to-date docs for React, Spring, Vite and many other frameworks. No setup required. |
-| [DuckDuckGo MCP](https://github.com/nickclyde/duckduckgo-mcp-server) | STDIO (`uvx duckduckgo-mcp-server`) | Local | Privacy-friendly web search without an API key. DuckDuckGo blocks some (corporate) networks as bots — then use SearXNG. |
 | [SearXNG MCP](https://www.npmjs.com/package/mcp-searxng) | STDIO (`npx -y mcp-searxng`, Env `SEARXNG_URL=http://127.0.0.1:8888`) | Self-hosted | Web search through your own [SearXNG](https://docs.searxng.org) instance (queries Google, DuckDuckGo and more, no API key). See below. |
 | [Playwright MCP](https://github.com/microsoft/playwright-mcp) | STDIO (`npx -y @playwright/mcp@latest --headless`) | Local | A browser for the agents: navigate, snapshot, click, screenshot. See below. |
 | [docs-mcp-server](https://github.com/arabold/docs-mcp-server) | HTTP (Streamable or legacy SSE) | Self-hosted | Any documentation site you can crawl. Fully private — nothing leaves your machine. |
 | [openapi-mcp](https://github.com/janwilmake/openapi-mcp-server) | HTTP | Self-hosted | REST APIs with an OpenAPI 3.x spec. Exposes each endpoint as a callable tool. |
 ### Web search with your own SearXNG
 
-If the built-in `webSearch` (DuckDuckGo) returns no results or a bot check — common behind corporate networks —
-run a local [SearXNG](https://docs.searxng.org) and connect it via MCP.
+The built-in `webSearch` asks DuckDuckGo like a desktop browser (Chrome, Edge or Safari) — you do not need a
+DuckDuckGo MCP server. If your network still blocks DuckDuckGo (no results or a bot check), or if you want results
+from several engines including Google, run a local [SearXNG](https://docs.searxng.org) and point the built-in
+search at it.
 
 1. Create `settings.yml` — SearXNG only answers JSON after you enable it:
 
@@ -108,7 +107,11 @@ run a local [SearXNG](https://docs.searxng.org) and connect it via MCP.
    curl -s 'http://127.0.0.1:8888/search?q=test&format=json' | head -c 200
    ```
 
-3. Add the MCP server:
+3. Enter `http://127.0.0.1:8888` in **Window > Preferences > AI Peon > Peon configuration > SearXNG URL**. Every `webSearch` of every agent now
+   goes to your SearXNG; leave the field empty to go back to DuckDuckGo. If SearXNG is down or answers HTTP 403
+   (JSON not enabled), the search says so — it never falls back to DuckDuckGo.
+
+   Alternative without the field — the MCP server:
 
    ```
    Type:      STDIO (local process)

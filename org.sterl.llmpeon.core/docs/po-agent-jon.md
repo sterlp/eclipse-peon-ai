@@ -161,9 +161,8 @@ throw-away research sub-agent for multi-step lookups, so discovery does not burn
 *"done vs. still working"* **from the reply text** himself (I2.3); Jon archives the plan with
 `planImplemented` himself once his post-build review passes (I2.7).
 
-The slave's **done** progress line carries how long the slave worked, e.g. `Plan done. (3s)` (the
-planner; Dev shows as `Dev`) — the shared sub-agent timing rule (see
-[sub-agent-timing.md](sub-agent-timing.md)), which also covers `searchAgent` and `compactSession`.
+The slave's result starts with its stats line — time, duration, context, tokens and compacts of this one
+assignment ([token-usage.md](token-usage.md) R6, also for `searchAgent`).
 These display names are UI-only; the tool names and model-facing text stay functional.
 
 **BDD:**

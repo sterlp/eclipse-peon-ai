@@ -136,8 +136,8 @@ public class McpConnectionServiceTest {
         var fake = service.createdFakes.get(0);
         assertEquals(1, fake.connectCalls);
         assertEquals(c1, fake.configured);
-        assertSame(fake, shared.adopted.get(ToolService.USER_GROUP));
-        assertSame(fake, po.adopted.get(ToolService.USER_GROUP));
+        assertSame(fake, shared.adopted.get("mcp-ctx"));
+        assertSame(fake, po.adopted.get("mcp-ctx"));
     }
 
     /** ADR-0067/0069: GIVEN a connected user group WHEN disconnect() THEN both registries
@@ -181,8 +181,8 @@ public class McpConnectionServiceTest {
         // THEN: only the non-reserved server was adopted into both registries (no codegraph duplicate)
         assertEquals(1, service.createdFakes.size());
         assertEquals(List.of(docs), service.createdFakes.get(0).configured);
-        assertSame(service.createdFakes.get(0), shared.adopted.get(ToolService.USER_GROUP));
-        assertSame(service.createdFakes.get(0), po.adopted.get(ToolService.USER_GROUP));
+        assertSame(service.createdFakes.get(0), shared.adopted.get("mcp-docs"));
+        assertSame(service.createdFakes.get(0), po.adopted.get("mcp-docs"));
     }
 
     /** ADR-0069: GIVEN connected C1 WHEN the config changes to C2 and connectServers() runs
@@ -209,8 +209,8 @@ public class McpConnectionServiceTest {
         var fake2 = service.createdFakes.get(1);
         assertEquals(1, fake2.connectCalls);
         assertEquals(c2, fake2.configured);
-        assertSame(fake2, shared.adopted.get(ToolService.USER_GROUP));
-        assertSame(fake2, po.adopted.get(ToolService.USER_GROUP));
+        assertSame(fake2, shared.adopted.get("mcp-context7"));
+        assertSame(fake2, po.adopted.get("mcp-context7"));
     }
 
     /** ADR-0069 (real reachable empty path): GIVEN connected WHEN the server list becomes
@@ -285,8 +285,8 @@ public class McpConnectionServiceTest {
         var status = service.connectServers();
 
         // THEN: nothing was adopted on either registry
-        assertNull("shared registry must not adopt a failed service", shared.adopted.get(ToolService.USER_GROUP));
-        assertNull("po registry must not adopt a failed service", po.adopted.get(ToolService.USER_GROUP));
+        assertNull("shared registry must not adopt a failed service", shared.adopted.get("mcp-ctx"));
+        assertNull("po registry must not adopt a failed service", po.adopted.get("mcp-ctx"));
         // AND: the state was reported false and the status is an error
         assertEquals(List.of(false), states);
         assertFalse("expected an error status, got: " + status.getMessage(), status.isOK());
@@ -294,7 +294,31 @@ public class McpConnectionServiceTest {
         // finds nothing to close (if liveService held it, this would bump disconnectCalls to 1)
         var fake = service.createdFakes.get(0);
         service.disconnect();
-        assertEquals("owner must not close a service it never assigned", 0, fake.disconnectCalls);
+        assertEquals("failed service must be closed exactly once", 1, fake.disconnectCalls);
+    }
+
+    @Test
+    public void brokenServerIsIsolated() {
+        givenMcpConfig(List.of(server("broken"), server("docs")), true);
+        var states = new ArrayList<Boolean>();
+        var registry = new RecordingToolService();
+        var service = new SeamRecordingService(List.of(registry), states::add);
+        service.failures.put("broken", new RuntimeException("boom"));
+
+        var status = service.connectServers();
+        var broken = service.createdFakes.get(0);
+        var docs = service.createdFakes.get(1);
+        assertEquals("MCP server 'broken' failed to connect: boom", status.getMessage());
+        assertSame(docs, registry.adopted.get("mcp-docs"));
+        assertNull(registry.adopted.get("mcp-broken"));
+        assertTrue(McpConnectionService.isEnabled());
+        service.connectServers();
+        assertEquals(2, service.createdFakes.size());
+        assertEquals(1, broken.connectCalls);
+        assertEquals(1, broken.disconnectCalls);
+        assertEquals(0, docs.disconnectCalls);
+        assertEquals(List.of(true, true), states);
+        service.disconnect();
     }
 
     private McpServerConfig server(String name) {
@@ -334,6 +358,7 @@ public class McpConnectionServiceTest {
     private static class SeamRecordingService extends McpConnectionService {
         final List<FakeMcpService> createdFakes = new ArrayList<>();
         RuntimeException nextConnectFailure;
+        final Map<String, RuntimeException> failures = new HashMap<>();
 
         SeamRecordingService(List<ToolService> toolServices, java.util.function.Consumer<Boolean> onStateChange) {
             super(toolServices, onStateChange);
@@ -342,7 +367,7 @@ public class McpConnectionServiceTest {
         @Override
         public McpService createMcpService(List<McpServerConfig> servers) {
             var fake = new FakeMcpService(servers);
-            fake.failure = nextConnectFailure;
+            fake.failure = failures.getOrDefault(servers.get(0).name(), nextConnectFailure);
             createdFakes.add(fake);
             return fake;
         }
@@ -390,7 +415,7 @@ public class McpConnectionServiceTest {
         }
 
         @Override
-        public void disconnectMcp() {
+        public void disconnectMcp(String group) {
             disconnected = true;
         }
     }

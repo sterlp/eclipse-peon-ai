@@ -1,6 +1,6 @@
 package org.sterl.llmpeon.shared;
 
-import java.text.NumberFormat;
+
 import java.time.Clock;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -118,27 +118,6 @@ public class StringUtil {
         return isEstimate ? "~" + value + " (estimate)" : value;
     }
 
-    /** @see #toK(long) */
-    public static String toK(int tokens) {
-        return toK((long) tokens);
-    }
-
-    /**
-     * Compact token-count display for the session header, the Compact button and the model-name window
-     * (R5a, org.sterl.llmpeon.core/docs/token-usage.md; Issue #154). Under 1 million: whole thousands, plain integer (max
-     * {@code "999k"}, grouping never needed) — 131072 → {@code "131k"}. From 1 million up: millions with
-     * up to 2 fraction digits, the decimal separator and integer grouping following the default locale —
-     * 1_000_000 → {@code "1M"}, 1_840_000 → {@code "1,84M"} (DE) / {@code "1.84M"} (US),
-     * 999_999_999 → {@code "1.000M"} (DE) / {@code "1,000M"} (US).
-     */
-    public static String toK(long tokens) {
-        if (tokens < 1_000_000) {
-            return (tokens / 1000) + "k";
-        }
-        NumberFormat format = NumberFormat.getInstance();
-        format.setMaximumFractionDigits(2);
-        return format.format(tokens / 1_000_000.0) + "M";
-    }
 
     /**
      * Appends the context window size in "k" to the model name when maxInputTokens is known.
@@ -146,7 +125,7 @@ public class StringUtil {
      */
     public static String formatModelName(String name, Integer maxInputTokens) {
         if (maxInputTokens == null) return name;
-        return name + " (" + toK(maxInputTokens) + ")";
+        return name + " (" + NumberUtil.formatShort(maxInputTokens) + ")";
     }
 
     public static String offsetToLine(String value, int offset) {

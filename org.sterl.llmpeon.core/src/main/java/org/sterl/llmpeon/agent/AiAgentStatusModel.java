@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 
 /**
  * Pure (SWT-free) render model for the plugin's agent-status widget. Maps an orchestrator's visible team
@@ -64,7 +65,7 @@ public final class AiAgentStatusModel {
             var state = r.compacting() ? State.COMPACTING
                     : r.working() && (i > 0 || !anySlaveBusy) ? State.WORKING
                     : State.IDLE;
-            entries.add(new Entry(r.uiName() + " (" + StringUtil.estimateAware(r.estimate(), StringUtil.toK(r.tokens())) + ")", state, i > 0));
+            entries.add(new Entry(r.uiName() + " (" + StringUtil.estimateAware(r.estimate(), NumberUtil.formatShort(r.tokens())) + ")", state, i > 0));
         }
         return entries;
     }

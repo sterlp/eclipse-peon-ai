@@ -18,7 +18,7 @@ import org.sterl.llmpeon.agent.AgentModelSelection;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget.FetchSnapshot;
 import org.sterl.llmpeon.parts.shared.ImageUtil;
-import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 
 /**
  * Action bar below the user input: RowLayout (wrapping) with agent selector, model selector,
@@ -140,9 +140,9 @@ public class ActionsBarWidget extends Composite {
         else if (pct >= 70) btnCompact.setForeground(colorWarning);
         else btnCompact.setForeground(null);
 
-        btnCompact.setText(StringUtil.toK(tokenUsed) + "/" + StringUtil.toK(tokenMax));
+        btnCompact.setText(NumberUtil.formatShort(tokenUsed) + "/" + NumberUtil.formatShort(tokenMax));
         btnCompact.setToolTipText(pct+ "% used, " 
-                + StringUtil.toK(tokenUsed) + "/" + StringUtil.toK(tokenMax) + " — click to compact the conversation");
+                + NumberUtil.formatShort(tokenUsed) + "/" + NumberUtil.formatShort(tokenMax) + " — click to compact the conversation");
         if (tokenUsed < 1000) {
             btnCompact.setEnabled(false);
         } else {

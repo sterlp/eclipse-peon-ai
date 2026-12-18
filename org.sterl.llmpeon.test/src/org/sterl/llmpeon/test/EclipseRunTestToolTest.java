@@ -37,7 +37,7 @@ public class EclipseRunTestToolTest {
 
     // UC-TD-3
     @Test
-    public void formatResultsEndsWithStatsSuffix() {
+    public void formatResultsStartsWithStats() {
         // GIVEN a report for a finished run with a fixed clock
         var stats = new CallStats(Clock.fixed(T0, ZoneOffset.UTC));
 
@@ -45,12 +45,12 @@ public class EclipseRunTestToolTest {
         String report = EclipseRunTestTool.formatResults("All tests in X", 3, 0,
                 new ArrayList<ITestCaseElement>(), 5, stats);
 
-        // THEN the header shape is unchanged and the last line is the stats suffix
-        assertTrue("header regression", report.startsWith("Test run: All tests in X"));
+        // THEN stats precede the unchanged report header
+        assertTrue("header regression", report.startsWith("(0s, 14:32)" + System.lineSeparator() + "Test run: All tests in X"));
         assertTrue("header regression", report.contains("Tests:    3"));
         var lines = new ArrayList<String>();
         report.lines().forEach(lines::add);
-        assertEquals("(0s, 14:32)", lines.get(lines.size() - 1));
+        assertEquals("(0s, 14:32)", lines.get(0));
     }
 
     // UC-TD-3
@@ -64,12 +64,12 @@ public class EclipseRunTestToolTest {
         // WHEN the timeout report is built
         String report = EclipseRunTestTool.timeoutReport(10, 2, stats);
 
-        // THEN it carries the measured duration, the counters and the stats suffix
-        assertTrue("measured duration", report.startsWith("Test run timed out after 2m 55s."));
+        // THEN stats precede the measured duration and counters
+        assertTrue("measured duration", report.startsWith("(2m 55s, 14:34)" + System.lineSeparator() + "Test run timed out after 2m 55s."));
         assertTrue("counters", report.contains("10 tests ran, 2 failures so far."));
         var lines = new ArrayList<String>();
         report.lines().forEach(lines::add);
-        assertEquals("(2m 55s, 14:34)", lines.get(lines.size() - 1));
+        assertEquals("(2m 55s, 14:34)", lines.get(0));
     }
 
     private String previousWorkspaceProperty;

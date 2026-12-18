@@ -21,7 +21,8 @@
 |---|---|---|
 | `WebFetchTool` (bestehend) | fetch→Media-Type-Gate (HTML→Markdown \| raw, Label im FetchedPage)→Cache→Zeilenfenster; Cache als Instanz-Feld (LRU 16, Value = Text + Pfad-Label) | nein |
 | `WebGetTool` (bestehend) | URL→Disk-Download; `QualifiedPathValidator.requireQualifiedDisk` + `validateWrite`; Return = Status/Größe/Pfad; **gated hinter `diskToolsEnabled`** (R-WEB-8) | **ja** (Sub-Agent-Filter greift) |
-| `WebSearchTool` (R-WEB-10) | Query→DuckDuckGo→Trefferliste (Titel/URL/Snippet, max 8, ehrliche Disclosure) in den Kontext; **besitzt den Such-Vorgang** — der Page-Inhalt bleibt draußen, Nachlesen via WebFetchTool | nein |
+| `WebSearchTool` (R-WEB-10) | Query→Engine→Trefferliste (Titel/URL/Snippet, max 8, ehrliche Disclosure) in den Kontext; **besitzt den Such-Vorgang** — der Page-Inhalt bleibt draußen, Nachlesen via WebFetchTool. Wählt die Engine **je Aufruf** aus `request.getConfig()` (R-WEB-15): SearXNG-URL gesetzt ⇒ `SearxngWebSearchEngine`, leer ⇒ DuckDuckGo; kein Rückfall zwischen beiden | nein |
+| `SearxngWebSearchEngine` (R-WEB-15) | `GET <url>/search?q=…&format=json` → `WebSearchResults`; nennt Ursachen ehrlich („SearXNG not reachable: <url>", HTTP-Status, bei 403 den `search.formats`-Hinweis) wie der DDG-Client | — |
 
 | Richtung | Gegenüber | Wofür |
 |---|---|---|
@@ -29,6 +30,7 @@
 | nutzt | `QualifiedPathValidator`, `AbstractTool.validateWrite` | WebGet-Guards (R-WEB-5) |
 | nutzt | `Flexmark` (bestehend) | HTML→Markdown |
 | nutzt | eigener dünner DDG-HTTP-Client, implementiert das langchain4j `WebSearchEngine`-Interface | DuckDuckGo-Suche (R-WEB-10) — kein Community-Modul (ADR-0074: ehrliche Fehler/Leerergebnisse dort strukturell nicht abbildbar; jsoup 1.15.4 bereits vorhanden) |
+| nutzt | `LlmConfig.searxngUrl` (eigenes Feld wie die Tool-Grenze; Plugin-Preference, Fabrik-Config-Seite) | Engine-Wahl je Aufruf (R-WEB-15) |
 | genutzt von | `ToolService`/`SharedToolsComponent` | Registrierung (WebSearchTool an allen Agenten, R-WEB-11) |
 
 ## Architektur-Check

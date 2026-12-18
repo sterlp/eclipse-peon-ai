@@ -155,77 +155,38 @@ class ShellToolTest {
 
     @Test
     void runOsCommand_mvnVersion() {
-        String result = tool.shellRunCommand("mvn -version", tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand("mvn -version", tempDir.toString(), null, null);
         assertTrue(result.contains("Apache Maven"), "Expected maven version output, got: " + result);
     }
 
     @Test
     void runOsCommand_emptyCommand_throws() {
-        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand("", tempDir.toString(), null, null, null));
-        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand(null, tempDir.toString(), null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand("", tempDir.toString(), null, null));
+        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand(null, tempDir.toString(), null, null));
     }
 
     @Test
     void runOsCommand_nullWorkingDir_usesCurrentDir() {
         // Null working directory is allowed - defaults to current dir
-        String result = tool.shellRunCommand("echo hi", null, null, null, null);
+        String result = tool.shellRunCommand("echo hi", null, null, null);
         assertTrue(result.contains("hi"));
     }
 
     @Test
     void runOsCommand_invalidWorkingDir_throws() {
-        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand("echo hi", "/no/such/dir/xyz", null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> tool.shellRunCommand("echo hi", "/no/such/dir/xyz", null, null));
     }
 
     // BDD-2 e2e guard (org.sterl.llmpeon.core/docs/output-trim-service.md): 100 short lines, default maxChars -> whole, no note
     @Test
     void runOsCommand_defaultMaxCharsKeepsSmallOutputWhole() {
-        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, null);
         var lines = linesOf(result);
-        assertTrue(lines.get(1).startsWith("line 1"), "small output must keep the first line (line 2 after cwd=), got: " + result);
+        assertTrue(lines.get(2).startsWith("line 1"), "small output must keep the first line (line 2 after cwd=), got: " + result);
         assertTrue(lines.contains("line 100"), "small output must keep the last line, got: " + result);
         assertFalse(result.contains("truncated:"), "100 short lines (< 10k) must not be trimmed, got: " + result);
     }
 
-    // BDD-3 (org.sterl.llmpeon.core/docs/output-trim-service.md): maxChars=500, ~2400-char output -> head + tail excerpt + disclosure
-    @Test
-    void runOsCommand_maxCharsHeadTailExcerpt() {
-        String os = System.getProperty("os.name").toLowerCase();
-        String command = os.contains("win")
-                ? "for /L %i in (1,1,100) do @echo line %i padding-padding"
-                : "for i in $(seq 1 100); do echo line $i padding-padding; done";
-        String result = tool.shellRunCommand(command, tempDir.toString(), null, 500, null);
-        var lines = linesOf(result);
-        assertTrue(lines.get(1).startsWith("line 1"), "head must keep the first line, got: " + result);
-        assertTrue(result.contains("line 100 padding"), "tail must keep the last line, got: " + result);
-        assertFalse(result.contains("line 50 padding"), "middle line 50 must be dropped, got: " + result);
-        assertTrue(result.contains("truncated:"), "expected trim disclosure, got: " + result);
-        assertTrue(result.contains("chars total"), "expected total chars in the disclosure, got: " + result);
-        assertTrue(result.contains(" shown"), "expected shown chars in the disclosure, got: " + result);
-    }
-
-    // (Paul) no hard cap (org.sterl.llmpeon.core/docs/output-trim-service.md): maxChars=100000 >> output -> whole, no note
-    @Test
-    void runOsCommand_maxCharsLargerThanOutputNoTrim() {
-        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, 100000, null);
-        var lines = linesOf(result);
-        assertTrue(lines.get(1).startsWith("line 1"), "maxChars=100000 must keep the first line (no hard cap), got: " + result);
-        assertTrue(lines.contains("line 100"), "all lines must be present, got: " + result);
-        assertFalse(result.contains("truncated:"), "output below maxChars must not be trimmed, got: " + result);
-    }
-
-    // Default total cap: 4000 lines (~28k chars) -> head + tail near the 10k default, middle dropped
-    @Test
-    void runOsCommand_defaultTotalCapTrimsLargeOutput() {
-        String result = tool.shellRunCommand(seqCommand(1, 4000), tempDir.toString(), null, null, null);
-        var lines = linesOf(result);
-        assertTrue(lines.get(1).startsWith("line 1"), "head must keep line 1, got: " + result);
-        assertTrue(lines.contains("line 4000"), "tail must keep line 4000, got: " + result);
-        assertFalse(lines.contains("line 2000"), "middle line 2000 must be dropped, got: " + result);
-        assertTrue(result.contains("truncated:"), "expected trim disclosure, got: " + result);
-        long shownLineCount = lines.stream().filter(l -> l.startsWith("line ")).count();
-        assertTrue(shownLineCount < 1500, "only head+tail should be shown (~1000 lines), got " + shownLineCount);
-    }
 
 
     // BDD-1 (org.sterl.llmpeon.core/docs/output-trim-service.md): a 3M-char minified line -> bounded to ~10k + per-line cap marker
@@ -235,13 +196,10 @@ class ShellToolTest {
         String command = os.contains("win")
                 ? "powershell -NoProfile -Command \"[Console]::Out.Write(('a' * 3000000))\""
                 : "head -c 3000000 /dev/zero | tr '\\0' a";
-        String result = tool.shellRunCommand(command, tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand(command, tempDir.toString(), null, null);
         assertTrue(result.length() <= 10_100, "3M-char line must be bounded to ~10k, got " + result.length() + " chars");
-        assertTrue(result.contains("…(+2999500 chars)"), "expected per-line cap marker with cut count, got: " + result);
-        assertTrue(result.contains("a".repeat(500)), "first 500 chars must be kept, got: " + result.substring(0, Math.min(120, result.length())));
-        var m = java.util.regex.Pattern.compile("truncated: (\\d+) chars total").matcher(result);
-        assertTrue(m.find(), "expected 'truncated: N chars total', got: " + result);
-        assertTrue(Long.parseLong(m.group(1)) >= 3_000_000, "total must be >= 3M, got " + m.group(1));
+        assertTrue(result.contains("(line with more than 1000000 chars omitted)"));
+        assertFalse(result.contains("a".repeat(500)));
     }
 
     // R4 (org.sterl.llmpeon.core/docs/shell-tool.md): timeout -> tree-kill, measured "after 1s", partial output uses the
@@ -254,11 +212,10 @@ class ShellToolTest {
         String command = os.contains("win")
                 ? "powershell -NoProfile -Command \"[Console]::Out.Write(('a' * 15000)); Start-Sleep 5\""
                 : "{ head -c 15000 /dev/zero | tr '\\0' a; sleep 5; }";
-        String result = tool.shellRunCommand(command, tempDir.toString(), 1, null, null);
+        String result = tool.shellRunCommand(command, tempDir.toString(), 1, null);
         assertTrue(result.contains("Command timed out after 1s"), "expected timeout, got: " + result);
         assertTrue(result.contains("Partial output"), "expected partial output, got: " + result);
-        assertTrue(result.contains("truncated:"), "partial output must use the same trim, got: " + result);
-        assertTrue(result.length() <= 10_100, "partial output must be bounded to ~10k, got " + result.length());
+        assertTrue(result.contains("a".repeat(15000)), "partial output must remain complete");
     }
 
     // (Task) filter + maxChars: the filter runs before the trim, so all matched lines survive a small budget
@@ -268,7 +225,7 @@ class ShellToolTest {
         String command = os.contains("win")
                 ? "for /L %i in (1,1,100) do @echo noise %i & for /L %i in (1,1,20) do @echo ERROR %i"
                 : "for i in $(seq 1 100); do echo noise $i; done; for i in $(seq 1 20); do echo ERROR $i; done";
-        String result = tool.shellRunCommand(command, tempDir.toString(), null, 300, "ERROR");
+        String result = tool.shellRunCommand(command, tempDir.toString(), null, "ERROR");
         assertTrue(result.contains("filter: ERROR (regex, showing 20 of 120 lines)"),
                 "expected filter disclosure (20 of 120), got: " + result);
         var lines = linesOf(result);
@@ -282,7 +239,7 @@ class ShellToolTest {
     @Test
     void runOsCommand_filterMatch() {
         // filter "line 4" (regex) matches line 4 and line 40..49 = 11 of 100 lines
-        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, null, "line 4");
+        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, "line 4");
         assertTrue(result.contains("filter: line 4 (regex, showing 11 of 100 lines)"),
                 "expected filter disclosure, got: " + result);
         var lines = linesOf(result);
@@ -295,7 +252,7 @@ class ShellToolTest {
 
     @Test
     void runOsCommand_filterNoMatch() {
-        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, null, "KEINMATCH");
+        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, "KEINMATCH");
         assertTrue(result.contains("filter: KEINMATCH (regex, showing 0 of 100 lines)"),
                 "expected 0-match disclosure (no silent empty), got: " + result);
     }
@@ -303,7 +260,7 @@ class ShellToolTest {
     @Test
     void runOsCommand_filterInvalidRegexLiteralFallback() {
         // "[ungültig" is not a valid regex -> literal fallback, exact string match
-        String result = tool.shellRunCommand("echo '[ungültig'; echo other", tempDir.toString(), null, null, "[ungültig");
+        String result = tool.shellRunCommand("echo '[ungültig'; echo other", tempDir.toString(), null, "[ungültig");
         assertTrue(result.contains("filter: [ungültig (literal, showing 1 of 2 lines)"),
                 "expected literal fallback disclosure, got: " + result);
         var lines = linesOf(result);
@@ -311,26 +268,13 @@ class ShellToolTest {
         assertFalse(lines.contains("other"), "non-matching line must be excluded, got: " + result);
     }
 
-    // (Task) filter + maxChars both active: filter disclosure AND trim note in the same output
-    @Test
-    void runOsCommand_filterWithMaxChars() {
-        // filter "line" matches all 100 lines; maxChars=20 -> head line 1 + tail line 100 only
-        String result = tool.shellRunCommand(seqCommand(1, 100), tempDir.toString(), null, 20, "line");
-        assertTrue(result.contains("filter: line (regex, showing 2 of 100 lines)"),
-                "expected filter disclosure (2 of 100), got: " + result);
-        assertTrue(result.contains("truncated:"), "expected trim disclosure, got: " + result);
-        var lines = linesOf(result);
-        assertTrue(lines.contains("line 1"), "head must keep line 1, got: " + result);
-        assertTrue(lines.contains("line 100"), "tail must keep line 100, got: " + result);
-        assertFalse(lines.contains("line 50"), "middle line 50 must be dropped, got: " + result);
-    }
 
     @Test
     void runOsCommand_filterInErrorPath() {
         // non-zero exit; the filter is still applied and disclosed
         String os = System.getProperty("os.name").toLowerCase();
         String command = os.contains("win") ? "echo boom & exit 3" : "echo boom; echo done; exit 3";
-        String result = tool.shellRunCommand(command, tempDir.toString(), null, null, "boom");
+        String result = tool.shellRunCommand(command, tempDir.toString(), null, "boom");
         assertTrue(result.contains("filter: boom (regex, showing 1 of 2 lines)"),
                 "expected filter disclosure in error path, got: " + result);
         assertTrue(result.contains("Exit code: 3"), "expected exit code, got: " + result);
@@ -341,15 +285,15 @@ class ShellToolTest {
         String os = System.getProperty("os.name").toLowerCase();
         String command = os.contains("win") ? "cmd /c exit 42" : "exit 42";
 
-        String result = tool.shellRunCommand(command, tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand(command, tempDir.toString(), null, null);
         assertTrue(result.contains("Exit code: 42"), "Expected exit code 42, got: " + result);
     }
 
     // UC-TD-2
     @Test
     void shellRunCommand_reportsDurationAndTime() {
-        String result = tool.shellRunCommand("sleep 2", tempDir.toString(), null, null, null);
-        var last = linesOf(result).get(linesOf(result).size() - 1);
+        String result = tool.shellRunCommand("sleep 2", tempDir.toString(), null, null);
+        var last = linesOf(result).get(0);
         assertTrue(last.matches("\\(\\d+s, \\d{2}:\\d{2}\\)"),
                 "last line should be stats suffix, got: " + last);
         assertTrue(last.contains("2s"), "duration should be measured ~2s, got: " + last);
@@ -358,10 +302,10 @@ class ShellToolTest {
     // UC-TD-2
     @Test
     void shellRunCommand_timeout_reportsMeasuredDurationAndTime() {
-        String result = tool.shellRunCommand("sleep 5", tempDir.toString(), 1, null, null);
+        String result = tool.shellRunCommand("sleep 5", tempDir.toString(), 1, null);
         assertTrue(result.contains("Command timed out after 1s"),
                 "timeout message should carry measured duration, got: " + result);
-        var last = linesOf(result).get(linesOf(result).size() - 1);
+        var last = linesOf(result).get(0);
         assertTrue(last.matches("\\(\\d+s, \\d{2}:\\d{2}\\)"),
                 "last line should be stats suffix, got: " + last);
     }
@@ -369,10 +313,10 @@ class ShellToolTest {
     // UC-TD-2
     @Test
     void shellRunCommand_nonZeroExit_endsWithStats() {
-        String result = tool.shellRunCommand("exit 42", tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand("exit 42", tempDir.toString(), null, null);
         assertTrue(result.contains("Exit code: 42"), "expected exit code, got: " + result);
         var lines = linesOf(result);
-        assertTrue(lines.get(lines.size() - 1).matches("\\(\\d+s, \\d{2}:\\d{2}\\)"),
+        assertTrue(lines.get(0).matches("\\(\\d+s, \\d{2}:\\d{2}\\)"),
                 "last line should be stats suffix, got: " + result);
     }
 
@@ -382,13 +326,13 @@ class ShellToolTest {
         var supplierDir = Files.createDirectories(tempDir.resolve("supplier-dir")).toAbsolutePath().normalize();
         tool.setDefaultWorkingDir(() -> supplierDir);
 
-        var lines = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null, null));
+        var lines = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null));
 
-        assertEquals("cwd=" + supplierDir, lines.get(0),
+        assertEquals("cwd=" + supplierDir, lines.get(1),
                 "first line must disclose the effective dir: " + lines);
         // canonical path: on macOS the temp dir sits behind a /var/folders -> /private/var/folders
         // symlink, and pwd reports the physical path (known-risk R3, Plan §5 fallback)
-        assertEquals(supplierDir.toFile().getCanonicalPath(), lines.get(1),
+        assertEquals(supplierDir.toFile().getCanonicalPath(), lines.get(2),
                 "must execute in the supplier dir, not the process CWD: " + lines);
     }
 
@@ -400,14 +344,14 @@ class ShellToolTest {
         var ref = new AtomicReference<Path>(dirA);
         tool.setDefaultWorkingDir(ref::get);
 
-        var first = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null, null));
-        assertEquals("cwd=" + dirA, first.get(0), "first call must use the supplier's value: " + first);
+        var first = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null));
+        assertEquals("cwd=" + dirA, first.get(1), "first call must use the supplier's value: " + first);
 
         ref.set(dirB);
-        var second = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null, null));
-        assertEquals("cwd=" + dirB, second.get(0),
+        var second = linesOf(tool.shellRunCommand(pwdCommand(), null, null, null));
+        assertEquals("cwd=" + dirB, second.get(1),
                 "supplier must be re-read at call time (no frozen field): " + second);
-        assertEquals(dirB.toFile().getCanonicalPath(), second.get(1),
+        assertEquals(dirB.toFile().getCanonicalPath(), second.get(2),
                 "second call must execute in the new dir (canonical: /var/folders symlink, Plan §5 fallback): " + second);
     }
 
@@ -416,22 +360,22 @@ class ShellToolTest {
     void r3SupplierReturnsNull_fallsBackToProcessCwdWithDisclosure() {
         tool.setDefaultWorkingDir(() -> null);
 
-        var lines = linesOf(tool.shellRunCommand("echo hi", null, null, null, null));
+        var lines = linesOf(tool.shellRunCommand("echo hi", null, null, null));
 
-        assertEquals("cwd=" + Path.of(".").toAbsolutePath().normalize(), lines.get(0),
+        assertEquals("cwd=" + Path.of(".").toAbsolutePath().normalize(), lines.get(1),
                 "null supplier result must fall back to the process CWD (disclosed): " + lines);
-        assertEquals("hi", lines.get(1), "the command must still run: " + lines);
+        assertEquals("hi", lines.get(2), "the command must still run: " + lines);
     }
 
     // R3
     @Test
     void r3NoSupplier_set_keepsCurrentDirAndDisclosesCwd() {
         // no setDefaultWorkingDir call at all — regression guard: "." default + disclosure
-        var lines = linesOf(tool.shellRunCommand("echo hi", null, null, null, null));
+        var lines = linesOf(tool.shellRunCommand("echo hi", null, null, null));
 
-        assertEquals("cwd=" + Path.of(".").toAbsolutePath().normalize(), lines.get(0),
+        assertEquals("cwd=" + Path.of(".").toAbsolutePath().normalize(), lines.get(1),
                 "without a supplier the process CWD must be used and disclosed: " + lines);
-        assertEquals("hi", lines.get(1), "the command must still run: " + lines);
+        assertEquals("hi", lines.get(2), "the command must still run: " + lines);
     }
 
     // R3
@@ -441,11 +385,11 @@ class ShellToolTest {
         var dirB = Files.createDirectories(tempDir.resolve("dir-b")).toAbsolutePath().normalize();
         tool.setDefaultWorkingDir(() -> dirA);
 
-        var lines = linesOf(tool.shellRunCommand(pwdCommand(), dirB.toString(), null, null, null));
+        var lines = linesOf(tool.shellRunCommand(pwdCommand(), dirB.toString(), null, null));
 
-        assertEquals("cwd=" + dirB, lines.get(0),
+        assertEquals("cwd=" + dirB, lines.get(1),
                 "an explicit workingDirectory must win over the supplier: " + lines);
-        assertEquals(dirB.toFile().getCanonicalPath(), lines.get(1),
+        assertEquals(dirB.toFile().getCanonicalPath(), lines.get(2),
                 "must execute in the explicit dir (canonical: /var/folders symlink, Plan §5 fallback): " + lines);
     }
 
@@ -462,14 +406,14 @@ class ShellToolTest {
         });
 
         try (MockedConstruction<ProcessBuilder> pbMock = mockConstruction(ProcessBuilder.class)) {
-            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null);
             assertTrue(pbMock.constructed().isEmpty(), "no ProcessBuilder must be constructed");
             assertTrue(confirmed[0], "confirmation provider must have been called");
             var lines = linesOf(result);
             assertEquals(2, lines.size(), "result must have exactly 2 lines (body + suffix)");
-            assertEquals("Shell command execution denied!", lines.get(0),
+            assertEquals("Shell command execution denied!", lines.get(1),
                     "body must be unchanged denied text: " + result);
-            assertEquals("(2s, 13:32)", lines.get(1),
+            assertEquals("(2s, 13:32)", lines.get(0),
                     "last line must be stats suffix with measured duration, got: " + lines.get(1));
         }
     }
@@ -489,17 +433,17 @@ class ShellToolTest {
                     });
                 })) {
 
-            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null);
             assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
             var built = pbMock.constructed().get(0);
             verify(built).start();
 
             var lines = linesOf(result);
-            assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
+            assertTrue(lines.get(1).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
             assertTrue(result.contains("Error executing command: injected start failure"),
                     "body must contain the error message, got: " + result);
-            assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
-                    "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
+            assertEquals("(2s, 13:32)", lines.get(0),
+                    "last line must be stats suffix with measured duration, got: " + lines.get(0));
             assertSingleStatsSuffix(result);
         }
     }
@@ -524,19 +468,19 @@ class ShellToolTest {
                             });
                 })) {
 
-            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null, null);
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 123, null);
             assertEquals(1, pbMock.constructed().size(), "exactly one ProcessBuilder must be constructed");
             var built = pbMock.constructed().get(0);
             verify(built).start();
 
             var lines = linesOf(result);
-            assertTrue(lines.get(0).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
+            assertTrue(lines.get(1).startsWith("cwd="), "first line must start with cwd=, got: " + lines.get(0));
             assertTrue(result.contains("Command interrupted: injected wait interruption"),
                     "body must contain the interrupt message, got: " + result);
             assertTrue(result.contains("Output so far:"),
                     "body must contain the output so far section, got: " + result);
-            assertEquals("(2s, 13:32)", lines.get(lines.size() - 1),
-                    "last line must be stats suffix with measured duration, got: " + lines.get(lines.size() - 1));
+            assertEquals("(2s, 13:32)", lines.get(0),
+                    "last line must be stats suffix with measured duration, got: " + lines.get(0));
             assertSingleStatsSuffix(result);
 
             assertTrue(Thread.interrupted(), "interrupt flag must be set after the call");
@@ -571,15 +515,15 @@ class ShellToolTest {
                             });
                 })) {
 
-            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 1, null, null);
+            String result = tool.shellRunCommand("echo ignored", tempDir.toString(), 1, null);
             var lines = linesOf(result);
 
             // the timeout line must only count time AFTER execution start (2s), not confirmation (30s)
             assertTrue(result.contains("Command timed out after 2s"),
                     "timeout must measure only execution time (2s), not confirmation delay (30s), got: " + result);
             // the stats suffix must measure the FULL duration (30s confirmation + 2s execution)
-            assertEquals("(32s, 13:32)", lines.get(lines.size() - 1),
-                    "last line must be stats suffix with total duration (32s), got: " + lines.get(lines.size() - 1));
+            assertEquals("(32s, 13:32)", lines.get(0),
+                    "last line must be stats suffix with total duration (32s), got: " + lines.get(0));
             assertSingleStatsSuffix(result);
         }
     }
@@ -591,9 +535,9 @@ class ShellToolTest {
         tool.setClock(new TickingClock(Instant.parse("2026-11-27T13:32:00Z"), ZoneId.of("UTC"), 1_500));
         var monitor = new CapturingMonitor();
         tool.withToolRequest(requestWith(monitor));
-        String result = tool.shellRunCommand("true", tempDir.toString(), null, null, null);
+        String result = tool.shellRunCommand("true", tempDir.toString(), null, null);
         assertTrue(result.contains("cwd="), "result must start with cwd=, got: " + result);
-        var last = linesOf(result).get(linesOf(result).size() - 1);
+        var last = linesOf(result).get(0);
         assertTrue(last.matches("\\(\\d+s, \\d{2}:\\d{2}\\)"),
                 "last line must be stats suffix, got: " + last);
         // the Running line + the Command finished line

@@ -9,7 +9,7 @@ import org.sterl.llmpeon.agent.AiAgentStatusModel.Entry;
 import org.sterl.llmpeon.agent.AiAgentStatusModel.Row;
 import org.sterl.llmpeon.agent.AiAgentStatusModel.State;
 import org.sterl.llmpeon.model.CompactResult;
-import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 
 /**
  * Pure regression for the PO status-widget render model (agenten-status-im-header-mvp-plan.md,
@@ -23,7 +23,7 @@ class AiAgentStatusModelTest {
     }
 
     private static String label(String uiName, long tokens) {
-        return uiName + " (" + StringUtil.toK(tokens) + ")";
+        return uiName + " (" + NumberUtil.formatShort(tokens) + ")";
     }
 
     @Test

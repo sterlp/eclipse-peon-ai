@@ -3,12 +3,63 @@ package org.sterl.llmpeon.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import java.util.Locale;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LlmConfigTest {
+
+    @Test
+    void localeLoadsTrimmedOrAbsent() {
+        var store = new MapLlmConfigStore();
+        assertThat(LlmConfigLoader.load(store).getLocale()).isNull();
+        store.put(LlmConfigKeys.LOCALE, "   ");
+        assertThat(LlmConfigLoader.load(store).getLocale()).isNull();
+        store.put(LlmConfigKeys.LOCALE, " en-US ");
+        assertThat(LlmConfigLoader.load(store).getLocale()).isEqualTo("en-US");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "%%"})
+    void effectiveLocaleFallsBackToDefault(String locale) {
+        assertThat(LlmConfig.builder().locale(locale).build().effectiveLocale()).isEqualTo(Locale.getDefault());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "de-DE"})
+    void effectiveLocaleUsesLanguageTag(String locale) {
+        assertThat(LlmConfig.builder().locale(locale).build().effectiveLocale()).isEqualTo(Locale.forLanguageTag(locale));
+    }
+
+
+    // UC-WEB-19
+    @Test
+    void searxngUrlLoadsTrimmedOrAbsent() {
+        var store = new MapLlmConfigStore();
+        assertThat(LlmConfigLoader.load(store).getSearxngUrl()).isNull();
+        store.put(LlmConfigKeys.SEARXNG_URL, "   ");
+        assertThat(LlmConfigLoader.load(store).getSearxngUrl()).isNull();
+        store.put(LlmConfigKeys.SEARXNG_URL, " http://localhost:8888/ ");
+        assertThat(LlmConfigLoader.load(store).getSearxngUrl()).isEqualTo("http://localhost:8888/");
+    }
+
+
+    // UC-TG-3
+    @Test
+    void defaultLimitFollowsCompactBudget() {
+        assertThat(LlmConfig.builder().autoCompactAfter(80000).build().effectiveMaxToolResultChars()).isEqualTo(60000);
+        assertThat(LlmConfig.builder().autoCompactAfter(16000).build().effectiveMaxToolResultChars()).isEqualTo(25000);
+        assertThat(LlmConfig.builder().autoCompactAfter(80000).maxToolResultChars(5000).build()
+                .effectiveMaxToolResultChars()).isEqualTo(5000);
+        var store = new MapLlmConfigStore();
+        store.put(LlmConfigKeys.MAX_TOOL_RESULT_CHARS, "5000");
+        assertThat(LlmConfigLoader.load(store).effectiveMaxToolResultChars()).isEqualTo(5000);
+    }
+
 
     @Test
     void emptySlotYieldsNullTemperature() {

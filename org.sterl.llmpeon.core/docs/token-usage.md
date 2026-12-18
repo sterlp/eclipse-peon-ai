@@ -60,9 +60,58 @@ The readout is **always visible** (kept simple — no show/hide logic).
 Each `AiAgent` owns its own `TokenStats` (its own `sent`/`received`), so a future UI can break spend
 down per agent. Foundation for [detached agents](#r7--detached-agents-).
 
-### R6 — Search-agent usage line ❌
-When the search sub-agent returns, the status shows how much *it* used: `sent / received /
-result-size`.
+### R6 — Jeder Auftrag an ein Teammitglied endet mit seiner Stats-Zeile ✅ (Paul 2026-12-17)
+
+Gibt ein Teammitglied (Plan, Dev, Review, Search) einen Auftrag zurück, steht am Anfang seines Ergebnisses
+**eine** Stats-Zeile. Dieselbe Zeile erscheint im Chat (Plugin und Fabrik), Jon liest sie im Ergebnis:
+
+`<Agent> done <HH:mm> · <Dauer> · context <belegt> (<n>%) · ↑ <gesendet> (cached <gecacht>) · ↓ <empfangen> · <k> compacts`
+
+**WEIL** wir damit die Modelle der Teammitglieder je Aufgabe vergleichen; die Uhrzeit zeigt, wann der Auftrag
+fertig war.
+
+* Die Zahlen gelten **nur für diesen einen Auftrag**: alle Modell-Aufrufe des Mitglieds von der Übergabe bis zur
+  Rückgabe, inklusive seiner Compacts — auch des Compacts direkt vor dem Auftrag. Nie kumuliert über die Session
+  (die Summe bleibt im Header, R1–R4). Ruft das Mitglied selbst Search auf, zählen dessen Token in seiner Zeile mit
+  (genau einmal); sein `context` bleibt der eigene.
+* `context` = belegter Kontext des Mitglieds bei der Rückgabe, mit Anteil am Fenster. Ist er nur geschätzt
+  (Provider ohne Usage), steht `~` davor (`context ~45k (22%)`); ist kein Fenster bekannt (Budget 0), entfällt
+  `(<n>%)`.
+* Die Dauer misst die Arbeit am Auftrag selbst; ein Compact direkt vor dem Auftrag zählt in Token und Compacts,
+  nicht in die Dauer.
+* `cached` = vom Provider gemeldete Cache-Treffer (`cachedRead`); meldet er keine, entfällt `(cached …)`.
+* `<k> compacts` entfällt bei 0.
+* Zahlen im Format von R4 (`toK`, `M` ab 1 Mio), Dauer wie `CallStats` (`3m 28s`), Uhrzeit = Ende des Auftrags.
+* Scheitert der Auftrag, trägt die Zeile `failed` statt `done`, Zahlen gleich.
+
+#### Dev meldet seinen Auftrag
+
+```gherkin
+Given Dev bekommt um 15:31 einen Auftrag
+  And er schickt dafür 1.200.000 Token, davon 900.000 aus dem Cache, und empfängt 30.000
+  And er compactet dabei zweimal
+  And bei der Rückgabe um 15:34 ist sein Kontext mit 45.000 Token zu 22 % belegt
+When Dev nach 3 Minuten 28 Sekunden an Jon zurückgibt
+Then beginnt das Ergebnis mit "Dev done 15:34 · 3m 28s · context 45k (22%) · ↑ 1,2M (cached 900k) · ↓ 30k · 2 compacts"
+  And der Chat zeigt dieselbe Zeile
+```
+
+#### Zweiter Auftrag zählt von vorn
+
+```gherkin
+Given Plan hat im ersten Auftrag 500.000 Token gesendet
+When Plan einen zweiten Auftrag mit 80.000 gesendeten Token zurückgibt
+Then nennt seine Stats-Zeile "↑ 80k"
+```
+
+#### Provider ohne Cache, ohne Compact
+
+```gherkin
+Given der Provider von Search meldet keine Cache-Treffer
+  And Search compactet nicht
+When Search nach 12 Sekunden zurückgibt
+Then nennt die Stats-Zeile weder "cached" noch "compacts"
+```
 
 ### R7 — Detached agents ❌
 The session totals keep updating while the user switches to a plan/review agent during a running dev

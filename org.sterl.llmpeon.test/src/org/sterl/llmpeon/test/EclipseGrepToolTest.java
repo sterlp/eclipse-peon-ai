@@ -177,23 +177,19 @@ public class EclipseGrepToolTest extends AbstractIntegrationTest {
         hitLines.forEach(l -> assertTrue("hit must contain the query:\n" + l, l.contains("einem text")));
     }
 
-    // BDD-6 (org.sterl.llmpeon.core/docs/output-trim-service.md): minified hit -> 500-char cap on the full rendered line
+    // UC-TG-4b
     @Test
-    public void longLineIsClampedAndDisclosed() {
+    public void longLineIsReturnedUntruncated() {
         // GIVEN one .md file with a single 20013-char line containing the query (minified)
         eclipseWriteFile("grepminified.md", "minifiedline " + "a".repeat(20_000) + "\n");
 
         // WHEN grepping the query with the .md type filter
         String result = tool.eclipseGrepFiles("minifiedline", PeonTestFixture.PROJECT_NAME, ".md");
 
-        // THEN the FULL rendered hit line (path + ":1: " + text) is capped at 500 chars + cut marker
         var hitLines = result.lines().filter(l -> l.contains("grepminified.md:1: ")).toList();
-        assertEquals("exactly one hit line expected:\n" + result, 1, hitLines.size());
-        String hit = hitLines.get(0);
-        assertTrue("cap marker must start at char 500 (line = 500 + marker):\n" + hit,
-                hit.substring(500).matches("…\\(\\+\\d+ chars\\)"));
-        // ... and the clamp is honestly disclosed (family consistency with the disk tool)
-        assertContains(result, "1 line(s) truncated at 500 chars");
+        assertEquals("exactly one hit line expected", 1, hitLines.size());
+        assertEquals("/" + PeonTestFixture.PROJECT_NAME + "/grepminified.md:1: minifiedline "
+                + "a".repeat(20_000), hitLines.get(0));
     }
 
     @Test

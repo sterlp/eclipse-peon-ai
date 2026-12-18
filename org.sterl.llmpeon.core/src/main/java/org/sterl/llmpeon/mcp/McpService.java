@@ -179,6 +179,13 @@ public class McpService implements AutoCloseable {
         return toolToClient.containsKey(toolName);
     }
 
+    public Optional<String> serverOf(String toolName) {
+        var client = toolToClient.get(toolName);
+        if (client == null) return Optional.empty();
+        return clientsByName.entrySet().stream().filter(entry -> entry.getValue() == client)
+                .map(Map.Entry::getKey).findFirst();
+    }
+
     /**
      * Returns the server instructions captured from the initialize result of the named server —
      * empty when the server is unknown or did not provide any.

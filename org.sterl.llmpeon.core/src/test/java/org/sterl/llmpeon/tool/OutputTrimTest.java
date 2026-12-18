@@ -18,7 +18,7 @@ class OutputTrimTest {
         List<String> lines = new ArrayList<>();
         for (int i = 1; i <= 100; i++) lines.add(pad("line " + i, 80));
 
-        Result r = OutputTrim.trim(lines, OutputTrim.DEFAULT_MAX_CHARS);
+        Result r = OutputTrim.trim(lines, 10_000);
 
         assertThat(r.text()).isEqualTo(String.join("\n", lines));
         assertThat(r.truncated()).isFalse();
@@ -61,47 +61,13 @@ class OutputTrimTest {
         assertThat(r.text()).contains("line 18");
         assertThat(r.text()).contains("line 20");
         assertThat(r.text()).doesNotContain("line 10");
-        assertThat(r.text()).contains("truncated: 2000 chars total, 399 shown");
-    }
-
-    // BDD-6 (org.sterl.llmpeon.core/docs/output-trim-service.md)
-    // 500_000 'a' -> line = 'a'x500 + …(+499500 chars), note at end, totalChars=500001, shownChars=516.
-    // Mutation: cap at 2000 (old R-OD-6) -> marker and shownChars differ -> red.
-    @Test
-    void minifiedLineCapped() {
-        Result r = OutputTrim.trim(List.of("a".repeat(500_000)), OutputTrim.DEFAULT_MAX_CHARS);
-
-        assertThat(r.text()).isEqualTo(
-                "a".repeat(500) + "…(+499500 chars)"
-                        + "\n… (truncated: 500001 chars total, 516 shown)");
-        assertThat(r.truncatedLines()).isEqualTo(1);
-        assertThat(r.truncated()).isTrue();
-        assertThat(r.totalChars()).isEqualTo(500_001);
-        assertThat(r.shownChars()).isEqualTo(516);
-        assertThat(r.shownLines()).isEqualTo(1);
-    }
-
-    // BDD-1 component twin (org.sterl.llmpeon.core/docs/output-trim-service.md)
-    // 3M-char line -> bounded result, totalChars=3000001, first 500 'a' kept.
-    // Mutation: no per-line cap -> text ~3M chars -> red.
-    @Test
-    void threeMillionLineBounded() {
-        Result r = OutputTrim.trim(List.of("a".repeat(3_000_000)), OutputTrim.DEFAULT_MAX_CHARS);
-
-        assertThat(r.totalChars()).isEqualTo(3_000_001);
-        assertThat(r.shownChars()).isEqualTo(517);
-        assertThat(r.truncatedLines()).isEqualTo(1);
-        assertThat(r.truncated()).isTrue();
-        assertThat(r.text()).startsWith("a".repeat(500));
-        assertThat(r.text()).contains("…(+2999500 chars)");
-        assertThat(r.text()).contains("truncated: 3000001 chars total, 517 shown");
-        assertThat(r.text().length()).isLessThanOrEqualTo(10_100);
+        assertThat(r.text()).contains("\n…\n");
     }
 
     // Empty input -> empty result, no note; streaming twin reports isEmpty.
     @Test
     void emptyInput() {
-        Result r = OutputTrim.trim(List.of(), OutputTrim.DEFAULT_MAX_CHARS);
+        Result r = OutputTrim.trim(List.of(), 10_000);
 
         assertThat(r.text()).isEmpty();
         assertThat(r.shownLines()).isZero();
@@ -110,7 +76,7 @@ class OutputTrimTest {
         assertThat(r.shownChars()).isZero();
         assertThat(r.truncated()).isFalse();
 
-        OutputTrim.Window window = OutputTrim.window(OutputTrim.DEFAULT_MAX_CHARS);
+        OutputTrim.Window window = OutputTrim.window(10_000);
         assertThat(window.isEmpty()).isTrue();
         assertThat(window.build()).isEqualTo(r);
     }
@@ -131,7 +97,6 @@ class OutputTrimTest {
 
         assertThat(batch).isEqualTo(streaming);
         assertThat(batch.truncated()).isTrue();
-        assertThat(batch.truncatedLines()).isGreaterThan(0);
     }
 
     // Degenerate tiny budget: maxChars=100, 50 lines x 50 chars -> bounded (2 shown) + note.
@@ -149,7 +114,7 @@ class OutputTrimTest {
         assertThat(r.text()).startsWith("line 1");
         assertThat(r.text()).contains("line 50");
         assertThat(r.text()).doesNotContain("line 25");
-        assertThat(r.text()).contains("truncated:");
+        assertThat(r.text()).contains("\n…\n");
     }
 
     private static String pad(String tag, int length) {
