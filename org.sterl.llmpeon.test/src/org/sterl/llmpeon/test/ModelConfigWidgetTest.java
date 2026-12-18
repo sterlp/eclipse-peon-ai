@@ -7,18 +7,17 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.junit.After;
 import org.junit.Before;
@@ -33,13 +32,46 @@ import org.sterl.llmpeon.provider.ThinkSupport;
 /**
  * Workbench-display test for the basic page's {@link ModelConfigWidget}: the widget is a
  * controller that builds its fields directly into the 2-column parent grid, so the helpers look
- * them up in the parent. Display/Shell lifecycle, the Assume-skip and UI-thread access come from
+ * them up by their field caption ({@link SwtUi#controlAfter}) instead of by a child index — a
+ * field added or moved in the grid then fails with its name, not as a shifted position.
+ * Display/Shell lifecycle, the Assume-skip and UI-thread access come from
  * {@link AbstractSwtUiTest}.
+ *
+ * <p>Every field list is provider-bound: the think form and the extra-body gate toggle the same
+ * controls via {@code GridData.exclude} (created once, never disposed), so a gated-off field is
+ * still a child of the grid and shows up in {@link SwtUi#labelTexts} while staying out of
+ * {@link SwtUi#renderedLabelTexts}.</p>
  */
 public class ModelConfigWidgetTest extends AbstractSwtUiTest {
 
     private static final long WAIT_TIMEOUT_MS = 5_000;
     private static final long SETTLE_MS = 2_000;
+
+    // the grid's field captions — the widget's own wording, not a test label
+    private static final String PROVIDER_LABEL = "Provider Type:";
+    private static final String URL_LABEL = "URL (incl. port):";
+    private static final String API_KEY_LABEL = "API Key:";
+    private static final String MODEL_LABEL = "Model:";
+    private static final String THINK_LABEL = "Think (Default):";
+    private static final String THINK_FREE_TEXT_LABEL = "Think (Default, empty = unset):";
+    private static final String TEMPERATURE_LABEL = "Temperature (empty = unset):";
+    private static final String EXTRA_BODY_LABEL = "Extra body (JSON):";
+
+    /** What the grid renders for a toggle provider without extra-body support (Ollama). */
+    private static final List<String> FIELDS_RENDERED_TOGGLE = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL,
+            MODEL_LABEL, THINK_LABEL, TEMPERATURE_LABEL);
+
+    /** The same grid's child captions — plus the created-but-excluded extra body and status line. */
+    private static final List<String> FIELDS_CHILDREN_TOGGLE = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL,
+            MODEL_LABEL, THINK_LABEL, TEMPERATURE_LABEL, EXTRA_BODY_LABEL, SwtUi.EXTRA_BODY_CACHE_HINT, "");
+
+    /** A provider with extra-body support (OpenAI) renders the extra-body field and its cache hint. */
+    private static final List<String> FIELDS_RENDERED_EXTRA_BODY = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL,
+            MODEL_LABEL, THINK_LABEL, TEMPERATURE_LABEL, EXTRA_BODY_LABEL, SwtUi.EXTRA_BODY_CACHE_HINT);
+
+    /** A provider with neither think nor extra-body support (Gemini). */
+    private static final List<String> FIELDS_RENDERED_NONE = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL,
+            MODEL_LABEL, TEMPERATURE_LABEL);
 
     @Before
     public void setUp() {
@@ -59,41 +91,30 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
                 new ModelConfigWidget.ConnectionValues(AiProvider.OLLAMA, "http://127.0.0.1:11434", "secret",
                         "false", "mock-model", null, null)));
 
-        // THEN it shows exactly provider · url · ping · key · model+refresh · think · temperature in
-        // that parent-child order
-        var children = ui(() -> rendered(built.parent()));
-        assertEquals(14, children.length);
-        assertEquals("Provider Type:", ((Label) children[0]).getText());
-        var provider = (Combo) children[1];
-        assertTrue("provider combo must be read-only", (provider.getStyle() & SWT.READ_ONLY) != 0);
-        assertEquals(9, provider.getItemCount());
-        assertEquals("OpenAI (llama.cpp, unsloth, OmniRoute)", provider.getItem(0));
-        assertEquals("URL (incl. port):", ((Label) children[2]).getText());
-        assertTrue(children[3] instanceof Text);
-        assertEquals("Ping", ((Button) children[4]).getText());
-        assertEquals("API Key:", ((Label) children[5]).getText());
-        assertTrue(children[6] instanceof Text);
-        assertEquals("Model:", ((Label) children[7]).getText());
-        var model = (Combo) children[8];
-        assertTrue("model combo must be editable (no SWT.READ_ONLY)", (model.getStyle() & SWT.READ_ONLY) == 0);
-        assertEquals("Refresh", ((Button) children[9]).getText());
-        assertEquals("Think (Default):", ((Label) children[10]).getText());
-        var think = (Combo) children[11];
-        assertArrayEquals(new String[] { "", "true", "false" }, think.getItems());
-        assertEquals("false", think.getText());
-        assertEquals("mock-model", model.getText());
-        assertEquals("Temperature (empty = unset):", ((Label) children[12]).getText());
-        assertTrue(children[13] instanceof Text);
+        // THEN it shows exactly provider · url · ping · key · model+refresh · think · temperature —
+        // the named list is the claim: each field once, in that order
+        assertEquals(FIELDS_RENDERED_TOGGLE, ui(() -> SwtUi.renderedLabelTexts(built.parent())));
+        ui(() -> {
+            var provider = providerCombo(built.parent());
+            assertTrue("provider combo must be read-only", (provider.getStyle() & SWT.READ_ONLY) != 0);
+            assertEquals(9, provider.getItemCount());
+            assertEquals("OpenAI (llama.cpp, unsloth, OmniRoute)", provider.getItem(0));
+            assertEquals("Ping", controlAfter(built.parent(), URL_LABEL, Button.class).getText());
+            assertEquals("Refresh", controlAfter(built.parent(), MODEL_LABEL, Button.class).getText());
+            var model = modelCombo(built.parent());
+            assertTrue("model combo must be editable (no SWT.READ_ONLY)", (model.getStyle() & SWT.READ_ONLY) == 0);
+            assertEquals("mock-model", model.getText());
+            assertArrayEquals(new String[] { "", "true", "false" }, thinkCombo(built.parent()).getItems());
+            assertEquals("false", thinkCombo(built.parent()).getText());
+            return null;
+        });
 
-        // AND the free-string variant exists but is excluded (created once, toggled per form)
-        var all = ui(() -> built.parent().getChildren());
-        assertEquals(19, all.length);
-        assertTrue(all[12] instanceof Text);
-        assertTrue("free-string variant must be excluded", ((GridData) all[12].getLayoutData()).exclude);
-
-        // AND the extra-body field (binding 6) is created but excluded for the NONE provider (live gate, R-DEF-11)
-        assertEquals("Extra body (JSON):", ((Label) all[15]).getText());
-        assertTrue("extra-body label must be excluded for a NONE provider", ((GridData) all[15].getLayoutData()).exclude);
+        // AND the excluded extras are still children of the grid — created once, toggled per form,
+        // never disposed: the extra-body block and the status line sit in the child captions while
+        // the rendered list above stays without them
+        assertEquals(FIELDS_CHILDREN_TOGGLE, ui(() -> SwtUi.labelTexts(built.parent())));
+        assertTrue("the think free-string variant must exist but stay excluded for a toggle provider",
+                ui(() -> SwtUi.isExcluded(thinkText(built.parent()))));
     }
 
     // UC-MCW-7
@@ -137,13 +158,13 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
             return null;
         });
 
-        // THEN the think field is gone entirely (label + combo + text all excluded) and the last
-        // visible value is preserved (hidden ≠ delete, R-DEF-11)
-        assertEquals(12, (int) ui(() -> rendered(built.parent()).length));
-        var noneAll = ui(() -> built.parent().getChildren());
-        assertTrue(((GridData) noneAll[10].getLayoutData()).exclude);
-        assertTrue(((GridData) noneAll[11].getLayoutData()).exclude);
-        assertTrue(((GridData) noneAll[12].getLayoutData()).exclude);
+        // THEN the think field is gone entirely (caption not rendered, combo + text both excluded)
+        // and the last visible value is preserved (hidden ≠ delete, R-DEF-11)
+        assertEquals(FIELDS_RENDERED_NONE, ui(() -> SwtUi.renderedLabelTexts(built.parent())));
+        assertTrue("the think combo must be excluded, not disposed",
+                ui(() -> SwtUi.isExcluded(thinkCombo(built.parent()))));
+        assertTrue("the think text must be excluded, not disposed",
+                ui(() -> SwtUi.isExcluded(thinkText(built.parent()))));
         assertEquals("low", ui(built.widget()::getValues).think());
 
         // WHEN the provider changes back to Ollama, a toggle value is set, then LM Studio again
@@ -179,10 +200,11 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
         });
 
         // THEN the extra-body field is immediately visible (label · multi-text · examples row) without Apply
-        var visible = ui(() -> rendered(built.parent()));
-        assertEquals("Extra body (JSON):", ((Label) visible[14]).getText());
-        assertTrue("extra-body field must be multi-line", (((Text) visible[15]).getStyle() & SWT.MULTI) != 0);
-        assertTrue("examples row must be a composite", visible[16] instanceof Composite);
+        assertEquals(FIELDS_RENDERED_EXTRA_BODY, ui(() -> SwtUi.renderedLabelTexts(built.parent())));
+        assertTrue("extra-body field must be multi-line",
+                ui(() -> (controlAfter(built.parent(), EXTRA_BODY_LABEL, Text.class).getStyle() & SWT.MULTI) != 0));
+        assertFalse("the examples row renders with the field",
+                ui(() -> SwtUi.isExcluded(examplesRow(built.parent()))));
 
         // WHEN a value is typed and the provider changes to Gemini (no extra-body support)
         ui(() -> {
@@ -195,7 +217,7 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
         });
 
         // THEN the field is hidden again but the typed value survives in the values (hidden ≠ delete)
-        assertEquals(12, (int) ui(() -> rendered(built.parent()).length));
+        assertEquals(FIELDS_RENDERED_NONE, ui(() -> SwtUi.renderedLabelTexts(built.parent())));
         assertEquals("{\"a\":1}", ui(built.widget()::getValues).extraBody());
 
         // WHEN the provider changes back to OpenAI
@@ -336,11 +358,11 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
                         "mock-model", null, null)));
 
         // THEN the temperature field sits right after the think field (binding 6) and is rendered
-        // (no provider gate — request-level like think, R-T5). Rendered indices 12/13: the
-        // excluded think free-string text (parent index 12) shifts the rendered order.
-        var children = ui(() -> rendered(built.parent()));
-        assertEquals("Temperature (empty = unset):", ((Label) children[12]).getText());
-        assertTrue(children[13] instanceof Text);
+        // (no provider gate — request-level like think, R-T5): the ordered list names it directly
+        // behind think, and its control is never excluded
+        assertEquals(FIELDS_RENDERED_TOGGLE, ui(() -> SwtUi.renderedLabelTexts(built.parent())));
+        assertFalse("temperature is never provider-gated",
+                ui(() -> SwtUi.isExcluded(temperatureText(built.parent()))));
     }
 
     // UC-DEF-8
@@ -380,72 +402,72 @@ public class ModelConfigWidgetTest extends AbstractSwtUiTest {
 
     /** UI-thread only. The real combo selection trigger: select + Selection event (like a user pick). */
     private static void selectProvider(Composite parent, String label) {
-        var combo = (Combo) parent.getChildren()[1];
+        var combo = providerCombo(parent);
         var idx = combo.indexOf(label);
         if (idx < 0) fail("no provider entry labeled '" + label + "'");
         combo.select(idx);
         combo.notifyListeners(SWT.Selection, null);
     }
 
-    /** UI-thread only. */
-    private static Text urlText(Composite parent) {
-        return (Text) parent.getChildren()[3];
+    /** UI-thread only. The widget's Refresh button (the control after the model combo). */
+    private static void clickRefresh(Composite parent) {
+        controlAfter(parent, MODEL_LABEL, Button.class).notifyListeners(SWT.Selection, null);
     }
 
-    /** UI-thread only. */
+    // the grid's fields, by caption — see the class Javadoc for why not by index
+
+    private static Combo providerCombo(Composite parent) {
+        return controlAfter(parent, PROVIDER_LABEL, Combo.class);
+    }
+
+    private static Text urlText(Composite parent) {
+        return controlAfter(parent, URL_LABEL, Text.class);
+    }
+
     private static Combo modelCombo(Composite parent) {
-        return (Combo) parent.getChildren()[8];
+        return controlAfter(parent, MODEL_LABEL, Combo.class);
     }
 
     /** UI-thread only. The think combo — created once, so its slot is stable (field 5 of the order). */
     private static Combo thinkCombo(Composite parent) {
-        var c = parent.getChildren()[11];
-        if (c instanceof Combo combo) return combo;
-        throw new AssertionError("expected think combo, got " + c.getClass().getSimpleName());
+        return controlAfter(parent, thinkCaption(parent), Combo.class);
     }
 
     /** UI-thread only. The think free-string field — created once, toggled per form. */
     private static Text thinkText(Composite parent) {
-        var c = parent.getChildren()[12];
-        if (c instanceof Text t) return t;
-        throw new AssertionError("expected think text, got " + c.getClass().getSimpleName());
+        return controlAfter(parent, thinkCaption(parent), Text.class);
+    }
+
+    /** The think caption currently in effect — the label text follows the provider's think form. */
+    private static String thinkCaption(Composite parent) {
+        var texts = SwtUi.labelTexts(parent);
+        if (texts.contains(THINK_LABEL)) {
+            return THINK_LABEL;
+        }
+        if (texts.contains(THINK_FREE_TEXT_LABEL)) {
+            return THINK_FREE_TEXT_LABEL;
+        }
+        throw new AssertionError("no think field in " + texts);
     }
 
     /** UI-thread only. The temperature field — created once, always rendered (no provider gate). */
     private static Text temperatureText(Composite parent) {
-        var c = parent.getChildren()[14];
-        if (c instanceof Text t) return t;
-        throw new AssertionError("expected temperature text, got " + c.getClass().getSimpleName());
+        return controlAfter(parent, TEMPERATURE_LABEL, Text.class);
     }
 
     /** UI-thread only. The extra-body field — created once, gated live per provider (R-DEF-11). */
     private static Text extraBodyText(Composite parent) {
-        var c = parent.getChildren()[16];
-        if (c instanceof Text t) return t;
-        throw new AssertionError("expected extra-body text, got " + c.getClass().getSimpleName());
+        return controlAfter(parent, EXTRA_BODY_LABEL, Text.class);
     }
 
-    /** UI-thread only. The rendered children — GridLayout honors only {@code GridData.exclude}. */
-    private static Control[] rendered(Composite parent) {
-        var list = new java.util.ArrayList<Control>();
-        for (var child : parent.getChildren()) {
-            var gd = child.getLayoutData();
-            if (gd == null || !((GridData) gd).exclude) {
-                list.add(child);
-            }
-        }
-        return list.toArray(new Control[0]);
+    /** UI-thread only. The extra-body examples row below the field — created once, gated with it. */
+    private static Composite examplesRow(Composite parent) {
+        return controlAfter(parent, EXTRA_BODY_LABEL, Composite.class);
     }
 
-    /** UI-thread only. */
-    private static void clickRefresh(Composite parent) {
-        for (var child : parent.getChildren()) {
-            if (child instanceof Button b && "Refresh".equals(b.getText())) {
-                b.notifyListeners(SWT.Selection, null);
-                return;
-            }
-        }
-        fail("no refresh button in " + parent);
+    /** UI-thread only. The control belonging to the given field caption. */
+    private static <T extends Control> T controlAfter(Composite parent, String labelText, Class<T> type) {
+        return SwtUi.controlAfter(parent, labelText, type);
     }
 
     private void waitUntil(BooleanSupplier condition, String timeoutMessage) {
