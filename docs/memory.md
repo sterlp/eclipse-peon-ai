@@ -19,11 +19,8 @@
   SWT-Tests laufen jetzt auch im Maven-/CI-Lauf mit (pom `useUIHarness` + `useUIThread` = true,
   R-PI5 in `docs/pipeline.md`): cocoa gemessen grün, GTK beweist erst der CI-Lauf — den Lauf vor dem
   Merge auf dem Branch sehen.
-- CHANGELOG `[2.20.3]` geschnitten und committet. Tag, Merge, Release und die Homepage-Zeile macht
-  Paul (homepage = nur auf Ansage). Seine Hand-Abnahme steht aus: AC2 (minimales Fenster),
-  AC6b (Fokus nach dem Edit-Knopf).
-- Offen aus dem früheren Stand, weiter gültig: `mcp.md` hat kein `idPrefix` (R-MCP6 für den Linter
-  unsichtbar), `VERWAIST UC-TG-4b`, `McpConnectionServiceTest` ohne UC-IDs, Lint-Baseline 44 findings.
+- CHANGELOG `[2.20.3]` geschnitten. Tag, Merge, Release und die Homepage-Zeile macht Paul; seine
+  Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
 
 ## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
@@ -155,6 +152,8 @@
 
 ## Bekannte Lint-Altlasten (Bestand)
 
+- Stand 2026-12-18: 44 findings. Zuwachs der letzten Zyklen: `mcp.md` ohne `idPrefix` (R-MCP6 für den
+  Linter unsichtbar), `VERWAIST UC-TG-4b`, `McpConnectionServiceTest` ohne UC-IDs.
 - Voll-Lint: ~260 `VERWAIST` R-*-Marker (Linter kennt R-Definitionen nicht), `DOPPELT_DEFINIERT`/
   `PRAEFIX_*` in tool-confirmation, default-inheritance/model-config-widget, compact-architektur;
   `UNBELEGT` UC-BAP-1…5, UC-CT-3/5; `UC_OHNE_REGEL` UC-WPV-1…4. Kandidat für einen Lint-Aufräumzyklus.
