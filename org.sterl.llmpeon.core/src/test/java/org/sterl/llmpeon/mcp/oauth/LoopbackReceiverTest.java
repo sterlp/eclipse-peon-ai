@@ -45,6 +45,20 @@ class LoopbackReceiverTest {
             assertThat(result.get()).isEqualTo(new OAuthCallback("expected", "c"));
         }
     }
+    // R-MCP6: state+code are complete; a peer that vanishes before the answer page is written must not fail the login.
+    @Test void respondsBestEffortWhenClientVanishes() throws Exception {
+        try (var receiver = new LoopbackReceiver(0, Duration.ofSeconds(5));
+                var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var result = executor.submit(() -> receiver.receive("s"));
+            try (var socket = new Socket()) {
+                socket.setSoLinger(true, 0); // RST instead of FIN: gone while the answer is written
+                socket.connect(receiver.localAddress());
+                socket.getOutputStream().write("GET /?state=s&code=c HTTP/1.1\r\nHost: localhost\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                socket.getOutputStream().flush();
+            }
+            assertThat(result.get()).isEqualTo(new OAuthCallback("s", "c"));
+        }
+    }
     @Test void timesOut() throws Exception {
         try (var receiver = new LoopbackReceiver(0, Duration.ofMillis(100))) {
             assertThatThrownBy(receiver::receive).isInstanceOf(java.net.SocketTimeoutException.class);

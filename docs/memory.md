@@ -2,7 +2,31 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-18 — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
+## Stand 2026-12-18 — Release 2.20.2 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, gepusht; main nie angefasst)
+
+- Pauls Build-Fehler `McpLoginJobTest.fallbackReceivesCallbackOnFixedPort » Socket Broken pipe` war ein
+  realer Produktions-Fall: `LoopbackReceiver` schrieb die Seite, nachdem der Browser schon weg war.
+  Jon-Entscheidung (⏳ `open-points.md`): Callback mit `state`+`code` = Erfolg, Seite Best-Effort —
+  SOLL `core/docs/mcp.md` R-MCP6, gebaut `e052656f`.
+- Fremd-PR #186 (`641ce4d1`, askUser-Push-Buttons): REJECTED, Nacharbeit `95cee51d`
+  (`UserQuestionResponseWidgetTest`) und `ce723446` (Sentinel `-1` heißt nur „nicht gemessen", die View
+  klemmt selbst; Cap-Tests AC1/AC3/AC4).
+- Acht rote Display-Tests waren Test-Defekte: sie pinnen Kinder-Indizes, ein neues `cacheHint`-Label
+  (`55287726`) warf sie um. Wurzelbehebung `d6f02a86` (`SwtUi.controlAfter` per Caption, benannte
+  Feldlisten, Pauls Freigabe). Edit-Icon aus dem Viewport: `5bd30e40` + `80bc6099` — Budget aus der
+  Scroller-Viewport-Breite, `widthHint` am Antwort-Button; von Jon abgenommen.
+- Gates: Core Surefire 1898/0/0/0 · Plugin-Suite mit Display 530/0/0/0 · Lint 44 findings = Baseline.
+  SWT-Tests laufen jetzt auch im Maven-/CI-Lauf mit (pom `useUIHarness` + `useUIThread` = true,
+  R-PI5 in `docs/pipeline.md`): cocoa gemessen grün, GTK beweist erst der CI-Lauf — den Lauf vor dem
+  Merge auf dem Branch sehen.
+- CHANGELOG: `[2.20.3]` und `[2.20.2]` auf Pauls Wunsch zu EINEM `[2.20.2] - 18.12.2026` zusammengezogen,
+  englisch, Stichpunkte statt Aufsatz (`6537323a`). Tag-Lage: der lokale Tag `2.20.2` zeigt noch auf
+  `14a376fd` und ist NICHT auf origin — vor dem neuen Release lokal löschen (`git tag -d 2.20.2`) und auf
+  den Release-Commit setzen. `2.20.1` (`55287726`) ist auf origin getaggt, hat aber keine eigene
+  CHANGELOG-Sektion mehr — sein Inhalt läuft mit als 2.20.2. Tag, Merge, Release und die Homepage-Zeile
+  macht Paul; seine Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
+
+## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
 - Alle vier Agenten gepingt (Plan/Dev/Review/searchAgent) — alle antworten, keiner hat geschrieben.
   Websuche funktioniert wieder ohne 202: 2 Suchen über searchAgent, belegt langchain4j **1.25.0** /
@@ -61,16 +85,18 @@
 
 - R-OD-9/10 ✅ + Grep-Beschreibung: `8fe9499` · `b090fd2` · `0b85145` · Review-Nacharbeit `775332e`
   (SearchAgent loggt vollen Stack). Gates Surefire 1782/0, Tycho 500/0/68.
-- Skill `test-honesty` fehlt seit `df24845` „moved SKILLs" (08.11.) im Katalog. AGENTS.md und AGENTS-DEV.md
-  verweisen noch darauf. Paul fragen.
+- Skill `test-honesty` (und `component-architecture`) leben seit `df24845` „moved SKILLs" im
+  Config-Raum `~/.peon/skills` — im Repo-Ordner fehlen sie, im Katalog sind sie da.
 - Offen aus dem Smoke-Test → `open-points.md` (AgentsTool-Stack, `eclipseFindResource`-Cap, Redundanz,
   Flake StreamingBridge).
 
 ## Nächste Schritte
 
-1. `story/target-2026-09` mit Paul mergen (Squash) — Doku und Target liegen auf dem Branch;
-   `2.19.1` hat eine CHANGELOG-Sektion, aber noch keinen Tag. CI-Läufe zu `2.19.0`/`2.19.1`
-   beobachten; fällt einer aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).
+1. 2.20.2: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 17 Commits vor `main` (`641ce4d1`), gepusht; CHANGELOG
+   fertig. Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
+   UI-Harness-Tests (R-PI5) — dann den lokalen Tag `2.20.2` löschen und neu setzen, Squash-Merge und
+   Release durch Paul. Der Target-Sprung auf releases/2026-09 ist längst in `main`;
+   `story/target-2026-09` braucht keinen Merge mehr.
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -85,6 +111,20 @@
    [`shell-command-allowlist.md`](../org.sterl.llmpeon.core/docs/shell-command-allowlist.md) 🚧.
 6. Aufgeräumt ist freigeschaltet, aber nicht beauftragt: `PeonAiService.java` 767 Z. und
    `PeonAiServiceTest.java` 2851 Z.
+7. Fallstrick, von mir selbst reingefallen: der Skill-Katalog ist Projekt-ORDNER **und** Config-Raum
+   (`~/.peon/skills`, gepflegt aus `ai-skill-codex`). `test-honesty` und `component-architecture` sind
+   dort, nicht in `.agents/skills` — vor jeder „Skill fehlt"-Aussage `skillList`, nicht `ls`.
+8. Nacharbeit NACH dem 2.20.2-Release (Paul: klein, aber erst nach dem Release; Review-Funde und
+   Messwerte liegen in `peon-plan/review-findings-2026-12-18.md` und
+   `peon-plan/swt-geometry-2026-12-18.md` (zur Sicherung committet, nach der Nacharbeit weg):
+   Frage-Widget — Doc R-UI2 auf eine Zeile statt `SWT.WRAP` (Entscheidung steht aus), Breitenbudget
+   auf `computeSize` statt drei Pixel-Konstanten, Orakel Icon gegen Scrollbar, zwei Tests zusammen,
+   Javadoc-Duplikate → Doc-Verweis, Zeilen-`marginHeight` 5 → 2 und spacing 3 → 1.
+   Leisten — `btnMcp` ein Bild (Status 36 → 31), Header `marginHeight` 0 → 2; Combo-Höhen sind
+   noch nicht gemessen. Shutdown — `AskUserTool.java:61` wartet unbegrenzt, Vorschlag
+   `await(200 ms)`-Schleife, solange die Workbench läuft. Nebenbei — `eclipseRunJavaTests`
+   Schema `userPluginTest` gegen Beschreibung `usePluginTest` (Launch scheitert am String-Boolean);
+   CSS-Selector-Drift `default-styles.css` gegen `TextInputWidget`; Wiki in die Skills migrieren.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
 
@@ -127,6 +167,8 @@
 
 ## Bekannte Lint-Altlasten (Bestand)
 
+- Stand 2026-12-18: 44 findings. Zuwachs der letzten Zyklen: `mcp.md` ohne `idPrefix` (R-MCP6 für den
+  Linter unsichtbar), `VERWAIST UC-TG-4b`, `McpConnectionServiceTest` ohne UC-IDs.
 - Voll-Lint: ~260 `VERWAIST` R-*-Marker (Linter kennt R-Definitionen nicht), `DOPPELT_DEFINIERT`/
   `PRAEFIX_*` in tool-confirmation, default-inheritance/model-config-widget, compact-architektur;
   `UNBELEGT` UC-BAP-1…5, UC-CT-3/5; `UC_OHNE_REGEL` UC-WPV-1…4. Kandidat für einen Lint-Aufräumzyklus.

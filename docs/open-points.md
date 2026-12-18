@@ -3,6 +3,32 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-18 — 2.20.2-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
+
+- ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort** ([`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md)).
+  Der Login gilt, sobald `state` und `code` angekommen sind — ein Browser, der den Tab vorher
+  schließt, darf ihn nicht scheitern lassen. Andere Lesart: der Fehler beim Antworten bricht ihn.
+- ⏳ **SWT-Tests laufen jetzt mit in CI** ([pipeline.md](pipeline.md) R-PI5, `useUIHarness` und
+  `useUIThread` = true). Gemessen ist cocoa; der GTK-Fall zeigt sich erst im CI-Lauf. Fällt er aus,
+  wird nicht per `Assume` kaschiert, sondern gefixt oder hier eingetragen.
+- ❓ **Zwei Fragen zum Loopback-Login** (`mcp.md` R-MCP6). Der Fallback-Port 33418 ist fest: zwei
+  gleichzeitige Fallback-Logins oder eine Entwickler-Instanz auf dem Port geben "Address already in
+  use" — Vorschlag: genau einer gleichzeitig, die Meldung nennt den Port. Und ein Callback mit
+  fremdem `state` bleibt ohne jede Antwort (der Socket wird still geschlossen), der Browser zeigt
+  "Verbindung zurückgesetzt" — bewusst so? Sonst eine knappe Hinweis-Seite.
+- ❓ **Fremd-PRs und der ✅-Maßstab.** PR #186 kam mit eigenen Doc-Regeln und ✅-Markern
+  ("User-Smoke") ohne Test; CHANGELOG und Homepage fehlten. Vorschlag: ein beigesteuerter PR
+  **schlägt** Docs vor (🚧), ✅ erst nach PO-Abnahme plus Test. Die Marker in
+  `user-question-tool-design.md` habe ich bewusst nicht angefasst — Bewertung ist Pauls Entscheidung.
+- ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.2 nicht): die Cap-Formel
+  rechnet über `getParent().getParent()` an der View, während `AIChatView` die andere Hälfte hält —
+  eine Formel an zwei Orten; „flat push button" im Doc gegen natives `SWT.PUSH`; das Doc hat kein
+  `idPrefix`, künftige Tests bleiben für den Linter unsichtbar.
+- ❓ Der Edit-Icon-Test prüft die sichtbare Breite mit derselben Formel, die das Widget benutzt
+  (`UserQuestionResponseWidgetTest` gegen `answerViewportWidth`). Fehlt die Subtraction der
+  Scrollbar, prüfen beide falsch. Unabhängigere Prüffrage: Rechteck des Icon gegen Rechteck der
+  Scrollbar. Kein Release-Blocker, Beweis bleibt der Hand-Smoke.
+
 ## 2026-12-15 — Plugin-Backlog (Paul)
 
 - ❓ **Bug: Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer)** bei `npx -y mcp-searxng`

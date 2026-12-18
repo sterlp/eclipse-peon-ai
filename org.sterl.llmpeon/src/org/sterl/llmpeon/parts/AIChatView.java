@@ -797,8 +797,14 @@ public class AIChatView implements EclipseAiMonitor {
      * R-UI3 fit-based cap source for the question widget: the height the question widget may
      * occupy while the fixed chrome (header, actions bar, status line) stays visible and at
      * least {@value #CHAT_MIN_RESERVE_PX} px of chat viewport remain for the question message.
-     * Evaluated on every layout pass of the widget. {@code -1} (any widget disposed or
-     * unmeasured) makes the widget fall back to its 40% cap.
+     * Evaluated on every layout pass of the widget.
+     *
+     * <p>Sentinel contract: {@code -1} means <em>not measured</em> — view or chrome widget disposed,
+     * chrome not sized yet, client area not sized yet — and lets the widget apply its 40% cap alone.
+     * Every value {@code >= 0} is a real budget, so this method clamps its own result: a window too
+     * small for chrome + reserve yields {@code 0} = collapse the answer area, never a negative number
+     * the widget could read as "no limit" and hand 40% of the view to the answers (R-UI3: text field +
+     * Answer/Cancel stay visible at all times).</p>
      */
     private int answerAreaFitHeight() {
         if (parent == null || parent.isDisposed()) return -1;
@@ -807,7 +813,9 @@ public class AIChatView implements EclipseAiMonitor {
         if (statusLine == null || statusLine.isDisposed()) return -1;
         int chrome = headerBar.getSize().y + actionsBar.getSize().y + statusLine.getSize().y;
         if (chrome <= 0) return -1;
-        return parent.getClientArea().height - chrome - CHAT_MIN_RESERVE_PX;
+        int available = parent.getClientArea().height;
+        if (available <= 0) return -1;
+        return Math.max(0, available - chrome - CHAT_MIN_RESERVE_PX);
     }
 
     private void showQuestion(String question, List<String> answers,

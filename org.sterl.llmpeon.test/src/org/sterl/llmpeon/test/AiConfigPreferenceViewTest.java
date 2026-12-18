@@ -7,7 +7,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +15,6 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
@@ -42,6 +40,13 @@ import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
  * the group's widget in the binding order, OK persists the widget values (incl. the dev
  * think/extra-body slot), and Reload/Ping never touch the store.
  *
+ * <p>The group's grid is addressed by its field captions ({@link SwtUi#controlAfter},
+ * {@link SwtUi#renderedLabelTexts}) — never by a child index or a child count: the caption is what
+ * the user sees, so a field added, removed or moved in the grid is reported by name. The field
+ * lists name what the page shows; provider-gated controls are never disposed (they stay in
+ * {@code getChildren()} with {@code GridData.exclude=true}), which is why every list is tied to
+ * the provider the fixture stores.</p>
+ *
  * <p>No-cross-run-state rule: the fixture is written VOR the page build (the page reads the
  * store at build time) and the original values of the tracked keys are restored in finally. Store
  * reads go through {@link org.osgi.service.prefs.Preferences} — the truth below the
@@ -57,6 +62,24 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
             LlmConfigKeys.AGENT_FIELD_EXTRA_BODY);
     private static final String DEV_TOOLS_KEY = LlmConfigKeys.agentKey(AgentModelConfig.DEV,
             LlmConfigKeys.AGENT_FIELD_TOOLS);
+
+    // the group grid's field captions in binding order — the page's own wording, not a test label
+    private static final String PROVIDER_LABEL = "Provider Type:";
+    private static final String URL_LABEL = "URL (incl. port):";
+    private static final String API_KEY_LABEL = "API Key:";
+    private static final String MODEL_LABEL = "Model:";
+    private static final String THINK_LABEL = "Think (Default):";
+    private static final String TEMPERATURE_LABEL = "Temperature (empty = unset):";
+    private static final String EXTRA_BODY_LABEL = "Extra body (JSON):";
+    private static final String TOOLS_LABEL = "Tools (CSV, empty = all):";
+
+    /** The rendered grid for the Ollama fixture — extra body and its cache hint are provider-gated off. */
+    private static final List<String> FIELDS_OLLAMA = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL, MODEL_LABEL,
+            THINK_LABEL, TEMPERATURE_LABEL, TOOLS_LABEL);
+
+    /** The rendered grid once the provider carries extra body: field, examples row and hint join it. */
+    private static final List<String> FIELDS_EXTRA_BODY = List.of(PROVIDER_LABEL, URL_LABEL, API_KEY_LABEL,
+            MODEL_LABEL, THINK_LABEL, TEMPERATURE_LABEL, EXTRA_BODY_LABEL, SwtUi.EXTRA_BODY_CACHE_HINT, TOOLS_LABEL);
 
     private static final List<String> KEYS = List.of(PeonConstants.PREF_PROVIDER_TYPE, PeonConstants.PREF_URL,
             PeonConstants.PREF_API_KEY, PeonConstants.PREF_MODEL, THINK_KEY, TEMPERATURE_KEY, EXTRA_BODY_KEY,
@@ -113,42 +136,35 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         var parent = ui(() -> fieldEditorParent(page));
 
         // THEN the connection fields sit in the "Default for all agents" group in the binding order
-        // 1-5 (+ Ping) — the group's grid holds the widget + the dev tools field (no loose
-        // connection field editors)
-        var rendered = ui(() -> rendered(parent));
-        assertEquals(17, rendered.length);
-        assertEquals("Provider Type:", ((Label) rendered[0]).getText());
-        var provider = (Combo) rendered[1];
-        assertTrue("provider combo must be read-only", (provider.getStyle() & SWT.READ_ONLY) != 0);
-        assertEquals(9, provider.getItemCount());
-        assertEquals("URL (incl. port):", ((Label) rendered[2]).getText());
-        assertEquals("Ping", ((Button) rendered[4]).getText());
-        assertEquals("API Key:", ((Label) rendered[5]).getText());
-        assertEquals("Model:", ((Label) rendered[7]).getText());
-        assertEquals("fixture-model", ((Combo) rendered[8]).getText());
-        assertEquals("Refresh", ((Button) rendered[9]).getText());
-        assertEquals("Think (Default):", ((Label) rendered[10]).getText());
-        assertArrayEquals(new String[] { "", "true", "false" }, ((Combo) rendered[11]).getItems());
-        // the exact rendered count + indices above also rule out loose connection field editors
-        // (any extra editor would add children and shift the order)
+        // — the named list is the whole claim: every field once, in this order, nothing extra
+        // (a loose connection field editor in this grid would add a caption here)
+        assertEquals(FIELDS_OLLAMA, ui(() -> SwtUi.renderedLabelTexts(parent)));
+        ui(() -> {
+            var provider = providerCombo(parent);
+            assertTrue("provider combo must be read-only", (provider.getStyle() & SWT.READ_ONLY) != 0);
+            assertEquals(9, provider.getItemCount());
+            assertEquals("Ping", controlAfter(parent, URL_LABEL, Button.class).getText());
+            assertEquals("fixture-model", modelCombo(parent).getText());
+            assertEquals("Refresh", controlAfter(parent, MODEL_LABEL, Button.class).getText());
+            assertArrayEquals(new String[] { "", "true", "false" }, thinkCombo(parent).getItems());
+            return null;
+        });
 
         // WHEN the widget values change (provider → OpenAI, url/key/model typed, think selected) and OK is pressed
         ui(() -> {
             selectProvider(parent, "OpenAI (llama.cpp, unsloth, OmniRoute)");
-            ((Text) parent.getChildren()[3]).setText("http://127.0.0.1:9/v1");
-            ((Text) parent.getChildren()[6]).setText("sk-test-123");
-            ((Combo) parent.getChildren()[8]).setText("gpt-4o");
-            var think = (Combo) parent.getChildren()[11];
+            urlText(parent).setText("http://127.0.0.1:9/v1");
+            apiKeyText(parent).setText("sk-test-123");
+            modelCombo(parent).setText("gpt-4o");
+            var think = thinkCombo(parent);
             think.select(think.indexOf("low"));
             return null;
         });
 
-        // AND the binding field order survives the provider switch (think stays field 5, not reordered
-        // to the page end) and the extra body (binding 7) appears live for the supporting provider
-        var afterSwitch = ui(() -> rendered(parent));
-        assertEquals(20, afterSwitch.length);
-        assertEquals("Think (Default):", ((Label) afterSwitch[10]).getText());
-        assertTrue(afterSwitch[11] instanceof Combo);
+        // AND the binding field order survives the provider switch — think stays between model and
+        // temperature instead of moving to the page end — and the extra body appears live for the
+        // supporting provider
+        assertEquals(FIELDS_EXTRA_BODY, ui(() -> SwtUi.renderedLabelTexts(parent)));
 
         ui(page::performOk);
 
@@ -173,7 +189,7 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         // reported to the PO — not fixed in this increment)
         ui(() -> {
             temperatureText(parent).setText("0.7");
-            ((Text) parent.getChildren()[6]).setText("sk-test-123");
+            apiKeyText(parent).setText("sk-test-123");
             return null;
         });
         ui(page::performOk);
@@ -192,9 +208,9 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         // empty = unset: both keys must be removed (not null-put — JFace's setValue(name, null)
         // NPEd on the empty key and left a partial save), and the save must run to completion
         ui(() -> {
-            ((Text) parent.getChildren()[3]).setText("");
-            ((Text) parent.getChildren()[6]).setText("");
-            var think = (Combo) parent.getChildren()[11];
+            urlText(parent).setText("");
+            apiKeyText(parent).setText("");
+            var think = thinkCombo(parent);
             think.select(think.indexOf("true"));
             temperatureText(parent).setText("0.7");
             return null;
@@ -235,24 +251,14 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         var page = ui(() -> buildPage());
         var parent = ui(() -> fieldEditorParent(page));
 
-        // THEN the "Default for all agents" group exists, the widget builds into its grid, and the
-        // group carries the full dev slot in the binding order (extra body is binding 7, visible
-        // for the supporting provider)
+        // THEN the widget builds into the group's grid, and that grid shows the full dev slot as
+        // named fields in binding order — extra body visible for the supporting provider, its
+        // cache hint a grid Label like every other caption
         var group = (Group) ui(() -> findControl(page.getControl(),
                 c -> c instanceof Group g && "Default for all agents".equals(g.getText())));
         assertNotNull("Default for all agents group not found", group);
         assertEquals("the widget builds into the group's grid", parent, group.getChildren()[0]);
-        var rendered = ui(() -> rendered(parent));
-        assertEquals(20, rendered.length);
-        var labels = new ArrayList<String>();
-        for (var c : rendered) {
-            if (c instanceof Label l) {
-                labels.add(l.getText());
-            }
-        }
-        assertEquals(List.of("Provider Type:", "URL (incl. port):", "API Key:", "Model:",
-                "Think (Default):", "Temperature (empty = unset):", "Extra body (JSON):",
-                "Tools (CSV, empty = all):"), labels);
+        assertEquals(FIELDS_EXTRA_BODY, ui(() -> SwtUi.renderedLabelTexts(parent)));
     }
 
     // UC-ATC-1
@@ -332,9 +338,7 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         var parent = ui(() -> fieldEditorParent(page));
 
         // THEN the dev tools field has a preview button next to it
-        var button = ui(() -> findPreviewButton(parent));
-        assertNotNull("the dev tools field carries the preview button", button);
-        assertEquals("Preview active tools…", button.getText());
+        assertEquals("Preview active tools…", ui(() -> controlAfter(parent, TOOLS_LABEL, Button.class)).getText());
     }
 
     // UC-DEF-9
@@ -388,7 +392,7 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         var parent = ui(() -> fieldEditorParent(page));
         ui(() -> {
             selectProvider(parent, "OpenAI (llama.cpp, unsloth, OmniRoute)");
-            ((Text) parent.getChildren()[3]).setText(mockLlmServer.getUrl());
+            urlText(parent).setText(mockLlmServer.getUrl());
             return null;
         });
 
@@ -415,7 +419,7 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         var parent = ui(() -> fieldEditorParent(page));
         ui(() -> {
             selectProvider(parent, "OpenAI (llama.cpp, unsloth, OmniRoute)");
-            ((Text) parent.getChildren()[3]).setText(mockLlmServer.getUrl());
+            urlText(parent).setText(mockLlmServer.getUrl());
             return null;
         });
         ui(() -> {
@@ -451,7 +455,7 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
     /** UI-thread only. The 2-column grid the field editors (and the widget) build into. */
     private static Composite fieldEditorParent(AiConfigPreferenceView page) {
         var providerLabel = findControl(page.getControl(),
-                c -> c instanceof Label l && "Provider Type:".equals(l.getText()));
+                c -> c instanceof Label l && PROVIDER_LABEL.equals(l.getText()));
         assertNotNull("provider label not found under the page control", providerLabel);
         return providerLabel.getParent();
     }
@@ -471,21 +475,9 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         return null;
     }
 
-    /** UI-thread only. The rendered children — GridLayout honors only {@code GridData.exclude}. */
-    private static Control[] rendered(Composite parent) {
-        var list = new ArrayList<Control>();
-        for (var child : parent.getChildren()) {
-            var gd = child.getLayoutData();
-            if (gd == null || !((GridData) gd).exclude) {
-                list.add(child);
-            }
-        }
-        return list.toArray(new Control[0]);
-    }
-
     /** UI-thread only. The real combo selection trigger: select + Selection event (like a user pick). */
     private static void selectProvider(Composite parent, String label) {
-        var combo = (Combo) parent.getChildren()[1];
+        var combo = providerCombo(parent);
         var idx = combo.indexOf(label);
         if (idx < 0) {
             throw new AssertionError("no provider entry labeled '" + label + "'");
@@ -494,34 +486,47 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         combo.notifyListeners(SWT.Selection, null);
     }
 
+    /** UI-thread only. The widget's Refresh button (the control after the model combo). */
+    private static void clickRefresh(Composite parent) {
+        controlAfter(parent, MODEL_LABEL, Button.class).notifyListeners(SWT.Selection, null);
+    }
+
+    // the group grid's fields, by caption — see the class Javadoc for why not by index
+
+    private static Combo providerCombo(Composite parent) {
+        return controlAfter(parent, PROVIDER_LABEL, Combo.class);
+    }
+
+    private static Text urlText(Composite parent) {
+        return controlAfter(parent, URL_LABEL, Text.class);
+    }
+
+    private static Text apiKeyText(Composite parent) {
+        return controlAfter(parent, API_KEY_LABEL, Text.class);
+    }
+
     /** UI-thread only. The widget's model combo (slot 4 of the binding order). */
     private static Combo modelCombo(Composite parent) {
-        return (Combo) parent.getChildren()[8];
+        return controlAfter(parent, MODEL_LABEL, Combo.class);
+    }
+
+    private static Combo thinkCombo(Composite parent) {
+        return controlAfter(parent, THINK_LABEL, Combo.class);
     }
 
     /** UI-thread only. The widget's temperature field (binding 6 of the order). */
     private static Text temperatureText(Composite parent) {
-        return (Text) parent.getChildren()[14];
+        return controlAfter(parent, TEMPERATURE_LABEL, Text.class);
     }
 
     /** UI-thread only. The widget's extra-body field (binding 7 of the order). */
     private static Text extraBodyText(Composite parent) {
-        return (Text) parent.getChildren()[16];
+        return controlAfter(parent, EXTRA_BODY_LABEL, Text.class);
     }
 
     /** UI-thread only. The dev tools field (last binding of the group's grid, after the extra body). */
     private static Text toolsText(Composite parent) {
-        return (Text) parent.getChildren()[20];
-    }
-
-    /** UI-thread only. The "Preview active tools…" button in the given parent grid. */
-    private static Button findPreviewButton(Composite parent) {
-        for (var child : parent.getChildren()) {
-            if (child instanceof Button b && "Preview active tools…".equals(b.getText())) {
-                return b;
-            }
-        }
-        return null;
+        return controlAfter(parent, TOOLS_LABEL, Text.class);
     }
 
     /** UI-thread only. */
@@ -529,15 +534,9 @@ public class AiConfigPreferenceViewTest extends AbstractSwtUiTest {
         return modelCombo(parent).getItems();
     }
 
-    /** UI-thread only. */
-    private static void clickRefresh(Composite parent) {
-        for (var child : parent.getChildren()) {
-            if (child instanceof Button b && "Refresh".equals(b.getText())) {
-                b.notifyListeners(SWT.Selection, null);
-                return;
-            }
-        }
-        throw new AssertionError("no refresh button in " + parent);
+    /** UI-thread only. The control belonging to the given field caption. */
+    private static <T extends Control> T controlAfter(Composite parent, String labelText, Class<T> type) {
+        return SwtUi.controlAfter(parent, labelText, type);
     }
 
     private void waitUntil(BooleanSupplier condition, String timeoutMessage) {
