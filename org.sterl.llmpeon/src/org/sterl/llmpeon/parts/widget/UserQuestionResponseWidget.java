@@ -174,8 +174,10 @@ public class UserQuestionResponseWidget extends Composite {
     /**
      * R-UI3: sets the source for the fit-based answer-area limit - the height the widget may
      * occupy so the view's fixed chrome stays visible and the input row never gets cut off.
-     * The supplier is evaluated on every layout pass and must not throw; values {@code <= 0}
-     * fall back to the 40% cap. Optional; may be set once before the first {@link #showQuestion}.
+     * The supplier is evaluated on every layout pass and must not throw; it follows the sentinel
+     * protocol of {@code AIChatView#answerAreaFitHeight()}: {@code -1} = not measured, apply the 40%
+     * cap alone, every value {@code >= 0} = a real budget, {@code 0} collapsing the answer area.
+     * Optional; may be set once before the first {@link #showQuestion}.
      */
     public void setMaxHeightSupplier(IntSupplier maxHeightSupplier) {
         this.maxHeightSupplier = maxHeightSupplier;
@@ -310,8 +312,9 @@ public class UserQuestionResponseWidget extends Composite {
      * The fit limit (from {@link #setMaxHeightSupplier}) is what keeps the input row visible
      * on small windows: when the space is too small the answer area collapses (0 px) and the
      * text field + Answer/Cancel stay usable; the answers come back on enlarging the window.
-     * Without a usable supplier value the 40% fraction applies alone. A widget that is not
-     * yet measured (no grandparent size) gets 0; the next resize event corrects it.
+     * Only an unmeasured fit limit ({@code -1}) lets the 40% fraction apply alone — a measured
+     * budget of {@code 0} collapses the area instead. A widget that is not yet measured (no
+     * grandparent size) gets 0; the next resize event corrects it.
      */
     private int capHeight() {
         if (isDisposed()) return 0;
@@ -328,11 +331,13 @@ public class UserQuestionResponseWidget extends Composite {
         return Math.max(0, Math.min(gpCap, fit - ownFixed));
     }
 
-    /** The supplier's fit limit, normalized: {@code <= 0} means "no limit" (-1). */
+    /**
+     * The view's fit budget, passed through uninterpreted. Only {@code -1} means "not measured"
+     * (see {@code AIChatView#answerAreaFitHeight()}) and leaves the 40% cap alone; {@code 0} is a hard
+     * limit — measured, no space — and collapses the answer area.
+     */
     private int fitLimit() {
-        if (maxHeightSupplier == null) return -1;
-        int fit = maxHeightSupplier.getAsInt();
-        return fit > 0 ? fit : -1;
+        return maxHeightSupplier == null ? -1 : maxHeightSupplier.getAsInt();
     }
 
     /**

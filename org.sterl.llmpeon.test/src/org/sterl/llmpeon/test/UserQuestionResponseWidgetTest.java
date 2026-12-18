@@ -1,6 +1,8 @@
 package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -10,6 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
@@ -30,6 +35,9 @@ import org.sterl.llmpeon.parts.widget.UserQuestionResponseWidget;
  * answer, once; the edit button moves the <b>full</b> answer into the text field with the caret at
  * its end and submits nothing; answers longer than three lines are truncated with an ellipsis and
  * keep the full text in their tooltip, while the edit button's tooltip stays "Edit answer".
+ * The height cap of the answer area is covered as well: a measured budget of {@code 0} collapses it
+ * while the input row stays, an unmeasured one ({@code -1}) leaves the 40% fraction in charge, and a
+ * purely vertical shrink lowers it.
  *
  * <p>The answer buttons are looked up by their position inside the answer row, never by tooltip —
  * the tooltip is itself part of the contract under test. Programmatic {@code notifyListeners}
@@ -186,6 +194,91 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
         }
     }
 
+    // R-UI3
+    @Test
+    public void answerAreaCollapsesWhenFitIsZero() {
+        var submitted = new ArrayList<String>();
+        var answers = twelveAnswers();
+
+        // GIVEN the view measured its answer budget as 0 px — window too small for chrome + reserve
+        var fixture = ui(() -> showQuestion(answers, submitted::add, () -> {}, () -> 0));
+        try {
+            assertViewHeight(fixture, 500);
+            int needed = ui(() -> scroller(fixture.widget()).getMinHeight());
+            int hint = ui(() -> heightHint(fixture.widget()));
+
+            // THEN the answer area collapses instead of claiming 40% of the view (R-UI3)
+            assertTrue("fixture: the answers must need more than the 40% cap, got " + needed, needed > 200);
+            assertEquals("a measured budget of 0 must collapse the answer area, not apply the 40% cap",
+                    0, hint);
+            // AND the input row stays in place — text field + Answer/Cancel remain usable (R-UI3)
+            ui(() -> {
+                var input = inputRow(fixture.widget());
+                assertFalse("the collapse must not dispose the input row", input.isDisposed());
+                assertNotNull("the text field must stay in the input row", find(input, StyledText.class));
+                assertNotNull("the Answer button must stay in the input row", buttonLabeled(input, "Answer"));
+                assertNotNull("the Cancel button must stay in the input row", buttonLabeled(input, "Cancel"));
+                return null;
+            });
+            assertTrue("collapsing the answer area must not submit anything", submitted.isEmpty());
+        } finally {
+            ui(() -> dispose(fixture));
+        }
+    }
+
+    // R-UI3
+    @Test
+    public void answerAreaCapsAtFortyPercentWhenFitUnknown() {
+        var submitted = new ArrayList<String>();
+        var answers = twelveAnswers();
+
+        // GIVEN the view could not measure its chrome yet — the sentinel for "not measured"
+        var fixture = ui(() -> showQuestion(answers, submitted::add, () -> {}, () -> -1));
+        try {
+            assertViewHeight(fixture, 500);
+            int needed = ui(() -> scroller(fixture.widget()).getMinHeight());
+            int hint = ui(() -> heightHint(fixture.widget()));
+
+            // THEN the 40% fraction caps the answers on its own: inside (0, 40% of 500 px]
+            assertTrue("fixture: the answers must need more than the cap, got " + needed, needed > 200);
+            assertTrue("an unmeasured fit budget must leave it at the 40% cap, got " + hint,
+                    hint > 0 && hint <= 200);
+        } finally {
+            ui(() -> dispose(fixture));
+        }
+    }
+
+    // R-UI3
+    @Test
+    public void verticalShrinkLowersTheAnswerCap() {
+        var submitted = new ArrayList<String>();
+        var answers = twelveAnswers();
+
+        // GIVEN a generous fit budget, so the 40% fraction is what caps the answers at 500 px
+        var fixture = ui(() -> showQuestion(answers, submitted::add, () -> {}, () -> 100_000));
+        try {
+            assertViewHeight(fixture, 500);
+            int first = ui(() -> heightHint(fixture.widget()));
+            assertTrue("fixture: the cap must be active at 500 px height, got " + first, first > 0);
+
+            // WHEN the window shrinks vertically only — the widget's own width and bounds stay
+            ui(() -> {
+                fixture.gp().setSize(600, 300);
+                fixture.gp().notifyListeners(SWT.Resize, new Event());
+                return null;
+            });
+            int second = ui(() -> heightHint(fixture.widget()));
+
+            // THEN the cap follows the new view height instead of keeping the grown answer area
+            assertViewHeight(fixture, 300);
+            assertTrue("a vertical shrink must lower the answer cap: " + first + " -> " + second,
+                    second < first);
+            assertTrue("the cap must stay under 40% of the new 300 px height, got " + second, second <= 120);
+        } finally {
+            ui(() -> dispose(fixture));
+        }
+    }
+
     // --- helpers ---
 
     /** The widget plus its grandparent — the grandparent is the size reference of the cap (R-UI3). */
@@ -199,6 +292,15 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
      * {@code AIChatView} — view composite (gp) → inputBlock → question widget — and shows the answers.
      */
     private Fixture showQuestion(List<String> answers, Consumer<String> onAnswer, Runnable onSubmitDone) {
+        return showQuestion(answers, onAnswer, onSubmitDone, null);
+    }
+
+    /**
+     * UI-thread only (call inside {@code ui(...)}), as above, with the view's fit budget
+     * ({@code -1} = not measured, {@code 0} = no space) wired in before the first show.
+     */
+    private Fixture showQuestion(List<String> answers, Consumer<String> onAnswer, Runnable onSubmitDone,
+            IntSupplier maxHeightSource) {
         var gp = new Composite(shell, SWT.NONE);
         gp.setLayout(new FillLayout());
         gp.setSize(600, 500);
@@ -211,6 +313,7 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
 
         var widget = new UserQuestionResponseWidget(inputBlock, SWT.NONE, onSubmitDone);
         widget.setLayoutData(new GridData(SWT.FILL, SWT.BOTTOM, true, false));
+        if (maxHeightSource != null) widget.setMaxHeightSupplier(maxHeightSource);
         gp.layout(true, true);
         widget.showQuestion(answers, onAnswer);
         return new Fixture(gp, widget);
@@ -276,14 +379,54 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
 
     /** UI-thread only. Depth-first lookup. */
     private static <T> T find(Composite parent, Class<T> type) {
+        return find(parent, type, any -> true);
+    }
+
+    /** UI-thread only. Depth-first lookup of the first control of {@code type} that {@code accept} takes. */
+    private static <T> T find(Composite parent, Class<T> type, Predicate<T> accept) {
         for (Control child : parent.getChildren()) {
-            if (type.isInstance(child)) return type.cast(child);
+            if (type.isInstance(child) && accept.test(type.cast(child))) return type.cast(child);
             if (child instanceof Composite nested) {
-                T found = find(nested, type);
+                T found = find(nested, type, accept);
                 if (found != null) return found;
             }
         }
         return null;
+    }
+
+    /** UI-thread only. The scroller's layout cap — what the layout manager actually honours (R-UI3). */
+    private static int heightHint(UserQuestionResponseWidget widget) {
+        return ((GridData) scroller(widget).getLayoutData()).heightHint;
+    }
+
+    /**
+     * UI-thread only (call inside {@code ui(...)}). Cap assertions are worthless on a fixture the
+     * layout never measured, so every cap test pins the view height it assumes before it reads a hint.
+     */
+    private static void assertViewHeight(Fixture fixture, int expected) {
+        int measured = fixture.gp().getClientArea().height;
+        assertEquals("fixture: the view composite must be measured at " + expected + " px, got " + measured,
+                expected, measured);
+    }
+
+    /** Twelve three-line answers: their content height exceeds every cap these tests use. */
+    private static List<String> twelveAnswers() {
+        return IntStream.rangeClosed(1, 12).mapToObj(i -> "answer " + i + "\nbravo\ncharlie").toList();
+    }
+
+    /** UI-thread only. The widget's non-scrolling child: text field + Answer/Cancel (R-UI3). */
+    private static Composite inputRow(UserQuestionResponseWidget widget) {
+        for (Control child : widget.getChildren()) {
+            if (child instanceof Composite composite && !(child instanceof ScrolledComposite)) {
+                return composite;
+            }
+        }
+        throw new AssertionError("no input row in " + widget);
+    }
+
+    /** UI-thread only. Labels of the fixed buttons are not part of the contract, so looking them up is safe. */
+    private static Button buttonLabeled(Composite parent, String label) {
+        return find(parent, Button.class, button -> label.equals(button.getText()));
     }
 
     private static int lineCount(String text) {
