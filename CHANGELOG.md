@@ -5,7 +5,29 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
-## [2.20.1] - 18.12.2026
+## [2.20.3] - 18.12.2026
+
+### Added
+
+- **An answer to `askUser` is one click away.** The predefined answers are push buttons now instead of a radio
+  list: clicking one submits that answer directly, no separate submit click. Beside every answer a small edit
+  button copies the **full** answer into the text field with the caret at its end, so a choice can be refined
+  before it is sent. Long answers are shown on at most three lines with `…` and keep the whole text in their
+  tooltip; the answer area is capped (40 % of the view, less when the window is tight) and scrolls, so the text
+  field, **Answer** and **Cancel** stay reachable — on a very small window the answers collapse and free text
+  still works. ([docs](org.sterl.llmpeon/docs/user-question-tool-design.md))
+
+### Fixed
+
+- **An MCP login no longer fails because the browser was faster.** If the browser tab closes before the
+  "Login complete" page is read, the received callback still counts: the token is fetched and the server
+  connects instead of reporting a failed login (R-MCP6).
+  ([docs](org.sterl.llmpeon.core/docs/mcp.md))
+- **A small window no longer loses the input row.** On a window too small for the question widget's answers,
+  the answer area collapses to nothing instead of taking 40 % of the view and pushing the text field and
+  **Answer**/**Cancel** out of sight (R-UI3).
+
+## [2.20.2] - 18.12.2026
 
 ### Added
 

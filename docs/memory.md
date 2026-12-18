@@ -2,7 +2,32 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-18 — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
+## Stand 2026-12-18 — 2.20.3 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, nicht gepusht)
+
+- Pauls Build-Fehler `McpLoginJobTest.fallbackReceivesCallbackOnFixedPort » Socket Broken pipe` war ein
+  realer Produktions-Fall, kein Test-Deff: `LoopbackReceiver` schrieb die Bestätigungsseite, nachdem der
+  Browser schon weg war. Entscheidung von Jon (⏳ in `open-points.md`): Callback mit `state`+`code` =
+  Erfolg, Antwortseite Best-Effort. SOLL in `core/docs/mcp.md` R-MCP6, gebaut in `e052656f`
+  (Core-Vertragstest `respondsBestEffortWhenClientVanishes`, Mutation 3× rot ohne / 3× grün mit Fix).
+- Fremd-PR #186 (`641ce4d1`, askUser-Push-Buttons) von Da Dok reviewed: **REJECTED**. Nacharbeit auf dem
+  Branch: `95cee51d` (neue `UserQuestionResponseWidgetTest`, 4 Methoden, alle Mutationen getötet) und
+  `ce723446` (Sentinel-Fix: ein Wert für zwei Bedeutungen — View klemmt jetzt selbst auf `>= 0`,
+  `fitLimit()` reicht durch; Cap-Tests AC1/AC3/AC4; AC1 reproduziert den alten Bug mit `200` statt `0`).
+  Hand-Abnahme steht aus: AC2 (echt kleines Fenster) und AC6b (Fokus nach dem Edit-Knopf).
+- Gate-Lage: Core-Surefire 1898/0/0/0 · Plugin-Suite mit Display 529/0 skipped/8 Failures — die 8 sind
+  **vorbestehend** (`AiConfigPreferenceViewTest` 5, `AiAdvancedPreferenceViewTest` 2, `ModelConfigWidgetTest`
+  1, Index-Pins seit `14a376fd`), im Headless-Lauf per `Assume` übersprungen → CI sieht sie nie. Paul
+  entscheidet, ob das vor oder nach 2.20.3 gemacht wird (`open-points.md`).
+- PDE-Falle neu gemessen und im Skill `peon-build-test`: Launch mit 0 Tests + nur
+  "WARNING: Using incubator modules" = modaler "Workspace version"-Dialog, weil der Runtime-Workspace
+  von Platform 4.38 stammte und die Target-Platform 4.41 liefert. Backup liegt unter
+  `~/eclipse-workspace/.metadata/peon-test-ws.bak-20261218` (kann weg). **Nicht** der Trust-Dialog.
+- CHANGELOG `[2.20.3]` ist von Jon vorgeschlagen, aber ungecommittet — Tag, Merge und Release macht Paul.
+  Homepage-Zeile für die neue askUser-Interaktion ist nur vorbereitet (homepage = nur auf Ansage).
+- Offen aus dem früheren Stand, weiter gültig: `mcp.md` hat kein `idPrefix` (R-MCP6 für den Linter
+  unsichtbar), `VERWAIST UC-TG-4b`, `McpConnectionServiceTest` ohne UC-IDs, Lint-Baseline 44 findings.
+
+## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
 - Alle vier Agenten gepingt (Plan/Dev/Review/searchAgent) — alle antworten, keiner hat geschrieben.
   Websuche funktioniert wieder ohne 202: 2 Suchen über searchAgent, belegt langchain4j **1.25.0** /

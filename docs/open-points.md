@@ -3,6 +3,42 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-18 — 2.20.3-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
+
+- ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort.** Jon hat entschieden, dass der Login gilt, sobald
+  `state` und `code` angekommen sind — ein Browser, der den Tab vorher schließt, darf ihn nicht
+  scheitern lassen. Festgeschrieben in
+  [`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md) ("Der Browser ist nicht der Erfolg") und gebaut
+  (`LoopbackReceiver.respondLoginComplete`). Andere Lesart wäre: Antwort schreiben ist Teil des
+  Callbacks, Fehler darin bricht den Login — dann wäre der jetzige Code falsch.
+- ❓ **Acht vorbestehende Failures in der Plugin-Suite, sichtbar nur mit Display.** `AiConfigPreferenceViewTest`
+  (5), `AiAdvancedPreferenceViewTest` (2), `ModelConfigWidgetTest` (1) — Widget-Index-Pins
+  (`expected:<20> but was:<21>`, `Label cannot be cast to Text`), veraltet seit `14a376fd` (SearXNG-Feld
+  in der Präferenzen-Seite). Im Headless-Lauf werden die SWT-Tests per `Assume` übersprungen (Pauls
+  Baseline "69 skipped"), also sieht sie der CI nie: die Präferenzen-Seite hat dort keinen Schutz. Every
+  full UI run of the suite stays red until these pins are made type/label-based. Kleines, reines
+  Test-Inkrement — Paul entscheidet, ob vor oder nach 2.20.3.
+- ❓ **Fallback-Port 33418 ist fest und ungeschützt.** `McpOAuthLogins.FALLBACK_PORT` wird nur benutzt,
+  wenn der Provider die dynamische Redirect-URI ablehnt. Zwei Logins gleichzeitig über den Fallback, oder
+  eine laufende Entwickler-Instanz, die den Port hält → zweiter Login schlägt mit "Address already in
+  use" fehl. Nichts im Doc regelt das; Vorschlag: eine Zeile in R-MCP6 (genau ein Fallback-Login
+  gleichzeitig, Fehlermeldung nennt den Port) — oder freier Port als zweiter Versuch.
+- ❓ **Ein Callback mit fremdem state bleibt ohne jede Antwort** (`LoopbackReceiver.receive`:
+  `continue` schließt den Socket still) — der Browser zeigt "Verbindung zurückgesetzt" statt eines
+  knappen Hinweises. Bewusst so? Dann eine Zeile ins Doc, sonst kleine Antwortseite.
+- ❓ **Fremd-PRs und der ✅-Maßstab.** PR #186 kam mit eigenen Doc-Regeln, eigenen ✅-Markern
+  ("User-Smoke") und ohne Test; CHANGELOG und Homepage fehlten, obwohl AGENTS.md beides im selben
+  Increment verlangt. Vorschlag: in `docs/index.md`-Legende oder einem ADR festschreiben, dass ein
+  beigesteuerter PR die Docs nur **vorschlägt** (🚧) und ✅ stets PO-Abnahme + Test verlangt. Statusmarker
+  in `user-question-tool-design.md` habe ich bewusst nicht angefasst — der PR ist gemerged, die
+  Bewertung seiner ✅ ist Pauls Entscheidung.
+- ❓ **Bewusst nicht gebaut an PR #186** (Review-HIGHs, die 2.20.3 nicht blockieren): Cap-Besitzer —
+  `UserQuestionResponseWidget.capHeight()` rechnet über `getParent().getParent()` an der View herum,
+  während `AIChatView` die andere Hälfte der Formel liefert (eine Formel, zwei Orte; Empfehlung: alles
+  durch den Supplier); "flat push button"-Behauptung des Docs vs. natives `SWT.PUSH` ohne CSS;
+  Breiten-Floor `Math.max(240, …)` als festes Pixel-Limit gegen die Doc-Zusage "No fixed pixel limit";
+  `idPrefix` + UC-IDs für das Doc, damit künftige Tests linter-prüfbar sind.
+
 ## 2026-12-15 — Plugin-Backlog (Paul)
 
 - ❓ **Bug: Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer)** bei `npx -y mcp-searxng`
