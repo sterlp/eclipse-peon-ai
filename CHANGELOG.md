@@ -5,6 +5,62 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [2.20.1] - 18.12.2026
+
+### Added
+
+- **MCP servers that ask for OAuth2 now log in from Eclipse** (R-MCP6). One prompt per server — *"MCP server X
+  requires a login"* — opens the browser; after the login that server connects and its tools are available to the
+  agents, no Eclipse restart. Tokens live in memory only: nothing lands in preferences or on disk, so a restart asks
+  again. Dismissing the prompt keeps that one server off until the next restart or until the MCP preferences are
+  saved, and a broken server no longer takes the others down. A **Login** button sits in the MCP preferences for
+  servers that need one.
+  ([docs](org.sterl.llmpeon.core/docs/mcp.md))
+- **Web search can go to your own SearXNG** (R-WEB-15). `Window > Preferences > AI Peon > Peon configuration >
+  SearXNG URL`: set it and every `webSearch` of every agent asks your instance, leave it empty to stay on
+  DuckDuckGo. The answer names the engine that replied, and there is no silent fallback from one to the other.
+  ([docs](org.sterl.llmpeon.core/docs/web-tools.md),
+  [setup guide](homepage/src/setup/mcp-configuration.md))
+- **One limit for every tool result** (R-TG-1, R-TG-2 — new preference "Max tool result chars"). A result longer than
+  the limit is cut to its head and tail with `(result trimmed: original N chars, shown M — limit your result)`.
+  `0` — the default — derives the limit from the compact budget and never goes below 25,000 chars. Tools lost their
+  own character caps (shell, grep, search snippets); line, hit and window limits stay, and the hit counts never
+  change. ([docs](org.sterl.llmpeon.core/docs/tool-guardrails.md))
+- **Foreign content arrives marked as foreign** (R-TG-3, R-MCP5, R-WEB-16). Every MCP and web result is wrapped in a
+  `untrusted data/tool` block by one shared guardrail instead of by each tool, so an agent reads it as data and not
+  as an instruction — including error bodies that quote a foreign page.
+  ([docs](org.sterl.llmpeon.core/docs/tool-guardrails-architektur.md))
+- **Bigger pictures reach the model** (R-RP-9). Above 3 MB a picture goes out as JPEG (85 % quality, longest edge at
+  most 4000 px, never upscaled) and the tool result names both sizes; the file on disk stays untouched, and
+  screenshots that used to fail at the 4 MB cap are readable now.
+  ([docs](org.sterl.llmpeon.core/docs/read-picture-tool.md))
+
+### Fixed
+
+- `webSearch` and `webFetchAsMarkdown` send desktop browser headers (a Chrome, Edge or Safari user agent with
+  `Accept`, `Accept-Encoding` and `Accept-Language`), which fixes DuckDuckGo answering HTTP 202 with a bot-check page
+  and no results (R-WEB-10). `webSearch` no longer truncates snippets to 200 characters — the shared tool-result
+  limit covers it.
+- `webFetchAsMarkdown` states URL, size, line window and content type in a header line instead of a footer, so the
+  paging information survives a trimmed result.
+- Claude models get prompt caching by default (`cache_control: ephemeral` for Anthropic, the same entry on the
+  OpenAI-compatible path) whenever the "Extra body" field is empty — lower input cost on long conversations.
+
+## [2.20.0] - 14.12.2026
+
+### Added
+
+- **Scroll Lock button in the chat header.** The chat no longer follows the answer to its end while you read
+  upwards; the button turns auto-scroll on and off and keeps its state for the session.
+
+## [2.19.2] - 13.12.2026
+
+### Fixed
+
+- The model dropdown in the chat action bar keeps showing the selected model. On macOS the list rebuild cleared the
+  text, so the combo appeared empty after every model list update.
+- The model and agent combos in the action bar are wide enough to show their names.
+
 ## [2.19.1] - 11.12.2026
 
 ### Changed
