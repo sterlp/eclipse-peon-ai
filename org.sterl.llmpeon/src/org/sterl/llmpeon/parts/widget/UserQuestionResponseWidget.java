@@ -22,6 +22,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.ScrollBar;
 import org.sterl.llmpeon.parts.AIChatView;
 import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
 import org.sterl.llmpeon.parts.shared.ImageUtil;
@@ -42,8 +43,16 @@ import org.sterl.llmpeon.parts.tools.AskUserTool;
 public class UserQuestionResponseWidget extends Composite {
 
     public static final String CANCEL = AskUserTool.CANCEL;
-    private static final int EDIT_COLUMN_PX = 40;
     private static final int MAX_ANSWER_LINES = 3;
+    /** What an answer row needs beside its two buttons: the row's GridLayout margins (5+5) and
+     *  horizontalSpacing (5), plus the 3 px the container's RowLayout insets a row on cocoa. */
+    private static final int ROW_ALLOWANCE_PX = 24;
+    /** A native PUSH button is wider than its text — cocoa measures ~39 px of bezel. The text budget
+     *  has to stay clear of it: text that fits the row but not the bezel is clipped by the button
+     *  itself, and then the widget's own truncation (and with it the tooltip) never happened. */
+    private static final int BUTTON_BEZEL_PX = 40;
+    /** Floor of the text budget: a very narrow view still shows a few glyphs instead of nothing. */
+    private static final int MIN_TEXT_PX = 40;
     private static final double CAP_FRACTION = 0.4;
     /** Widget chrome between the widget's top edge and the answer area's bottom edge:
      *  marginHeight*2 + verticalSpacing (4+4+4) - everything but the input row itself. */
@@ -57,7 +66,9 @@ public class UserQuestionResponseWidget extends Composite {
     private Composite inputRow;
     /** Edit icon shared by all answer rows; loaded on first use, owned (disposed) by this widget. */
     private Image editIcon;
+    /** Answer button and its edit button, index-aligned — both are created per row in showQuestion. */
     private final List<Button> answerButtons = new ArrayList<>();
+    private final List<Button> editButtons = new ArrayList<>();
     private final List<String> answerTexts = new ArrayList<>();
     private final TextInputWidget textInput;
     private final Runnable onSubmitDone;
@@ -192,6 +203,7 @@ public class UserQuestionResponseWidget extends Composite {
 
         for (Control c : answersContainer.getChildren()) c.dispose();
         answerButtons.clear();
+        editButtons.clear();
         answerTexts.clear();
         for (String answer : answers) {
             Composite row = new Composite(answersContainer, SWT.NONE);
@@ -207,6 +219,7 @@ public class UserQuestionResponseWidget extends Composite {
             answerTexts.add(answer);
 
             Button editButton = new Button(row, SWT.PUSH);
+            editButtons.add(editButton);
             if (editIcon == null) editIcon = ImageUtil.loadImage(this, ImageUtil.Icon.EDIT);
             editButton.setImage(editIcon);
             editButton.setToolTipText("Edit answer");
@@ -271,24 +284,30 @@ public class UserQuestionResponseWidget extends Composite {
     }
 
     /**
-     * Re-truncates every answer button (max {@value #MAX_ANSWER_LINES} lines) to the widget's
-     * current width (minus margins, edit column and button padding), so the cap follows
-     * window/monitor resizes; then sizes the answer area: the scroller's minSize is the full
+     * Re-truncates every answer button (max {@value #MAX_ANSWER_LINES} lines) to the width its row
+     * really gets inside the scroller's viewport, so the cap follows window/monitor resizes, and caps
+     * the button itself so no row can grow past that viewport — the answer area has no horizontal
+     * scrollbar, so an over-wide row cuts the edit icon off instead of making it scrollable.
+     * Then sizes the answer area: the scroller's minSize is the full
      * content height (SWT uses it only as a floor - {@code ScrolledCompositeLayout.computeSize}
      * does {@code max(size.y, minHeight)} - and it is what makes {@code needVScroll} show the
      * scrollbar when content exceeds the visible height), while the real cap comes from the
      * scroller's {@code GridData.heightHint} (R-UI3: scrollbar only when needed).
      */
     private void applyAnswerLayout() {
-        int avail = getClientArea().width - 8;
-        int cap = Math.max(240, avail - EDIT_COLUMN_PX) - 24;
+        int viewport = answerViewportWidth();
         for (int i = 0; i < answerButtons.size(); i++) {
             Button button = answerButtons.get(i);
-            if (!button.isDisposed()) {
-                String truncated = truncate(answerTexts.get(i), button, cap, MAX_ANSWER_LINES);
-                button.setText(truncated);
-                button.setToolTipText(truncated.equals(answerTexts.get(i)) ? null : answerTexts.get(i));
-            }
+            Button edit = editButtons.get(i);
+            if (button.isDisposed() || edit.isDisposed()) continue;
+            int allowance = Math.max(0, viewport - edit.computeSize(SWT.DEFAULT, SWT.DEFAULT).x
+                    - ROW_ALLOWANCE_PX);
+            String full = answerTexts.get(i);
+            String truncated = truncate(full, button, Math.max(MIN_TEXT_PX, allowance - BUTTON_BEZEL_PX),
+                    MAX_ANSWER_LINES);
+            button.setText(truncated);
+            button.setToolTipText(truncated.equals(full) ? null : full);
+            pinAnswerWidth(button, allowance);
         }
         answersContainer.layout(true, true);
         Point cs = answersContainer.computeSize(SWT.DEFAULT, SWT.DEFAULT);
@@ -303,6 +322,40 @@ public class UserQuestionResponseWidget extends Composite {
             requestReflow();
         }
         answersScroller.layout(true, true);
+    }
+
+    /**
+     * The width an answer row really gets. The scroller's client area is the reference, not the
+     * widget's own width: the row lives inside the scroller. Where the platform paints the vertical
+     * bar <em>over</em> the content (cocoa keeps clientArea == scroller width while the bar is
+     * visible) the bar covers the right edge, so its width comes off too — otherwise the edit icon
+     * sits under the scrollbar. Before the first layout the scroller has no width; then the widget's
+     * own client area is the only signal, and the next resize corrects it.
+     */
+    private int answerViewportWidth() {
+        int width = answersScroller.getClientArea().width;
+        if (width <= 0) return Math.max(0, getClientArea().width - 8);
+        ScrollBar bar = answersScroller.getVerticalBar();
+        if (bar != null && bar.getVisible() && bar.getSize().x > 0
+                && answersScroller.getBounds().width == width) {
+            width -= bar.getSize().x;
+        }
+        return Math.max(0, width);
+    }
+
+    /**
+     * Caps the answer button at {@code allowance} px. The budget alone cannot keep the row inside the
+     * viewport: GridLayout sizes the button to its preferred width (text plus the native bezel), which
+     * is what pushed the row — and with it the edit icon — past the scroller's right edge. Never
+     * widens a button that already fits, so short answers keep their compact look.
+     */
+    private static void pinAnswerWidth(Button button, int allowance) {
+        if (!(button.getLayoutData() instanceof GridData data)) return;
+        int pinned = Math.min(button.computeSize(SWT.DEFAULT, SWT.DEFAULT).x, allowance);
+        if (data.widthHint != pinned) {
+            data.widthHint = pinned;
+            button.setLayoutData(data);
+        }
     }
 
     /**
@@ -380,6 +433,7 @@ public class UserQuestionResponseWidget extends Composite {
         textInput.clearText();
         for (Control c : answersContainer.getChildren()) c.dispose();
         answerButtons.clear();
+        editButtons.clear();
         answerTexts.clear();
         answersContainer.layout(true, true);
         if (!answersScroller.isDisposed()) {
