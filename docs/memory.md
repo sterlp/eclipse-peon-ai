@@ -91,9 +91,10 @@
 
 ## Nächste Schritte
 
-1. `story/target-2026-09` mit Paul mergen (Squash) — Doku und Target liegen auf dem Branch;
-   `2.19.1` hat eine CHANGELOG-Sektion, aber noch keinen Tag. CI-Läufe zu `2.19.0`/`2.19.1`
-   beobachten; fällt einer aus, Fix + neuer Tag (Release-Site wird komplett ersetzt).
+1. 2.20.3: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 10 Commits vor `main` (`641ce4d1`), gepusht.
+   Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
+   UI-Harness-Tests (R-PI5) — dann Squash-Merge und Tag `2.20.3` durch Paul. Der Target-Sprung auf
+   releases/2026-09 ist längst in `main`; `story/target-2026-09` braucht keinen Merge mehr.
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -108,6 +109,10 @@
    [`shell-command-allowlist.md`](../org.sterl.llmpeon.core/docs/shell-command-allowlist.md) 🚧.
 6. Aufgeräumt ist freigeschaltet, aber nicht beauftragt: `PeonAiService.java` 767 Z. und
    `PeonAiServiceTest.java` 2851 Z.
+7. Zwei Skill-Verweise laufen ins Leere (seit `df24845` „moved SKILLs"): `test-honesty`
+   (`AGENTS.md:56`, `AGENTS-DEV.md:11`) und `component-architecture` (`AGENTS.md:43`) — beide Ordner
+   existieren nicht. Empfehlung: `test-honesty` neu anlegen (Mutation-Check, beide Richtungen eines
+   Payloads prüfen, „grün ohne Feature ist kein Test"), sonst Verweis streichen.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
 
