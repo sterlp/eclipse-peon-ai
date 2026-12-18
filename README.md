@@ -12,47 +12,29 @@ A lightweight, context-aware LLM assistant that integrates directly into your Ec
 
 ![Example](./homepage/src/assets/example.png)
 
-## Autonomous mode is back
+[Install](#update-site) · [Configuration](https://peon-ai-4e.sterl.org/setup/configuration) · [Documentation](https://peon-ai-4e.sterl.org)
 
-Jon and team are in the house. Single threaded for now - for best local performance.
+## Jon mode — one PO and his team
 
-[Produkt PO Jon](https://peon-ai-4e.sterl.org/setup/peon-po)
+Jon is the product-owner agent. He keeps the design docs, asks the questions that are still open, and has
+Plan, Dev and Review build the feature — you talk to Jon, the team works the details. He can run a whole
+cycle on his own and reports back at the end. Single threaded for now, for best local performance.
 
-Use blume to publish your docs. `memory.md` stays git-versioned but is kept out of the published site
-via `content.exclude`, and the doc-method's `idPrefix` is registered as a custom frontmatter key.
-Example `blume.config.ts`:
-
-```ts
-import { defineConfig } from "blume";
-import { z } from "zod";
-
-export default defineConfig({
-  title: "My Docs",
-  content: {
-    root: "../docs",
-    exclude: ["memory.md"],
-  },
-  frontmatter: {
-    extend: {
-      idPrefix: z.string().optional(),
-    },
-  },
-});
-```
-
-Title, navigation tabs, and Mermaid/component setup are project-specific — add them in your own
-`blume.config.ts` (and `components.ts`); the two lines above are the only doc-method conventions.
+[Jon & Team](https://peon-ai-4e.sterl.org/setup/peon-po)
 
 ## Features
 
-- **Chat Interface** - Interactive AI chat with syntax-highlighted code blocks and markdown rendering
-- **Voice Chat**: Talk to your AI peon and tell him what todo - no more typing
-- **File Operations** - Read, write, search, and modify files directly from the chat
-- **Context Awareness** - Understands your current workspace and selected files
-- **Conversation Compaction** - Automatic and manual context compression to stay within budget; configurable threshold and per-agent compact model. [Learn more](https://peon-ai-4e.sterl.org/usage/compact)
-- **Codegraph** - Auto-connects the [codegraph](https://github.com/colbymchenry/codegraph) knowledge graph when the active project is indexed — one `codegraph_explore` call instead of search loops
-- **Local LLM Support** - Works with Ollama for privacy-focused local inference
-- **Multi-Provider** - Supports Ollama, OpenAI (and compatible), Google Gemini, Mistral AI, Anthropic Claude, and GitHub Copilot
+- **Chat interface** — interactive AI chat with syntax-highlighted code blocks and markdown rendering
+- **Voice chat** — talk to your peon instead of typing ([setup](https://peon-ai-4e.sterl.org/setup/voice-config))
+- **Workspace tools** — read, write, search, edit, build and test from the chat
+- **Context awareness** — knows the active workspace, editor and selection ([selections](https://peon-ai-4e.sterl.org/usage/selections))
+- **Conversation compaction** — automatic and manual context compression, with its own threshold and compact model ([details](https://peon-ai-4e.sterl.org/usage/compact))
+- **Codegraph** — auto-connects the [codegraph](https://github.com/colbymchenry/codegraph) knowledge graph when the project is indexed: one `codegraph_explore` call instead of search loops ([setup](https://peon-ai-4e.sterl.org/setup/codegraph))
+- **MCP servers** — HTTP and STDIO, and a server that asks for OAuth2 logs in from Eclipse right in the chat; tokens stay in memory ([MCP guide](https://peon-ai-4e.sterl.org/setup/mcp-configuration))
+- **Web search you can point anywhere** — DuckDuckGo out of the box, or one preference field to your own [SearXNG](https://docs.searxng.org) instance ([guide](https://peon-ai-4e.sterl.org/setup/mcp-configuration#web-search-with-your-own-searxng))
+- **Peon memory** — "remember this", "always do", "never do" keeps workspace rules across sessions ([guide](https://peon-ai-4e.sterl.org/peon-memory))
+- **Custom agents, commands, skills** — your own agents with their own prompt and tool allowlist ([agents](https://peon-ai-4e.sterl.org/setup/custom-agents), [commands](https://peon-ai-4e.sterl.org/setup/commands), [skills](https://peon-ai-4e.sterl.org/setup/agents-and-skills))
+- **Any provider, local or hosted** — Ollama, LM Studio, OpenAI and OpenAI-compatible, Azure Foundry, GitHub Copilot, Google Gemini, Mistral, Anthropic Claude, GitHub Models ([configuration](https://peon-ai-4e.sterl.org/setup/configuration))
 
 ## Installation
 
@@ -67,15 +49,7 @@ fixed 2026-07-22 and contained in the `jdt.core` shipped with Eclipse 2026-09; n
 work around it. Symptom, cause and remedy:
 [Troubleshooting](https://peon-ai-4e.sterl.org/setup/troubleshooting#reference-search-fails-on-eclipse-older-than-2026-09).
 
-### Eclipse marketplace
-
-- [Peon AI on eclipse marketplace](https://marketplace.eclipse.org/content/peon-ai)
-
-### Empfohlene Plugins
-
-- https://marketplace.eclipse.org/content/previewer für MD und mermaid
-
-### Update Site
+### Update site
 
 1. Go to **Help > Install New Software**
 2. Add the update site: [https://sterlp.github.io/eclipse-peon-ai/](https://sterlp.github.io/eclipse-peon-ai/)
@@ -85,9 +59,14 @@ work around it. Symptom, cause and remedy:
 
 ![Install](./homepage/src/assets/install.png)
 
-### Or find a free LLM
+### Eclipse marketplace
 
-- https://models.dev/
+- [Peon AI on eclipse marketplace](https://marketplace.eclipse.org/content/peon-ai)
+
+### Also useful
+
+- [Previewer](https://marketplace.eclipse.org/content/previewer) for markdown and Mermaid in the editor
+- [models.dev](https://models.dev/) to find a free hosted model
 
 ## Configuration
 
@@ -115,34 +94,24 @@ Providers in the order of the dropdown, with the label you see there:
 > 
 > **GitHub Copilot Subscription:** Click "Login with GitHub Copilot..." in preferences to authenticate and access Claude Sonnet/Opus, GPT-5, and other Copilot models.
 
-## Usage
-
-Example workflows:
-- Select a file and ask "What does this code do?"
-- Ask "Write unit tests for the selected class"
-- Paste error messages and ask "What's causing this?"
-
 ## Tools
 
-- [x] **Edit File** - Targeted find-and-replace edits without rewriting the whole file
-- [x] **Read/Write/Create/Delete File** - Full file operations in workspace and on disk
-- [x] **Search Files** - Find files by name across the workspace
-- [x] **Grep** - Full-text content search across all open projects
-- [x] **Build Project** - Trigger Eclipse builds and report errors/warnings
-- [x] **Run Tests** - Run JUnit 5 tests of a Java project and report failures with stack traces (CI numbers come from Maven Surefire)
-- [x] **Shell Command** - Read-only diagnostic shell (git, mvn, npm …) with tool-side output control (char cap, regex filter) instead of shell pipes
-- [x] **Web Fetch** - Fetch URLs and convert to markdown for reading docs
-- [x] **List Projects** - Discover open projects with their type (java, maven, gradle)
-- [ ] **Git Tool** - Dedicated git operations (status, diff, commit, log) with structured output
-- [x] **Code Navigation** - Find types (supports `*`, `?` wildcards and camelCase e.g. `NPE`), find references, find implementations via Eclipse JDT
-- [ ] **Refactor** - Rename symbols, extract methods, and move classes using Eclipse refactoring
-- [x] `v1.1.x` **Agent Mode** Preview of the agent mode
-- [x] `v1.2.x` **MCP** Support MCP servers using langchain4j MCP integration
-- [x] `v1.3.x` **Github Copilot** Support
-- [x] `v1.4.x` **MCP stdio** support added using langchain4j
-- [x] `v1.7.5` **Peon Memory** added workspace memory to the LLM with keywords "remember this", "always do", "never do"
-- [x] `v2.0.0` **Custom Agents** https://peon-ai-4e.sterl.org/setup/custom-agents
-- [x] `v2.14.0` **Codegraph** support https://github.com/colbymchenry/codegraph
+Workspace: read, write and delete files, targeted find-and-replace line edits, find files by name
+(`*`, `?`, camelCase), full-text grep, list projects with their type, build a project and report
+errors, run JUnit tests with failures and stack traces, and a read-only diagnostic shell (git, mvn,
+npm …) with tool-side output control instead of shell pipes.
+
+Code: find types, references and implementations through Eclipse JDT, plus `codegraph_explore` when
+the project is indexed.
+
+Web: fetch a URL as markdown, web search against DuckDuckGo or your own SearXNG.
+
+Interaction: `askUser` — a question with predefined answers you click, or open in the field and extend.
+
+Agents: custom agents, slash-commands, skills, workspace memory, and the docs linter with
+use-case IDs for the design docs.
+
+Still open: a dedicated git tool (status, diff, commit, log) and Eclipse refactorings.
 
 ## .peon Config Directory (`~/.peon`)
 
@@ -174,10 +143,6 @@ Customize Peon AI with agents, commands, and skills — change the base director
 - Java 21
 - Eclipse 2026-09 or newer — why, and the 2025-12 situation: [Eclipse version](#eclipse-version)
 
-## Exclude gh-pages from pull
-
-`git config --add remote.origin.fetch '^refs/heads/gh-pages`
-
 ## Building from Source
 
 ```bash
@@ -188,14 +153,73 @@ For development, launch with: `-clean -clearPersistedState`
 
 ## Documentation
 
-Detailed documentation is available at [peon-ai-4e.sterl.org](https://peon-ai-4e.sterl.org):
+User documentation: [peon-ai-4e.sterl.org](https://peon-ai-4e.sterl.org)
 
 - [Installation Guide](https://peon-ai-4e.sterl.org/setup/installation)
 - [Configuration](https://peon-ai-4e.sterl.org/setup/configuration)
+- [MCP and web search](https://peon-ai-4e.sterl.org/setup/mcp-configuration)
 - [AGENTS.md & Skills](https://peon-ai-4e.sterl.org/setup/agents-and-skills)
+- [Keyboard shortcuts](https://peon-ai-4e.sterl.org/usage/keyboard-shortcuts)
 - [Building](https://peon-ai-4e.sterl.org/development/building)
 - [Architecture](https://peon-ai-4e.sterl.org/development/architecture)
 
+Design specs — what the feature is supposed to do, per rule and use case:
+[docs/index.md](docs/index.md), core in [org.sterl.llmpeon.core/docs/index.md](org.sterl.llmpeon.core/docs/index.md),
+plugin in [org.sterl.llmpeon/docs/index.md](org.sterl.llmpeon/docs/index.md). Changes:
+[CHANGELOG.md](CHANGELOG.md).
+
+## Maintainer notes
+
+### Update version
+
+`mvn org.eclipse.tycho:tycho-versions-plugin:set-version -DnewVersion=1.1.0-SNAPSHOT`
+
+### Exclude gh-pages from pull
+
+`git config --add remote.origin.fetch '^refs/heads/gh-pages`
+
+### Publish your own docs with blume
+
+`memory.md` stays git-versioned but is kept out of the published site via `content.exclude`, and the
+doc-method's `idPrefix` is registered as a custom frontmatter key. Example `blume.config.ts`:
+
+```ts
+import { defineConfig } from "blume";
+import { z } from "zod";
+
+export default defineConfig({
+  title: "My Docs",
+  content: {
+    root: "../docs",
+    exclude: ["memory.md"],
+  },
+  frontmatter: {
+    extend: {
+      idPrefix: z.string().optional(),
+    },
+  },
+});
+```
+
+Title, navigation tabs, and Mermaid/component setup are project-specific — add them in your own
+`blume.config.ts` (and `components.ts`); the two lines above are the only doc-method conventions.
+
+### Icons in use
+
+🪄 📦 🔧 ✅ ❌ 🧩 🛠 🎯 ⚡ 🗜 🐞 📜
+🔍 search · 🧑‍💻 developer · 📄 source file · ⚙️ configuration · 📝 text file · 🛠 LLM tools · 🧩 skill · 🗜 compact · 🐞 bug
+
+### Reading
+
+- [Eclipse PDE image browser](https://help.eclipse.org/latest/index.jsp?topic=%2Forg.eclipse.pde.doc.user%2Fguide%2Ftools%2Fviews%2Fimage_browser_view.htm)
+- [Eclipse Platform ISV reference](https://help.eclipse.org/latest/index.jsp?topic=/org.eclipse.platform.doc.isv/reference/api/overview-summary.html)
+- [Eclipse Wiki e4 Tutorials](https://wiki.eclipse.org/Eclipse4/Tutorials)
+- [Vogella Eclipse RCP Tutorial](https://www.vogella.com/tutorials/EclipseRCP/article.html)
+- [Vogella e4 services](https://www.vogella.com/tutorials/Eclipse4Services/article.html) · [e4 CSS](https://www.vogella.com/tutorials/Eclipse4CSS/article.html) · [e4 event system](https://www.vogella.com/tutorials/Eclipse4EventSystem/article.html)
+- [text symbols for button labels](https://utilitytools.net/text/symbols-copy-paste)
+
+Sample MCP servers worth trying: [duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server),
+[arc-1](https://marianfoo.github.io/arc-1/), [sap-ai-mcp-servers](https://github.com/marianfoo/sap-ai-mcp-servers).
 
 ## Dependencies
 
@@ -204,44 +228,3 @@ Detailed documentation is available at [peon-ai-4e.sterl.org](https://peon-ai-4e
 - [Highlight.js](https://highlightjs.org) - Syntax highlighting
 - [Diff2Html](https://diff2html.xyz) - Diff visualization
 - [flexmark](https://github.com/vsch/flexmark-java)
-
-## Links
-
-### MCP
-
-- https://github.com/nickclyde/duckduckgo-mcp-server
-- https://marianfoo.github.io/arc-1/
-- https://github.com/marianfoo/sap-ai-mcp-servers
-
-## Usefull commands
-
-### Update version
-
-`mvn org.eclipse.tycho:tycho-versions-plugin:set-version -DnewVersion=1.1.0-SNAPSHOT`
-
-## Links
-- https://utilitytools.net/text/symbols-copy-paste
-
-🪄 📦 🔧
-✅ ❌ 🧩 or 🛠 🎯 or ⚡ 🗜 🐞 📜
-🔍 = Search
-🧑‍💻 = Entwickler
-📄 = Script / Source File
-⚙️ = Konfiguration / Setup
-📝 = Quelltext-Datei
-🛠 = LLM Tools
-🧩 = SKILL
-🗜 = Compact
-🐞 = Bug
-
-## Eclipse RCP Resources
-
-- https://help.eclipse.org/latest/index.jsp?topic=%2Forg.eclipse.pde.doc.user%2Fguide%2Ftools%2Fviews%2Fimage_browser_view.htm
-- https://help.eclipse.org/latest/index.jsp?topic=/org.eclipse.platform.doc.isv/reference/api/overview-summary.html
-- [Eclipse Wiki e4 Tutorials](https://wiki.eclipse.org/Eclipse4/Tutorials)
-
-- [Vogella Eclipse RCP Tutorial](https://www.vogella.com/tutorials/EclipseRCP/article.html)
-
-- https://www.vogella.com/tutorials/Eclipse4Services/article.html
-- https://www.vogella.com/tutorials/Eclipse4CSS/article.html
-- https://www.vogella.com/tutorials/Eclipse4EventSystem/article.html
