@@ -44,8 +44,11 @@ public class UserQuestionResponseWidget extends Composite {
 
     public static final String CANCEL = AskUserTool.CANCEL;
     private static final int MAX_ANSWER_LINES = 3;
-    /** What an answer row needs beside its two buttons: the row's GridLayout margins (5+5) and
-     *  horizontalSpacing (5), plus the 3 px the container's RowLayout insets a row on cocoa. */
+    /** What an answer row keeps clear beside its two buttons: its GridLayout margins plus
+     *  horizontalSpacing, plus the insets the container's RowLayout takes on cocoa. R-UI4 made those
+     *  smaller (2+2+3+1) and deliberately left this value at 24 — the surplus over that sum is what
+     *  keeps the edit head out from under the vertical bar, guarded by
+     *  {@code UserQuestionResponseWidgetTest#editIconStaysInsideTheVisibleAnswerAreaForLongAnswers}. */
     private static final int ROW_ALLOWANCE_PX = 24;
     /** A native PUSH button is wider than its text — cocoa measures ~39 px of bezel. The text budget
      *  has to stay clear of it: text that fits the row but not the bezel is clipped by the button
@@ -101,7 +104,9 @@ public class UserQuestionResponseWidget extends Composite {
 
         // answersContainer placeholder - rebuilt on each showQuestion() call
         answersContainer = new Composite(answersScroller, SWT.NONE);
-        answersContainer.setLayout(new RowLayout(SWT.VERTICAL));
+        RowLayout answersLayout = new RowLayout(SWT.VERTICAL);
+        answersLayout.spacing = 1; // R-UI4: rows sit close together, see the row GridLayout below
+        answersContainer.setLayout(answersLayout);
         answersScroller.setContent(answersContainer);
 
         // Bottom row: text input (left) + button column (right)
@@ -207,7 +212,11 @@ public class UserQuestionResponseWidget extends Composite {
         answerTexts.clear();
         for (String answer : answers) {
             Composite row = new Composite(answersContainer, SWT.NONE);
-            row.setLayout(new GridLayout(2, false));
+            // R-UI4: tight rows — the answers read as one list, not as a stack of boxes.
+            GridLayout rowLayout = new GridLayout(2, false);
+            rowLayout.marginHeight = 2;
+            rowLayout.horizontalSpacing = 3;
+            row.setLayout(rowLayout);
             row.setLayoutData(new RowData(SWT.DEFAULT, SWT.DEFAULT));
             row.setBackgroundMode(SWT.INHERIT_DEFAULT);
             row.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
@@ -307,7 +316,7 @@ public class UserQuestionResponseWidget extends Composite {
                     MAX_ANSWER_LINES);
             button.setText(truncated);
             button.setToolTipText(truncated.equals(full) ? null : full);
-            pinAnswerWidth(button, allowance);
+            fillAnswerWidth(button, allowance);
         }
         answersContainer.layout(true, true);
         Point cs = answersContainer.computeSize(SWT.DEFAULT, SWT.DEFAULT);
@@ -344,16 +353,15 @@ public class UserQuestionResponseWidget extends Composite {
     }
 
     /**
-     * Caps the answer button at {@code allowance} px. The budget alone cannot keep the row inside the
-     * viewport: GridLayout sizes the button to its preferred width (text plus the native bezel), which
-     * is what pushed the row — and with it the edit icon — past the scroller's right edge. Never
-     * widens a button that already fits, so short answers keep their compact look.
+     * Stretches the answer button to {@code allowance} px — the full row (R-UI4). Equal widths are
+     * what put every edit head at the same distance to the right edge; left to itself GridLayout
+     * sizes each button to its own text plus bezel, which is what made the edit column ragged. The
+     * button keeps {@code SWT.LEFT}, so a short answer's text stays at the left of the widened button.
      */
-    private static void pinAnswerWidth(Button button, int allowance) {
+    private static void fillAnswerWidth(Button button, int allowance) {
         if (!(button.getLayoutData() instanceof GridData data)) return;
-        int pinned = Math.min(button.computeSize(SWT.DEFAULT, SWT.DEFAULT).x, allowance);
-        if (data.widthHint != pinned) {
-            data.widthHint = pinned;
+        if (data.widthHint != allowance) {
+            data.widthHint = allowance;
             button.setLayoutData(data);
         }
     }
