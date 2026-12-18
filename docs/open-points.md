@@ -5,11 +5,6 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-18 (spät) — Frage-Widget-Optik nach dem Release (Jon)
 
-- ❓ **Die Freitext-Zone ist unsichtbar.** Das Eingabefeld im Frage-Widget hat keinen Rand und ist weiß auf
-  weiß; es ist 80 px hoch statt der angeforderten 32 px, weil `GridData FILL` es auf die Buttonsäule
-  Cancel+Answer zieht. Es bekommt den Fokus — man sieht nur nicht, wo man schreibt. Vorschlag: Rand oder
-  Trennlinie oberhalb, Höhe bei 32 px belassen. Betrifft `TextInputWidget` und damit auch den normalen
-  Chat-Eingabebereich — deshalb nicht gebaut.
 - ❓ **Wie viele Zeilen zeigen die Antwortknöpfe?** R-UI2/R-UI3 versprechen „at most 3 lines“, gebaut und
   gemessen ist eine Zeile mit `…` (32 px; drei Zeilen wären 57 px). Empfehlung: Doc auf eine Zeile — ab
   sechs Antworten verschwindet der Gewinn ohnehin hinter dem Cap.
@@ -38,8 +33,8 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `user-question-tool-design.md` habe ich bewusst nicht angefasst — Bewertung ist Pauls Entscheidung.
 - ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.2 nicht): die Cap-Formel
   rechnet über `getParent().getParent()` an der View, während `AIChatView` die andere Hälfte hält —
-  eine Formel an zwei Orten; „flat push button" im Doc gegen natives `SWT.PUSH`; das Doc hat kein
-  `idPrefix`, künftige Tests bleiben für den Linter unsichtbar.
+  eine Formel an zwei Orten; das Doc hat kein `idPrefix`, künftige Tests bleiben für den Linter
+  unsichtbar.
 - ❓ Der Edit-Icon-Test prüft die sichtbare Breite mit derselben Formel, die das Widget benutzt
   (`UserQuestionResponseWidgetTest` gegen `answerViewportWidth`). Fehlt die Subtraction der
   Scrollbar, prüfen beide falsch. Unabhängigere Prüffrage: Rechteck des Icon gegen Rechteck der

@@ -23,11 +23,15 @@ While a question is pending the normal input area is replaced by the question wi
 └─────────────────────────────────────────────┘
 ```
 
-Each predefined answer is a flat **push button** — a click submits that answer immediately (R-UI2).
+Each predefined answer is a native **push button** (no `SWT.FLAT`) — a click submits that answer immediately (R-UI2).
 Beside it a small **edit button** (edit icon `icons/edit.svg`, Tooltip "Edit answer") copies the answer text into the
 text field and sets focus, so the user can refine it. The text field stays the free-text path;
 the **Answer** button (and `Ctrl/Cmd+Enter`) always submits whatever is in the text field.
 On submit the normal input reappears and the LLM receives the answer string.
+
+The free-text field is deliberately borderless and takes the height of the button column beside it
+(Cancel + Answer) — the same look as the chat input. No border and no separator around it: this is
+the agreed look (Paul 2026-12-18), not a defect, and it is not to be "fixed".
 
 ## UI Rules
 
@@ -52,8 +56,9 @@ chat.html eingefügt und die Optionen danach gebaut — ragten die Optionen übe
 Input-Höhe hinaus, verdeckten sie einen Teil der Frage.
 
 ### R-UI2: Direct Answer Buttons ✅ done (2026-12-15, User-Smoke)
-Each predefined answer is rendered as a flat **push button** (same look as the SWT input
-buttons). A click submits the answer **immediately** — without selecting and a separate
+Each predefined answer is rendered as a native **push button** (`SWT.PUSH | SWT.LEFT`, measured
+2026-12-18 — no `SWT.FLAT`, and no CSS of its own: the style class sits on the row composites, never
+on the buttons). A click submits the answer **immediately** — without selecting and a separate
 Answer click.
 
 - **GIVEN** predefined answers **WHEN** the user clicks an answer button
@@ -117,5 +122,5 @@ Then haben alle Antwortknöpfe dieselbe Breite
 | **Widget swap** | `AIChatView.showQuestion()/hideQuestion()` kapseln die exclude/visible/layout-Logik |
 | **Cancel path** | `lockWhileWorking(false)` → `UserQuestionResponseWidget.cancel()` (via `AIChatView`) → fires `"[canceled]"` → releases latch |
 | **Shell-Approval** | `ShellApprovalService` (`org.sterl.llmpeon.parts.shell`) — stateless, leses Preferences, konfiguriert `ShellTool` ConfirmationProvider; keine SWT-Dependency. Ersetzt ~35 Zeilen aus `AIChatView`. |
-| **Icon buttons** | `UserQuestionResponseWidget` nutzt flache Icon-Buttons (Answer/Cancel) — konsistent zum Haupt-Input-Widget |
+| **Answer/Cancel buttons** | native `SWT.PUSH` mit Text, kein Bild, kein `SWT.FLAT` (gemessen 2026-12-18); die CSS-Klasse liegt nur an den Compositen, nicht an den Buttons |
 | **Tool registration** | `AIChatView.createPartControl` via `aiService.getToolService().addTool(new AskUserTool(...))` |

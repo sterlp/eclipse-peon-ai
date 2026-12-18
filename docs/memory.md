@@ -11,12 +11,10 @@
   Zeile, Stiftköpfe an einer Kante, Pitch 45 → 37 px, Abstand von Knopf zu Knopf 13 → 5 px
   (`fillAnswerWidth`, `marginHeight` 5→2, `hSpacing` 5→3, `RowLayout` spacing 3→1). Code `40ff79e1`,
   Doc `8c13fd31`. Gate: Suite 531/0 Failures/0 Skipped, Mutation der Breite wieder rot bewiesen.
-- Gemessen, aber NICHT gebaut (wartet auf Paul): das freie Eingabefeld im Frage-Widget ist randlos weiß auf
-  weiß — `StyledText` ohne BORDER-Bit, 791×80 statt der angeforderten 32 px, gezogen durch `GridData FILL`
-  gegen die Buttonsäule Cancel+Answer (`UserQuestionResponseWidget.java:116-117`, `TextInputWidget.java:56`).
-  Es ist da und bekommt Fokus, nur sieht man es nicht — das ist die große weiße Zone auf Pauls Screenshot.
-- Gemessen und wichtig für jede Optik-Idee: `default-styles.css` wirkt auf diese Buttons gar nicht — die
-  Klasse sitzt nur an den Compositen (mit Klasse weiß, ohne `#ececec`). Selektor-Drift `…-styled-text` bestätigt.
+- Paul entschieden (2026-12-18): die randlose Freitext-Zone im Frage-Widget bleibt genau so — Breite und
+  Höhe von der Buttonsäule Cancel+Answer sind gewollt. Steht als Satz im Feature-Doc, Code nicht anfassen.
+  Nebenbefund bleibt: `default-styles.css` wirkt auf diese Buttons gar nicht — die Klasse sitzt nur an den
+  Compositen (gemessen: mit Klasse weiß, ohne `#ececec`), Selektor-Drift `…-styled-text` bestätigt.
 - Weiter offen aus dem Review: R-UI2/R-UI3 versprechen "at most 3 lines", gebaut ist eine Zeile mit `…`
   (BUG-1) — Entscheidung steht bei Paul, Empfehlung bleibt Doc auf eine Zeile.
 
