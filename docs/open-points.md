@@ -5,38 +5,29 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-18 — 2.20.3-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
 
-- ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort.** Jon hat entschieden, dass der Login gilt, sobald
-  `state` und `code` angekommen sind — ein Browser, der den Tab vorher schließt, darf ihn nicht
-  scheitern lassen. Festgeschrieben in
-  [`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md) ("Der Browser ist nicht der Erfolg") und gebaut
-  (`LoopbackReceiver.respondLoginComplete`). Andere Lesart wäre: Antwort schreiben ist Teil des
-  Callbacks, Fehler darin bricht den Login — dann wäre der jetzige Code falsch.
-- ❓ **Der CI sieht die SWT-UI-Tests nie.** Sie werden im Tycho-Lauf per `Assume` übersprungen (Pauls
-  Baseline "69 skipped"), obwohl die Pipeline unter `xvfb-run` läuft — das Bundle steht auf
-  `useUIHarness=false`. Genau deshalb liefen acht rote Tests zwei Tage mit, bis jemand mit Display fuhr.
-  Vorschlag: ein UI-Harness-Lauf in die Pipeline (eigene Ausführung oder eigenes Profil), damit
-  Präferenzen-Seite und Widgets echten CI-Schutz haben. Kosten und Flake-Verhalten sind unbekannt — erst
-  messen, dann entscheiden.
-- ❓ **Fallback-Port 33418 ist fest und ungeschützt.** `McpOAuthLogins.FALLBACK_PORT` wird nur benutzt,
-  wenn der Provider die dynamische Redirect-URI ablehnt. Zwei Logins gleichzeitig über den Fallback, oder
-  eine laufende Entwickler-Instanz, die den Port hält → zweiter Login schlägt mit "Address already in
-  use" fehl. Nichts im Doc regelt das; Vorschlag: eine Zeile in R-MCP6 (genau ein Fallback-Login
-  gleichzeitig, Fehlermeldung nennt den Port) — oder freier Port als zweiter Versuch.
-- ❓ **Ein Callback mit fremdem state bleibt ohne jede Antwort** (`LoopbackReceiver.receive`:
-  `continue` schließt den Socket still) — der Browser zeigt "Verbindung zurückgesetzt" statt eines
-  knappen Hinweises. Bewusst so? Dann eine Zeile ins Doc, sonst kleine Antwortseite.
-- ❓ **Fremd-PRs und der ✅-Maßstab.** PR #186 kam mit eigenen Doc-Regeln, eigenen ✅-Markern
-  ("User-Smoke") und ohne Test; CHANGELOG und Homepage fehlten, obwohl AGENTS.md beides im selben
-  Increment verlangt. Vorschlag: in `docs/index.md`-Legende oder einem ADR festschreiben, dass ein
-  beigesteuerter PR die Docs nur **vorschlägt** (🚧) und ✅ stets PO-Abnahme + Test verlangt. Statusmarker
-  in `user-question-tool-design.md` habe ich bewusst nicht angefasst — der PR ist gemerged, die
-  Bewertung seiner ✅ ist Pauls Entscheidung.
-- ❓ **Bewusst nicht gebaut an PR #186** (Review-HIGHs, die 2.20.3 nicht blockieren): Cap-Besitzer —
-  `UserQuestionResponseWidget.capHeight()` rechnet über `getParent().getParent()` an der View herum,
-  während `AIChatView` die andere Hälfte der Formel liefert (eine Formel, zwei Orte; Empfehlung: alles
-  durch den Supplier); "flat push button"-Behauptung des Docs vs. natives `SWT.PUSH` ohne CSS;
-  Breiten-Floor `Math.max(240, …)` als festes Pixel-Limit gegen die Doc-Zusage "No fixed pixel limit";
-  `idPrefix` + UC-IDs für das Doc, damit künftige Tests linter-prüfbar sind.
+- ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort** ([`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md)).
+  Der Login gilt, sobald `state` und `code` angekommen sind — ein Browser, der den Tab vorher
+  schließt, darf ihn nicht scheitern lassen. Andere Lesart: der Fehler beim Antworten bricht ihn.
+- ⏳ **SWT-Tests laufen jetzt mit in CI** ([pipeline.md](pipeline.md) R-PI5, `useUIHarness` und
+  `useUIThread` = true). Gemessen ist cocoa; der GTK-Fall zeigt sich erst im CI-Lauf. Fällt er aus,
+  wird nicht per `Assume` kaschiert, sondern gefixt oder hier eingetragen.
+- ❓ **Zwei Fragen zum Loopback-Login** (`mcp.md` R-MCP6). Der Fallback-Port 33418 ist fest: zwei
+  gleichzeitige Fallback-Logins oder eine Entwickler-Instanz auf dem Port geben "Address already in
+  use" — Vorschlag: genau einer gleichzeitig, die Meldung nennt den Port. Und ein Callback mit
+  fremdem `state` bleibt ohne jede Antwort (der Socket wird still geschlossen), der Browser zeigt
+  "Verbindung zurückgesetzt" — bewusst so? Sonst eine knappe Hinweis-Seite.
+- ❓ **Fremd-PRs und der ✅-Maßstab.** PR #186 kam mit eigenen Doc-Regeln und ✅-Markern
+  ("User-Smoke") ohne Test; CHANGELOG und Homepage fehlten. Vorschlag: ein beigesteuerter PR
+  **schlägt** Docs vor (🚧), ✅ erst nach PO-Abnahme plus Test. Die Marker in
+  `user-question-tool-design.md` habe ich bewusst nicht angefasst — Bewertung ist Pauls Entscheidung.
+- ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.3 nicht): die Cap-Formel
+  rechnet über `getParent().getParent()` an der View, während `AIChatView` die andere Hälfte hält —
+  eine Formel an zwei Orten; „flat push button" im Doc gegen natives `SWT.PUSH`; das Doc hat kein
+  `idPrefix`, künftige Tests bleiben für den Linter unsichtbar.
+- ❓ Der Edit-Icon-Test prüft die sichtbare Breite mit derselben Formel, die das Widget benutzt
+  (`UserQuestionResponseWidgetTest` gegen `answerViewportWidth`). Fehlt die Subtraction der
+  Scrollbar, prüfen beide falsch. Unabhängigere Prüffrage: Rechteck des Icon gegen Rechteck der
+  Scrollbar. Kein Release-Blocker, Beweis bleibt der Hand-Smoke.
 
 ## 2026-12-15 — Plugin-Backlog (Paul)
 

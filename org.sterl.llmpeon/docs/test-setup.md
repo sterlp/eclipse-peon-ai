@@ -159,26 +159,24 @@ Suche durch (korrekt wäre `JavaCore.create(p.get())`). Bestand bereits vor dies
 (Historie März/Mai 2026), passt thematisch zu R4a in
 [eclipse-read-tools.md](eclipse-read-tools.md) → dort fixen.
 
-## OSGi-Tests via Maven (headless)
+## OSGi-Tests via Maven
 
 Befehl (Repo-Root):
 - lokal (macOS, mit Display): `mvn -B clean verify --file pom.xml`
-- CI (Linux, ohne Display): `xvfb-run -a mvn -B clean verify --file pom.xml`
-  ([pipeline.md](../../docs/pipeline.md); xvfb ist für SWT-Pfade nötig, die ein X-Display anfordern —
-  nicht für die Skips unten)
+- CI (Linux, Display über Xvfb): `xvfb-run -a mvn -B clean verify --file pom.xml`
+  ([pipeline.md](../../docs/pipeline.md); xvfb ist für SWT-Pfade nötig, die ein X-Display
+  anfordern — dazu zählen die UI-Harness-Tests des Test-Bundles)
 
-Der Tycho-`verify` baut Plugin + Test-Bundle und startet den OSGi-Test-Run (tycho-surefire,
-`useUIHarness=false` → headless OSGi **ohne Workbench**). Das Fixture `test_project` kommt über
+Der Tycho-`verify` baut Plugin + Test-Bundle und startet den OSGi-Test-Run (tycho-surefire mit
+UI-Harness → **echte Workbench**, [pipeline.md](../../docs/pipeline.md) R-PI5). Das Fixture `test_project` kommt über
 die System-Property `peon.test.project` (im Test-Pom gesetzt).
 
 **Kein stiller Skip (by-design geprüft):** kein `skipTests`/`excludes`/`testFailureIgnore`
 in irgendeinem pom; die `TEST-*.xml` unter `org.sterl.llmpeon.test/target/surefire-reports`
 belegen die Ausführung im echten OSGi-Framework. „Skipped" zählt **in** „Tests run".
 
-**Bekannte Skips (by-design):** die SWT-UI-Klassen extenden `AbstractSwtUiTest`
-(`setUpDisplay` fängt `IllegalStateException: Workbench has not been created yet` →
-`Assume.assumeNoException`) und laufen **nur im PDE-Runner** (echte Workbench):
-AiConfigPreferenceViewTest · AgentModelConfigSectionTest · ModelConfigWidgetTest ·
-ModelComboWidgetTest · AiAdvancedPreferenceViewTest · HeaderRosterStructureTest.
-Workspace-Assumes (`EclipseBuildToolTest`, `PeonAiServiceTest`) skippen unter Maven **nicht** —
-das Fixture wird auch im OSGi-Run importiert.
+**Skips:** die SWT-UI-Klassen (alle `extends AbstractSwtUiTest`) laufen auch unter Maven — der
+Harness bringt die Workbench mit (R-PI5). Ihr `Assume` in `setUpDisplay` greift nur noch in Läufen
+ohne Workbench. Einzelne Tests skippen sich selbst, wenn eine Vorbedingung ihrer Umgebung fehlt
+(z. B. ein CSS-Thema). Workspace-Assumes (`EclipseBuildToolTest`, `PeonAiServiceTest`) skippen unter
+Maven **nicht** — das Fixture wird auch im OSGi-Run importiert.

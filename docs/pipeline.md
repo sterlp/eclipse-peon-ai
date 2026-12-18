@@ -1,7 +1,8 @@
-# Maven Pipeline (CI) — headless SWT-Verträglichkeit
+# Maven Pipeline (CI) — SWT in Build und Test
 
 CI-Pipeline `.github/workflows/maven.yml`: ubuntu-latest, JDK 21 (temurin), `mvn -B clean verify`,
-Trigger push/PR auf `main` (paths-ignore `docs/**`, `skills/**`). CI ist **headless** (kein X).
+Trigger push/PR auf `main` (paths-ignore `docs/**`, `skills/**`). CI läuft unter `xvfb-run`, hat
+also ein Display; das Test-Plugin fährt zusätzlich den Workbench-Harness (R-PI5).
 
 **Status: ✅ done (2026-09-10) — A validiert, R-PI3 bewusst entfallen (PO-Entscheidung, s. u.).**
 
@@ -19,7 +20,8 @@ Trigger push/PR auf `main` (paths-ignore `docs/**`, `skills/**`). CI ist **headl
 - Alt-Plattform (3.16.0) hatte den Handler nicht → Pipeline war vorher grün.
 - Test-Code/Workflow/MANIFEST auf dem Branch **unangetastet**; lokal (PDE-Workbench mit
   Display) grün — deshalb nie lokal gesehen. CI-only-Bug.
-- pom: tycho-surefire `useUIHarness=false`, `useUIThread=false` → headless OSGi-Booter.
+- pom (Stand 2026-09): tycho-surefire `useUIHarness=false`, `useUIThread=false` → headless
+  OSGi-Booter. Seit 2026-12-18 läuft das Test-Plugin mit UI-Harness (R-PI5).
 
 ## SOLL — sequenzielles Validierungs-Design (User 2026-09-10)
 
@@ -53,6 +55,21 @@ Trigger push/PR auf `main` (paths-ignore `docs/**`, `skills/**`). CI ist **headl
 der temporäre B-Guard wurde für die Validierung wieder zurückgebaut; finaler IST ist der
 Original-`@After` plus xvfb im Workflow.
 
+## UI-Harness im CI-Lauf (2026-12-18)
+
+SOLL: die SWT-UI-Tests des Test-Bundles laufen in CI mit. Sie sind genau der Bereich, in dem acht
+rote Tests zwei Tage mitliefen, weil nur ein Start mit Display sie je gesehen hat.
+
+- **R-PI5** — tycho-surefire von `org.sterl.llmpeon.test` fährt den Workbench-Harness:
+  `useUIHarness=true`, `useUIThread=true`. Der `Assume`-Skip von `AbstractSwtUiTest` greift damit
+  nur noch in Läufen ohne Workbench — Ausnahme, nicht Dauerzustand (vgl. R-PI3: kein toter Guard).
+- **R-PI6** — Test-Code liest SWT-Controls auf dem UI-Thread (`SwtUi.ui(...)`). Mit
+  `useUIThread=true` läuft der Runner selbst dort, beide Wege fallen zusammen. Wer den Wert auf
+  `false` dreht, sieht an jeder Direkt-Lesestelle `SWTException: Invalid thread access`: die Regel
+  ist messbar, nicht nur behauptet.
+- Plattformschutz: ein plattformspezifischer Fehlschlag (cocoa gegen GTK) wird nicht per `Assume`
+  kaschiert, sondern gefixt oder als Punkt in [open-points.md](open-points.md) eingetragen.
+
 ## Notes
 
 - Revert des Target-Sprungs ist **keine** Option (Plattform-Verhalten, kein Fehler im
@@ -64,6 +81,6 @@ Original-`@After` plus xvfb im Workflow.
 
 ## Lokale OSGi-Test-Läufe via Maven
 
-Wie man die OSGi-Tests lokal (headless, ohne Eclipse) per Maven startet — Befehl, die
-by-design SWT-Skips und der „kein stiller Skip"-Nachweis:
+Wie man die OSGi-Tests lokal per Maven startet — Befehl, die Workbench-Harness-Tests und der
+„kein stiller Skip"-Nachweis:
 siehe [test-setup.md](../org.sterl.llmpeon/docs/test-setup.md) → „OSGi-Tests via Maven (headless)".

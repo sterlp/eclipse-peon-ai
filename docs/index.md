@@ -30,9 +30,9 @@ Backlog = every ❌/🚧 item. Vollständige Einträge (mit Status-Grund) stehen
 
 * [Architecture — Component Rules](architecture.md) — Service/Component/View/Widget layering,
   extraction rules, base packages. PeonAiService = Fassade (✅ 2026-08-23).
-* [Maven Pipeline (CI)](pipeline.md) — ✅ headless-SWT-Verträglichkeit: CI läuft mit
-  `xvfb-run -a` (Target-Sprung 2026-03→2026-09, Console-Crash); B-Guard bewusst nicht
-  zurückgebracht (siehe Doc).
+* [Maven Pipeline (CI)](pipeline.md) — ✅ SWT in Build und Test: `xvfb-run` plus UI-Harness im
+  Test-Plugin (R-PI5), damit die Widget-Tests in CI nicht übersprungen werden; B-Guard bewusst
+  nicht zurückgebracht (siehe Doc).
 * [Docs als HTML veröffentlichen (Blume)](blume-publishing.md) — 🚧 Idee, nicht geplant; vier
   Kollisionen mit dem Bestand; Vorfrage Q-B4: veröffentlichen wir `docs/` überhaupt?
 * [Agent als Monitor-Quelle](agent-als-monitor-quelle.md) — ⏳ geparkt (2026-10-31, Paul): Proposal
