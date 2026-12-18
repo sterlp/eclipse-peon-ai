@@ -11,13 +11,12 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   [`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md) ("Der Browser ist nicht der Erfolg") und gebaut
   (`LoopbackReceiver.respondLoginComplete`). Andere Lesart wäre: Antwort schreiben ist Teil des
   Callbacks, Fehler darin bricht den Login — dann wäre der jetzige Code falsch.
-- ❓ **Acht vorbestehende Failures in der Plugin-Suite, sichtbar nur mit Display.** `AiConfigPreferenceViewTest`
-  (5), `AiAdvancedPreferenceViewTest` (2), `ModelConfigWidgetTest` (1) — Widget-Index-Pins
-  (`expected:<20> but was:<21>`, `Label cannot be cast to Text`), veraltet seit `14a376fd` (SearXNG-Feld
-  in der Präferenzen-Seite). Im Headless-Lauf werden die SWT-Tests per `Assume` übersprungen (Pauls
-  Baseline "69 skipped"), also sieht sie der CI nie: die Präferenzen-Seite hat dort keinen Schutz. Every
-  full UI run of the suite stays red until these pins are made type/label-based. Kleines, reines
-  Test-Inkrement — Paul entscheidet, ob vor oder nach 2.20.3.
+- ❓ **Der CI sieht die SWT-UI-Tests nie.** Sie werden im Tycho-Lauf per `Assume` übersprungen (Pauls
+  Baseline "69 skipped"), obwohl die Pipeline unter `xvfb-run` läuft — das Bundle steht auf
+  `useUIHarness=false`. Genau deshalb liefen acht rote Tests zwei Tage mit, bis jemand mit Display fuhr.
+  Vorschlag: ein UI-Harness-Lauf in die Pipeline (eigene Ausführung oder eigenes Profil), damit
+  Präferenzen-Seite und Widgets echten CI-Schutz haben. Kosten und Flake-Verhalten sind unbekannt — erst
+  messen, dann entscheiden.
 - ❓ **Fallback-Port 33418 ist fest und ungeschützt.** `McpOAuthLogins.FALLBACK_PORT` wird nur benutzt,
   wenn der Provider die dynamische Redirect-URI ablehnt. Zwei Logins gleichzeitig über den Fallback, oder
   eine laufende Entwickler-Instanz, die den Port hält → zweiter Login schlägt mit "Address already in

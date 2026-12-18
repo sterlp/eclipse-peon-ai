@@ -14,10 +14,12 @@
   `ce723446` (Sentinel-Fix: ein Wert für zwei Bedeutungen — View klemmt jetzt selbst auf `>= 0`,
   `fitLimit()` reicht durch; Cap-Tests AC1/AC3/AC4; AC1 reproduziert den alten Bug mit `200` statt `0`).
   Hand-Abnahme steht aus: AC2 (echt kleines Fenster) und AC6b (Fokus nach dem Edit-Knopf).
-- Gate-Lage: Core-Surefire 1898/0/0/0 · Plugin-Suite mit Display 529/0 skipped/8 Failures — die 8 sind
-  **vorbestehend** (`AiConfigPreferenceViewTest` 5, `AiAdvancedPreferenceViewTest` 2, `ModelConfigWidgetTest`
-  1, Index-Pins seit `14a376fd`), im Headless-Lauf per `Assume` übersprungen → CI sieht sie nie. Paul
-  entscheidet, ob das vor oder nach 2.20.3 gemacht wird (`open-points.md`).
+- Gate-Lage: Core-Surefire 1898/0/0/0 · Plugin-Suite mit Display **529 / 0 Failures / 0 Errors** — erstmals
+  komplett grün, seit `AiConfigPreferenceViewTest`, `AiAdvancedPreferenceViewTest` und
+  `ModelConfigWidgetTest` ihre Felder über Captions statt Kinder-Indizes pinnen (`d6f02a86`, Pauls
+  Freigabe). Auslöser der acht roten Zeilen war das `cacheHint`-Label in `ExtraBodyWidget.java:67`
+  (`55287726`): ein Control mehr, kein Funktionsfehler. Beweis bleibt der PDE-Lauf — im Headless-Lauf
+  werden die SWT-Tests per `Assume` übersprungen.
 - PDE-Falle neu gemessen und im Skill `peon-build-test`: Launch mit 0 Tests + nur
   "WARNING: Using incubator modules" = modaler "Workspace version"-Dialog, weil der Runtime-Workspace
   von Platform 4.38 stammte und die Target-Platform 4.41 liefert. Backup liegt unter
