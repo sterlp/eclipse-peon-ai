@@ -81,8 +81,8 @@
 
 - R-OD-9/10 ✅ + Grep-Beschreibung: `8fe9499` · `b090fd2` · `0b85145` · Review-Nacharbeit `775332e`
   (SearchAgent loggt vollen Stack). Gates Surefire 1782/0, Tycho 500/0/68.
-- Skill `test-honesty` fehlt seit `df24845` „moved SKILLs" (08.11.) im Katalog. AGENTS.md und AGENTS-DEV.md
-  verweisen noch darauf. Paul fragen.
+- Skill `test-honesty` (und `component-architecture`) leben seit `df24845` „moved SKILLs" im
+  Config-Raum `~/.peon/skills` — im Repo-Ordner fehlen sie, im Katalog sind sie da.
 - Offen aus dem Smoke-Test → `open-points.md` (AgentsTool-Stack, `eclipseFindResource`-Cap, Redundanz,
   Flake StreamingBridge).
 
@@ -106,10 +106,9 @@
    [`shell-command-allowlist.md`](../org.sterl.llmpeon.core/docs/shell-command-allowlist.md) 🚧.
 6. Aufgeräumt ist freigeschaltet, aber nicht beauftragt: `PeonAiService.java` 767 Z. und
    `PeonAiServiceTest.java` 2851 Z.
-7. Zwei Skill-Verweise laufen ins Leere (seit `df24845` „moved SKILLs"): `test-honesty`
-   (`AGENTS.md:56`, `AGENTS-DEV.md:11`) und `component-architecture` (`AGENTS.md:43`) — beide Ordner
-   existieren nicht. Empfehlung: `test-honesty` neu anlegen (Mutation-Check, beide Richtungen eines
-   Payloads prüfen, „grün ohne Feature ist kein Test"), sonst Verweis streichen.
+7. Fallstrick, von mir selbst reingefallen: der Skill-Katalog ist Projekt-ORDNER **und** Config-Raum
+   (`~/.peon/skills`, gepflegt aus `ai-skill-codex`). `test-honesty` und `component-architecture` sind
+   dort, nicht in `.agents/skills` — vor jeder „Skill fehlt"-Aussage `skillList`, nicht `ls`.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
 
