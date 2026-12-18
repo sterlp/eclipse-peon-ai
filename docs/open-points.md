@@ -3,7 +3,7 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
-## 2026-12-18 — 2.20.3-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
+## 2026-12-18 — 2.20.2-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
 
 - ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort** ([`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md)).
   Der Login gilt, sobald `state` und `code` angekommen sind — ein Browser, der den Tab vorher
@@ -20,7 +20,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   ("User-Smoke") ohne Test; CHANGELOG und Homepage fehlten. Vorschlag: ein beigesteuerter PR
   **schlägt** Docs vor (🚧), ✅ erst nach PO-Abnahme plus Test. Die Marker in
   `user-question-tool-design.md` habe ich bewusst nicht angefasst — Bewertung ist Pauls Entscheidung.
-- ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.3 nicht): die Cap-Formel
+- ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.2 nicht): die Cap-Formel
   rechnet über `getParent().getParent()` an der View, während `AIChatView` die andere Hälfte hält —
   eine Formel an zwei Orten; „flat push button" im Doc gegen natives `SWT.PUSH`; das Doc hat kein
   `idPrefix`, künftige Tests bleiben für den Linter unsichtbar.

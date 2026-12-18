@@ -2,7 +2,7 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-18 — 2.20.3 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, gepusht; main nie angefasst)
+## Stand 2026-12-18 — Release 2.20.2 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, gepusht; main nie angefasst)
 
 - Pauls Build-Fehler `McpLoginJobTest.fallbackReceivesCallbackOnFixedPort » Socket Broken pipe` war ein
   realer Produktions-Fall: `LoopbackReceiver` schrieb die Seite, nachdem der Browser schon weg war.
@@ -19,8 +19,12 @@
   SWT-Tests laufen jetzt auch im Maven-/CI-Lauf mit (pom `useUIHarness` + `useUIThread` = true,
   R-PI5 in `docs/pipeline.md`): cocoa gemessen grün, GTK beweist erst der CI-Lauf — den Lauf vor dem
   Merge auf dem Branch sehen.
-- CHANGELOG `[2.20.3]` geschnitten. Tag, Merge, Release und die Homepage-Zeile macht Paul; seine
-  Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
+- CHANGELOG: `[2.20.3]` und `[2.20.2]` auf Pauls Wunsch zu EINEM `[2.20.2] - 18.12.2026` zusammengezogen,
+  englisch, Stichpunkte statt Aufsatz (`6537323a`). Tag-Lage: der lokale Tag `2.20.2` zeigt noch auf
+  `14a376fd` und ist NICHT auf origin — vor dem neuen Release lokal löschen (`git tag -d 2.20.2`) und auf
+  den Release-Commit setzen. `2.20.1` (`55287726`) ist auf origin getaggt, hat aber keine eigene
+  CHANGELOG-Sektion mehr — sein Inhalt läuft mit als 2.20.2. Tag, Merge, Release und die Homepage-Zeile
+  macht Paul; seine Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
 
 ## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
@@ -88,10 +92,11 @@
 
 ## Nächste Schritte
 
-1. 2.20.3: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 10 Commits vor `main` (`641ce4d1`), gepusht.
-   Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
-   UI-Harness-Tests (R-PI5) — dann Squash-Merge und Tag `2.20.3` durch Paul. Der Target-Sprung auf
-   releases/2026-09 ist längst in `main`; `story/target-2026-09` braucht keinen Merge mehr.
+1. 2.20.2: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 17 Commits vor `main` (`641ce4d1`), gepusht; CHANGELOG
+   fertig. Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
+   UI-Harness-Tests (R-PI5) — dann den lokalen Tag `2.20.2` löschen und neu setzen, Squash-Merge und
+   Release durch Paul. Der Target-Sprung auf releases/2026-09 ist längst in `main`;
+   `story/target-2026-09` braucht keinen Merge mehr.
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -109,7 +114,7 @@
 7. Fallstrick, von mir selbst reingefallen: der Skill-Katalog ist Projekt-ORDNER **und** Config-Raum
    (`~/.peon/skills`, gepflegt aus `ai-skill-codex`). `test-honesty` und `component-architecture` sind
    dort, nicht in `.agents/skills` — vor jeder „Skill fehlt"-Aussage `skillList`, nicht `ls`.
-8. Nacharbeit NACH dem 2.20.3-Release (Paul: klein, aber erst nach dem Release; Review-Funde und
+8. Nacharbeit NACH dem 2.20.2-Release (Paul: klein, aber erst nach dem Release; Review-Funde und
    Messwerte liegen in `peon-plan/review-findings-2026-12-18.md` und
    `peon-plan/swt-geometry-2026-12-18.md` (zur Sicherung committet, nach der Nacharbeit weg):
    Frage-Widget — Doc R-UI2 auf eine Zeile statt `SWT.WRAP` (Entscheidung steht aus), Breitenbudget
