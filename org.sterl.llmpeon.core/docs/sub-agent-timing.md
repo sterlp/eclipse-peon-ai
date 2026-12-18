@@ -12,8 +12,8 @@ Exactly the tools that dispatch a nested agent get the timing; ordinary tools do
 
 | Tool | Sub-agent | UI display name | Done line |
 | --- | --- | --- | --- |
-| `PoDelegateTool` (`talkPlan` / `planWithPlanAgent` / `askDev` / `buildWithDev`) | Jon's Plan / Dev | **Plan** / **Dev** | `Plan done. (3s)` / `Dev done. (12s)` |
-| `SearchAgentTool` (`searchAgent`) | the search sub-agent | **Search** | `Search done. (12s)` |
+| `PoDelegateTool` (`talkPlan` / `planWithPlanAgent` / `askDev` / `buildWithDev`) | Jon's Plan / Dev | **Plan** / **Dev** | Stats-Zeile [token-usage](token-usage.md) R6, z. B. `Dev done 15:34 · 3m 28s · …` |
+| `SearchAgentTool` (`searchAgent`) | the search sub-agent | **Search** | Stats-Zeile R6, `Search done 15:34 · 12s · …` |
 | `CompactSessionTool` (`compactSession`) | the `AiCompressorAgent` | **Compact** | seit R-CT-8 (2026-10-24) entfallen: die alte `🗜 Compact done for <agent>. (1m 5s) (N chars)`-Zeile ist durch die uniforme Compact-End-Zeile `🗜 <Agent> compacted: … (Ns, HH:mm) (N chars)` ersetzt ([compact-lock.md](compact-lock.md) R-CT-8) — das Tool emittiert selbst nichts mehr |
 
 Compaction is no longer invisible since R-CT-8 (2026-10-24): the uniform Compact-End-Zeile
@@ -26,8 +26,7 @@ The role names are the agents' **display names** (ADR-0079) and appear in the `o
 lines for a readable chat. They are **not** tool names: the `@Tool` names stay functional
 (`talkPlan`/`planWithPlanAgent`/`askDev`/`buildWithDev`/`searchAgent`/`compactSession`), and the fallback/error results the model
 reads keep the plain role names (`Plan returned no result`, `Search agent failed …`). So the
-names can be re-flavoured freely without touching model behaviour — and the timing tests assert the
-`done. (Ns)` suffix, not the name.
+names can be re-flavoured freely without touching model behaviour.
 
 ## Rules
 
@@ -46,29 +45,18 @@ THEN the elapsed wall-clock of that call is measured (monotonic clock)
 
 ### SAT2: Append the elapsed time to the done line ✅
 
-The elapsed time is appended to the tool's **done** progress line as ` (<elapsed>)`.
+Plan, Dev, Review und Search: die Done-Zeile ist die Stats-Zeile aus [token-usage.md](token-usage.md) R6
+(Uhrzeit, Dauer, Kontext, Token, Compacts; `failed` bei Fehler).
 
-- `PoDelegateTool`: `"<display name> done. (3s)"` (display name = `Plan` / `Dev`).
-- `SearchAgentTool`: `"Search done. (12s)"` — timing is reported only on the **success** path; a
-  failed search still reports via `onProblem` (unchanged), no timing.
 - `CompactSessionTool`: **keine eigene Done-Zeile mehr** — die uniforme Compact-End-Zeile
   (R-CT-8, [compact-lock.md](compact-lock.md)) übernimmt Dauer, Uhrzeit, Ergebnisgröße und
   Agent-Namen; 🗜-Präfix bleibt über die Start-/End-Zeilen erhalten ([icons.md](../../org.sterl.llmpeon/docs/icons.md)).
 
 **BDD:**
 ```
-GIVEN Jon's Plan slave finishes after ~3 seconds
-THEN the progress line reads "Plan done. (3s)"
-
-GIVEN the search agent finishes after ~12 seconds
-THEN the progress line reads "Search done. (12s)"
-
 GIVEN a compaction finishes after ~65 seconds
 THEN the uniform compact end line "🗜 <agent> compacted: … (1m 5s, HH:mm) (N chars)" is emitted
      (R-CT-8 — compaction is no longer invisible; no separate "Compact done" line)
-
-GIVEN the search agent fails
-THEN it reports the problem as before, with no timing line
 ```
 
 ### SAT3: Format — whole seconds, minutes when long ✅

@@ -1,34 +1,5 @@
 package org.sterl.llmpeon.tool;
 
-import java.lang.reflect.Method;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
-
-import org.jspecify.annotations.NonNull;
-import org.sterl.llmpeon.agent.model.TaggedInput;
-import org.sterl.llmpeon.compact.HandleToolLoopCompactComponent;
-import org.sterl.llmpeon.exception.ExceptionUtil;
-import org.sterl.llmpeon.mcp.McpService;
-import org.sterl.llmpeon.queuedmessages.QueuedUserMessages;
-import org.sterl.llmpeon.shared.OwnerMonitor;
-import org.sterl.llmpeon.shared.StringUtil;
-import org.sterl.llmpeon.tool.component.RescueToolComponent;
-import org.sterl.llmpeon.tool.component.SmartToolExecutor;
-import org.sterl.llmpeon.tool.model.ToSimpleMessage;
-import org.sterl.llmpeon.tool.tools.AbstractTool;
-import org.sterl.llmpeon.tool.tools.CompactSessionTool;
-import org.sterl.llmpeon.tool.tools.SearchAgentTool;
-import org.sterl.llmpeon.tool.tools.ShellTool;
-import org.sterl.llmpeon.tool.web.WebFetchTool;
-import org.sterl.llmpeon.tool.web.WebSearchTool;
-
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -40,7 +11,37 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import java.lang.reflect.Method;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
+import org.sterl.llmpeon.agent.model.TaggedInput;
+import org.sterl.llmpeon.compact.HandleToolLoopCompactComponent;
+import org.sterl.llmpeon.exception.ExceptionUtil;
+import org.sterl.llmpeon.mcp.McpService;
+import org.sterl.llmpeon.queuedmessages.QueuedUserMessages;
+import org.sterl.llmpeon.shared.NumberUtil;
+import org.sterl.llmpeon.shared.OwnerMonitor;
+import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.tool.component.RescueToolComponent;
+import org.sterl.llmpeon.tool.component.SmartToolExecutor;
+import org.sterl.llmpeon.tool.guardrail.GuardrailService;
+import org.sterl.llmpeon.tool.guardrail.ToolView;
+import org.sterl.llmpeon.tool.model.ToSimpleMessage;
+import org.sterl.llmpeon.tool.tools.AbstractTool;
+import org.sterl.llmpeon.tool.tools.CompactSessionTool;
+import org.sterl.llmpeon.tool.tools.SearchAgentTool;
+import org.sterl.llmpeon.tool.tools.ShellTool;
+import org.sterl.llmpeon.tool.web.WebFetchTool;
+import org.sterl.llmpeon.tool.web.WebSearchTool;
 
 /**
  * Owns all tools and the tool registry.
@@ -265,7 +266,7 @@ public class ToolService {
                     log.error("Tool {} with args {} failed", tr.name(), tr.arguments(), e);
                     req.getMonitor().onProblem(StringUtil.toolFailureLine(tr.name(), e, Clock.systemDefaultZone()));
                     toolResults.add(ToolExecutionResultMessage.from(tr.id(), tr.name(),
-                            StringUtil.toolFailureResult(tr.name(), e)));
+                            guarded(tr, req, StringUtil.toolFailureResult(tr.name(), e))));
                 }
             }
         } finally {
@@ -412,17 +413,46 @@ public class ToolService {
         if (mcpGroupService != null) {
             monitor.onTool("Running MCP: " + tr.name() + " - " + tr.arguments());
             result = mcpGroupService.executeTool(tr);
-            monitor.onTool("MCP " + tr.name() + " done. " + StringUtil.charsSuffix(result));
             log.debug("MCP Tool {} result size: {}", tr.name(), result == null ? "null" : result.length());
-            // R-RS-3: a null result is an honest empty for the LLM (langchain4j rejects null message text)
-            return ToolExecutionResultMessage.from(tr, result == null ? "" : result);
         } else if (executor == null) {
             result = "Error: unknown tool '" + tr.name() + "' check spelling";
             monitor.onProblem(result);
         } else {
             result = executor.run(tr, req);
         }
-        return ToolExecutionResultMessage.from(tr, result);
+        var guardedResult = guarded(tr, req, result);
+        result = result == null ? "" : result;
+        int limit = req.getConfig().effectiveMaxToolResultChars();
+        if (mcpGroupService != null || result.length() > limit) {
+            var sizes = result.length() > limit
+                    ? "(" + NumberUtil.format(result.length(), req.getConfig().effectiveLocale()) + " chars, trimmed to "
+                            + NumberUtil.format(limit, req.getConfig().effectiveLocale()) + " chars)"
+                    : StringUtil.charsSuffix(result);
+            monitor.onTool((mcpGroupService != null ? "MCP " + tr.name() + " done. " : tr.name() + " result ") + sizes);
+        }
+        return ToolExecutionResultMessage.from(tr, guardedResult);
+    }
+
+    private String guarded(ToolExecutionRequest tr, ToolLoopRequest req, String text) {
+        var result = text == null ? "" : text;
+        int limit = req.getConfig().effectiveMaxToolResultChars();
+        return GuardrailService.standard(limit).apply(toolView(tr), result);
+    }
+
+    private ToolView toolView(ToolExecutionRequest tr) {
+        var executor = toolExecutors.get(tr.name());
+        var mcp = executor == null ? findMcpService(tr.name()) : null;
+        if (mcp != null) {
+            var server = mcp.serverOf(tr.name()).orElse("unknown");
+            return new ToolView(
+                    ToolView.Source.MCP, tr.name(), server, true,
+                    "mcp: " + server + "/" + tr.name());
+        }
+        var tool = executor == null ? null : executor.getTool();
+        boolean untrusted = tool != null && tool.isUntrusted();
+        return new ToolView(
+                ToolView.Source.BUILT_IN, tr.name(), null, untrusted,
+                untrusted ? tool.untrustedHead(tr.name(), tr.arguments()) : null);
     }
 
     /**

@@ -10,6 +10,8 @@ public interface PeonConstants {
     String PREF_PROVIDER_TYPE    = LlmConfigKeys.PROVIDER_TYPE;
     String PREF_URL              = LlmConfigKeys.URL;
     String PREF_TOKEN_WINDOW     = LlmConfigKeys.TOKEN_WINDOW;
+    String PREF_SEARXNG_URL = LlmConfigKeys.SEARXNG_URL;
+    String PREF_MAX_TOOL_RESULT_CHARS = LlmConfigKeys.MAX_TOOL_RESULT_CHARS;
     String PREF_MAX_TOKENS       = LlmConfigKeys.MAX_TOKENS;
     String PREF_TIMEOUT          = LlmConfigKeys.TIMEOUT;
 

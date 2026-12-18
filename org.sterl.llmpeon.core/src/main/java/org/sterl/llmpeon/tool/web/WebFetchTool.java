@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.shared.ArgsUtil;
+import org.sterl.llmpeon.agent.model.TaggedInput;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.sterl.llmpeon.shared.BoundedLruCache;
 import org.sterl.llmpeon.shared.FileLines;
 import org.sterl.llmpeon.shared.StringUtil;
@@ -43,6 +45,17 @@ public class WebFetchTool extends AbstractTool {
     static final int MAX_WINDOW_LINES = 500;
     static final int SNIPPET_LINES = 10;
 
+    @Override public boolean isUntrusted() { return true; }
+
+    @Override public String untrustedHead(String toolName, String argumentsJson) {
+        try {
+            return TaggedInput.WEB_HEAD + objectMapper.readTree(argumentsJson).path("url").asText();
+        } catch (IOException | RuntimeException invalid) {
+            return TaggedInput.WEB_HEAD + "webFetchAsMarkdown";
+        }
+    }
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient;
     private final FlexmarkHtmlConverter htmlToMarkdownConverter;
     private final BoundedLruCache<String, FetchedPage> pageCache = new BoundedLruCache<>(CACHE_MAX_URLS);
@@ -65,7 +78,7 @@ public class WebFetchTool extends AbstractTool {
      * @param endLine last line of the window (1-based); null/0 = window default (clamped to {@value #MAX_WINDOW_LINES})
      * @return numbered lines plus disclosure, or an honest error message
      */
-    @Tool("Fetch a URL as cached text, paginated. HTML is converted to Markdown; any other content type (text/plain, JSON, …) is returned as raw text — the footer names which. startLine/endLine (1-based, 0 = default) page the result; max 500 lines per call, disclosed. HTTP 4xx/5xx: status plus snippet.")
+    @Tool("Fetch a URL as cached text, paginated. HTML is converted to Markdown; any other content type (text/plain, JSON, …) is returned as raw text — the header names which. Continue reading with startLine/endLine (1-based, 0 = default); max 500 lines per call, disclosed. HTTP 4xx/5xx: status plus snippet.")
     public String webFetchAsMarkdown(@P(name = "url") String url,
                                      @P(name = "startLine", description = "first line, 1-based; 0 = start of document", required = false) Integer startLine,
                                      @P(name = "endLine", description = "last line, 1-based; 0 = window default", required = false) Integer endLine)
@@ -76,7 +89,7 @@ public class WebFetchTool extends AbstractTool {
         if (fetched.status() >= 400) {
             // R-WEB-3: status plus snippet of the first lines, never the full body
             return "Failed to fetch " + url + ". HTTP status " + fetched.status()
-                    + System.lineSeparator() + WebBlock.lines(url, fetched.page().text(), 1, SNIPPET_LINES);
+                    + System.lineSeparator() + FileLines.extract(fetched.page().text(), 1, SNIPPET_LINES).replaceFirst("\\R$", "");
         }
         FetchedPage page = fetched.page();
         String text = page.text();
@@ -100,14 +113,10 @@ public class WebFetchTool extends AbstractTool {
         }
         int shownEnd = Math.min(end, total);
 
-        StringBuilder builder = new StringBuilder(WebBlock.lines(url, text, start, shownEnd));
-        builder.append(System.lineSeparator());
-        // the label qualifies the content, the read-on hint stays the last token
-        builder.append("lines ").append(start).append('\u2013').append(shownEnd).append(" of ").append(total)
-                .append(" (").append(page.pathLabel()).append(')');
-        if (shownEnd < total) {
-            builder.append(" — read on with startLine=").append(shownEnd + 1);
-        }
+        StringBuilder builder = new StringBuilder(url).append(' ').append(text.length() / 1024).append(" KB, lines ").append(start).append('\u2013').append(shownEnd)
+                .append(" of ").append(total).append(" (").append(page.pathLabel()).append(')');
+        if (shownEnd < total) builder.append(" — read on with startLine=").append(shownEnd + 1);
+        builder.append(System.lineSeparator()).append(FileLines.extract(text, start, shownEnd).replaceFirst("\\R$", ""));
         String result = builder.toString();
         onTool("Fetched " + url + " " + StringUtil.charsSuffix(result));
         return result;
@@ -154,9 +163,6 @@ public class WebFetchTool extends AbstractTool {
 
     /** One fetched page as the caller receives it: the text and how it was produced (R-WEB-13). */
     private record FetchedPage(String text, boolean convertedFromHtml) {
-        FetchedPage {
-            text = WebBlock.defuse(text);
-        }
 
         String pathLabel() {
             return convertedFromHtml ? "converted from HTML" : "raw text";

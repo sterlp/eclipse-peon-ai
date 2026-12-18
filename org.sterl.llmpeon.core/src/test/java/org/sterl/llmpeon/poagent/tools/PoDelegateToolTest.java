@@ -102,7 +102,7 @@ class PoDelegateToolTest {
         assertThat(tool.getPlanSlave().getMemory().containsUserMessage("make a plan")).isTrue();
         // AND
         // Token-Zahl ist plattformabhängig (lineSeparator im Prompt) — wir prüfen das Format des Kontext-Reports, nicht die Zahl.
-        assertThat(reply).containsPattern("Context: ~\\d+ \\(estimate\\) token - \\d+% used\\.");
+        assertThat(reply).containsPattern("context ~[\\d.,]+[kM]? \\(\\d+%\\)");
     }
 
     @Test
@@ -119,17 +119,16 @@ class PoDelegateToolTest {
         
         // AND
         // Token-Zahl ist plattformabhängig (lineSeparator im Prompt) — wir prüfen das Format des Kontext-Reports, nicht die Zahl.
-        assertThat(reply).containsPattern("Context: ~\\d+ \\(estimate\\) token - \\d+% used\\.");
+        assertThat(reply).containsPattern("context ~[\\d.,]+[kM]? \\(\\d+%\\)");
     }
 
     // UC-TD-1
-    /** Pins the full stats tail of a dispatch reply — the CallStats migration must stay byte-identical. */
     @Test
-    void dispatchReplyPinsStatsSuffixFormat() {
+    void dispatchReplyStartsWithStats() {
         var reply = newTool().askDev("x");
 
         assertThat(reply).containsPattern(
-                "done\\. Context: ~\\d+ \\(estimate\\) token - \\d+% used\\. \\(\\d+(?:m \\d+)?s, \\d{2}:\\d{2}\\)");
+                "^Dev done \\d{2}:\\d{2} · \\d+(?:m \\d+)?s · context ~[\\d.,]+[kM]? \\(\\d+%\\) · ↑ 0k · ↓ 0k");
     }
 
 

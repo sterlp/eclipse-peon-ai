@@ -194,7 +194,7 @@ class SearchAgentToolRollingContextTest {
         logger.addAppender(appender);
         try {
             var result = new Fixture().run("failure", r -> { throw failure; });
-            assertThat(result).startsWith("Search agent failed:")
+            assertThat(result).startsWith("Search failed ").contains("\nSearch agent failed:")
                     .contains("full trace in log").doesNotContain("check problem and hint user", "Provider.frame40(");
             assertThat(result.lines().filter(line -> line.startsWith("\tat "))).hasSize(5);
             var event = appender.list.stream().filter(e -> e.getThrowableProxy() != null).findFirst().orElseThrow();
@@ -216,10 +216,10 @@ class SearchAgentToolRollingContextTest {
         fixture.search("q-0", "near-cap-head" + "x".repeat(9_887));
 
         // WHEN (a) — the provider throws
-        assertThat(fixture.searchFailing("q-2")).startsWith("Search agent failed");
+        assertThat(fixture.searchFailing("q-2")).startsWith("Search failed ").contains("\nSearch agent failed");
 
         // WHEN (b) — the search ends without an answer text
-        assertThat(fixture.searchWithoutAnswer("q-3")).isEqualTo("Search completed but returned no result");
+        assertThat(fixture.searchWithoutAnswer("q-3")).startsWith("Search done ").endsWith("\nSearch completed but returned no result");
 
         // WHEN (c) — the user stopped the call after the answer arrived (executeLoop breaks on cancel)
         fixture.monitor.canceled = true;

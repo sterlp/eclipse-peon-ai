@@ -3,8 +3,10 @@ package org.sterl.llmpeon.poagent.tools;
 import java.io.UncheckedIOException;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 
@@ -15,8 +17,11 @@ import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.plan.PlanFiles;
 import org.sterl.llmpeon.prompt.PeonPaths;
 import org.sterl.llmpeon.prompt.PromptLoader;
+import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.shared.ArgsUtil;
+import org.sterl.llmpeon.shared.AssignmentMonitor;
 import org.sterl.llmpeon.shared.CallStats;
+import org.sterl.llmpeon.shared.StatsLine;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.tool.tools.AbstractTool;
 
@@ -238,38 +243,53 @@ public class PoDelegateTool extends AbstractTool {
             standingOrders.add(PLAN_LOCATION);
         });
         target.setTurnContextSupplier(() -> standingOrders);
-        compactSlaveBeforeDelegation(target);
+        var assignment = new AssignmentMonitor(monitor);
+        compactSlaveBeforeDelegation(target, assignment);
 
         // TODO custom style for the UI as agent message ...
         onTool(target.getName() + " start: " + System.lineSeparator() + prompt);
         
         return CallStats.run((a, t) -> {
             try {
-                final var response = target.call(prompt, this.monitor);
-
-                final var statsLine = target.getName() + " done. " + contextUsed(target) + " " + t.suffix();
+                final var response = target.call(prompt, assignment);
+                t.stop();
+                final var statsLine = assignmentLine(target, false, t, assignment);
                 final var answer = response != null
                         ? response.aiMessage().text()
                         : null;
 
                 final var result = StringUtil.hasValue(answer)
-                        ? answer + System.lineSeparator() + statsLine
-                        : target.getName() + " returned no result " + statsLine;
+                        ? statsLine + System.lineSeparator() + answer
+                        : statsLine + System.lineSeparator() + target.getName() + " returned no result";
                 onTool(statsLine + " " + StringUtil.charsSuffix(result));
                 return result;
             } catch (IllegalStateException e) {
-                onProblem(target.getName() + " " + e.getMessage()  + " " + t.suffix());
-                return "Failed: " + target.getName() + " " + e.getMessage() + " " + t.suffix();
+                t.stop();
+                var line = assignmentLine(target, true, t, assignment);
+                onProblem(line + " " + e.getMessage());
+                return line + System.lineSeparator() + "Failed: " + target.getName() + " " + e.getMessage();
             }
         }, target, startListener, endListener);
     }
 
+    private String assignmentLine(AiAgent target, boolean failed, CallStats stats, AssignmentMonitor assignment) {
+        var memory = target.getMemory();
+        var percent = autoCompactAfter.getAsInt() > 0
+                ? OptionalInt.of(target.tokenContextUsedInPercent()) : OptionalInt.empty();
+        return StatsLine.of(target.getName(), failed, stats, memory.getTotalTokenUsed(),
+                memory.isTokenEstimate(), percent, assignment.tokens(), assignment.compacts(), locale());
+    }
+
+    private Locale locale() {
+        return request == null ? Locale.getDefault() : request.getConfig().effectiveLocale();
+    }
+
     /** Paul: 0.7 des geteilten Budgets — vor der Delegation compacten, sonst stirbt der Task. */
-    private void compactSlaveBeforeDelegation(AiAgent slave) {
+    private void compactSlaveBeforeDelegation(AiAgent slave, AiMonitor assignment) {
         var budget = autoCompactAfter.getAsInt();
         if (budget <= 0) return;                                   // R-CIB-1: 0 = off
         if (slave.getMemory().getTotalTokenUsed() <= (int) (budget * SLAVE_COMPACT_FACTOR)) return;
-        var result = slave.compact(monitor);                       // R-CT-8: its compact sends the one end line
+        var result = slave.compact(assignment);                    // R-CT-8: its compact sends the one end line
         if (result.status() != CompactResult.Status.COMPACTED) return;
     }
 

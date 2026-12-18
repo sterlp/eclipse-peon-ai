@@ -69,6 +69,17 @@ class CallStatsTest {
         assertThat(stats.duration()).isEqualTo("0s");
     }
 
+    @Test
+    void firstStopKeepsDurationAndClockTime() {
+        var clock = new MutableClock();
+        var stats = new CallStats(clock);
+        clock.advance(Duration.ofSeconds(59));
+        stats.stop();
+        clock.advance(Duration.ofSeconds(2));
+        stats.stop();
+        assertThat(stats.suffix()).isEqualTo("(59s, 14:32)");
+    }
+
     // UC-TD-1
     @Test
     void startWithSystemClockProducesSuffixShape() {

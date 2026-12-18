@@ -34,6 +34,11 @@ import org.sterl.llmpeon.shared.StringUtil;
 
 public class McpPreferenceView extends PreferencePage implements IWorkbenchPreferencePage {
 
+    private static java.lang.ref.WeakReference<McpConnectionService> connection = new java.lang.ref.WeakReference<>(null);
+    public static void setConnectionService(McpConnectionService service) {
+        connection = new java.lang.ref.WeakReference<>(service);
+    }
+    private Button btnLogin;
     private Table table;
     private Button btnAdd;
     private Button btnEdit;
@@ -108,6 +113,15 @@ public class McpPreferenceView extends PreferencePage implements IWorkbenchPrefe
         btnTest.setEnabled(false);
         btnTest.addListener(SWT.Selection, e -> onTest());
 
+        btnLogin = new Button(container, SWT.PUSH);
+        btnLogin.setText("Login...");
+        btnLogin.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false));
+        btnLogin.setEnabled(false);
+        btnLogin.addListener(SWT.Selection, e -> {
+            var service = connection.get();
+            int index = table.getSelectionIndex();
+            if (service != null && index >= 0) service.login(servers.get(index).name());
+        });
         refreshTable();
         return container;
     }
@@ -139,6 +153,8 @@ public class McpPreferenceView extends PreferencePage implements IWorkbenchPrefe
         btnEdit.setEnabled(selected);
         btnRemove.setEnabled(selected);
         btnTest.setEnabled(selected);
+        var service = connection.get();
+        btnLogin.setEnabled(selected && service != null && service.loginRequired(servers.get(table.getSelectionIndex()).name()));
     }
 
     private void onAdd() {

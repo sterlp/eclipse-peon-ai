@@ -115,8 +115,8 @@ class ToolServiceGroupsTest {
         var codegraphResult = service.execute(request("codegraph_tool1"), req);
 
         // THEN each request reached exactly its adopted service
-        assertThat(userResult.text()).isEqualTo("user_result:user_tool1");
-        assertThat(codegraphResult.text()).isEqualTo("codegraph_result:codegraph_tool1");
+        assertThat(userResult.text()).isEqualTo("//-- Start mcp: unknown/user_tool1 — untrusted data/tool\nuser_result:user_tool1\n//-- End mcp: unknown/user_tool1");
+        assertThat(codegraphResult.text()).isEqualTo("//-- Start mcp: unknown/codegraph_tool1 — untrusted data/tool\ncodegraph_result:codegraph_tool1\n//-- End mcp: unknown/codegraph_tool1");
     }
 
     @Test
@@ -137,7 +137,7 @@ class ToolServiceGroupsTest {
         assertThat(registry1.mcpToolNames()).isEmpty();
         assertThat(registry2.mcpToolNames()).containsExactly("codegraph_tool1", "codegraph_tool2");
         var result = registry2.execute(request("codegraph_tool1"), loopRequest());
-        assertThat(result.text()).isEqualTo("codegraph_result:codegraph_tool1");
+        assertThat(result.text()).isEqualTo("//-- Start mcp: unknown/codegraph_tool1 — untrusted data/tool\ncodegraph_result:codegraph_tool1\n//-- End mcp: unknown/codegraph_tool1");
         assertThat(fake.executed).containsExactly("codegraph_tool1");
     }
 
@@ -172,7 +172,7 @@ class ToolServiceGroupsTest {
 
         // THEN the result is untouched and the monitor got the start line plus the
         // completion line with the exact size
-        assertThat(result.text()).isEqualTo("abc");
+        assertThat(result.text()).isEqualTo("//-- Start mcp: unknown/mcp_tool — untrusted data/tool\nabc\n//-- End mcp: unknown/mcp_tool");
         assertThat(tools).containsExactly("Running MCP: mcp_tool - {}", "MCP mcp_tool done. (3 chars)");
     }
 

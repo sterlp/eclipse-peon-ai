@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.shared.CallStats;
 import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 
 /**
  * The compact's user-facing wording and visibility policy — one home, no scattered literals
@@ -58,7 +59,7 @@ public final class CompactFeedback {
 
     /** Token display for the end-line: under 1000 raw (never {@code "0k"}), above compact as k/M. */
     private static String tokens(int value) {
-        return value < 1000 ? String.valueOf(value) : StringUtil.toK(value);
+        return value < 1000 ? String.valueOf(value) : NumberUtil.formatShort(value);
     }
 
     /**

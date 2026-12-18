@@ -193,6 +193,18 @@ The **Token Window** setting is the compact threshold: when the conversation exc
 
 This value is the compact budget — the threshold at which Peon compacts the conversation. It is not the model's context window and not a send limit. For details on when and how compaction runs, see [Conversation Compaction](../usage/compact.md).
 
+### Max tool result chars
+
+One limit for every tool result (built-in and MCP). A longer result is cut to its head and tail and ends with
+`(result trimmed: original N chars, shown M — limit your result)`; the chat line names both sizes. `0` (default)
+means automatic: three quarters of **Auto compact after**, but never below 25,000 chars. Tools no longer have
+limits of their own. Results of MCP and web tools additionally arrive in a block marked `untrusted data/tool`.
+
+### SearXNG URL
+
+Empty (default): `webSearch` asks DuckDuckGo. Set: every search goes to your own SearXNG instance — see
+[Web search with your own SearXNG](mcp-configuration.md#web-search-with-your-own-searxng).
+
 ---
 
 #### Important Considerations

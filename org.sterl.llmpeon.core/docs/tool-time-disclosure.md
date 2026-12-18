@@ -7,10 +7,10 @@ idPrefix: TD
 > **Status:** ✅ done (2026-09-22, Paul)
 > **Fachdoc:** dieses Doc   **ADRs:** [ADR-0053](../../docs/adr/0053-call-stats-shared-helper.md)
 
-> **❌ Position (Paul 2026-12-15):** Dauer + Uhrzeit wandern an den **Anfang** des Ergebnisses —
-> [Tool-Guardrails R-TG-2](tool-guardrails.md); wo unten „am Ende" steht, gilt das bis zum Umbau.
+> **Position (Paul 2026-12-15, gebaut 2026-12-16):** Dauer + Uhrzeit stehen am **Anfang** des Ergebnisses —
+> [Tool-Guardrails R-TG-2](tool-guardrails.md): eine Kürzung des Endes nimmt sie nie mit.
 
-**Ziel:** Der LLM sieht am Ende von langlaufenden Tool-Aufrufen **Dauer + Uhrzeit** — er kann
+**Ziel:** Der LLM sieht bei langlaufenden Tool-Aufrufen **Dauer + Uhrzeit** — er kann
 Timeout/Retry skalieren, Hangs einordnen und Tageszeit-Kontext ableiten. Vorbild ist das bestehende
 Muster in `PoDelegateTool` („done. Context: … (1m 5s, 14:32)"). Scope-Entscheidung Paul (Option B):
 Shell + eclipseRunJavaTests + eclipseBuildProject; abgelehnt für den Rest (siehe [open-points.md](../../docs/open-points.md)).
@@ -36,7 +36,7 @@ PoDelegate-Output ändert sich dabei **nicht** (Pin).
 
 ### R-TD-2 — `shellRunCommand` meldet Dauer + Uhrzeit ✅
 
-Der Output endet nach dem `Exit code`-Teil mit dem Stats-Suffix `(N, HH:mm)`. **Auch im
+Der Output beginnt mit dem Stats-Suffix `(N, HH:mm)`, danach `cwd`, `Exit code` und die Ausgabe. **Auch im
 Failure-/Timeout-Pfad** wird die **gemessene** Dauer gemeldet (nie die konfigurierte
 Timeout-Sekundenzahl als Dauer) — ein Timeout ohne echte Messdauer wäre eine Lüge über den
 tatsächlichen Verlauf. **Zwei Messpunkte, beide echt (2026-10-19):** das Suffix misst den ganzen
@@ -44,12 +44,12 @@ Tool-Call bis zum Return (inkl. Cleanup/Drain), die Timeout-Meldung `Command tim
 die Zeit bis das Timeout **feuerte** — sie darf die Cleanup-Zeit nicht mitzählen, sonst meldet das
 Tool „4s" bei einem 1s-Timeout ([shell-tool.md](shell-tool.md) R4).
 
-- GIVEN Command läuft 2.4s THEN Output enthält `(2s, <HH:mm>)` am Ende; GIVEN Timeout THEN
+- GIVEN Command läuft 2.4s THEN Output beginnt mit `(2s, <HH:mm>)`; GIVEN Timeout THEN
   ehrlicher Fehler **mit** der gemessenen Dauer, nicht der konfigurierten. *(Automatisiert:
   `ShellToolTest`.)*
 
 #### UC-TD-2 — shellReportsDurationAndTime ✅
-- GIVEN Shell-Aufruf (echter kurzer Befehl) WHEN Antwort an LLM THEN letzter Abschnitt enthält
+- GIVEN Shell-Aufruf (echter kurzer Befehl) WHEN Antwort an LLM THEN erste Zeile enthält
   Dauer + Uhrzeit im R-TD-1-Format; GIVEN Timeout THEN Dauer = gemessen.
 
 ### R-TD-3 — `eclipseRunJavaTests` meldet Dauer + Uhrzeit ✅
@@ -57,10 +57,10 @@ Tool „4s" bei einem 1s-Timeout ([shell-tool.md](shell-tool.md) R4).
 Der Test-Report (`Test run / Tests / Skipped / Failures`) wird um den Stats-Suffix ergänzt. Auch im
 Timeout-Fall (`5 min`-Guard) steht die gemessene Dauer, nicht die konfigurierte Grenze.
 
-- GIVEN Suite-Lauf THEN Report endet mit `(N, HH:mm)`. *(Automatisiert: Plugin-Test, Suite-Stub.)*
+- GIVEN Suite-Lauf THEN Report beginnt mit `(N, HH:mm)`. *(Automatisiert: Plugin-Test, Suite-Stub.)*
 
 #### UC-TD-3 — runTestsReportIncludesStats ✅
-- GIVEN Testlauf-Antwort WHEN Report gerendert THEN Dauer + Uhrzeit am Ende; GIVEN Timeout THEN
+- GIVEN Testlauf-Antwort WHEN Report gerendert THEN Dauer + Uhrzeit am Anfang; GIVEN Timeout THEN
   gemessene Dauer.
 
 ### R-TD-4 — `eclipseBuildProject` meldet Dauer + Uhrzeit ✅
@@ -68,10 +68,10 @@ Timeout-Fall (`5 min`-Guard) steht die gemessene Dauer, nicht die konfigurierte 
 Der Build-Report bekommt denselben Stats-Suffix wie R-TD-3 — identisches Muster, identischer
 Helper, keine Sonderlogik.
 
-- GIVEN Build-Aufruf THEN Report endet mit `(N, HH:mm)`. *(Automatisiert: Plugin-Test.)*
+- GIVEN Build-Aufruf THEN Report beginnt mit `(N, HH:mm)`. *(Automatisiert: Plugin-Test.)*
 
 #### UC-TD-4 — buildReportIncludesStats ✅
-- GIVEN Build-Aufruf THEN Report endet mit Stats-Suffix; Failure-Pfad inklusive.
+- GIVEN Build-Aufruf THEN Report beginnt mit Stats-Suffix; Failure-Pfad inklusive.
 
 ### R-TD-5 — ShellTool-onTool-Zeilen tragen Dauer + Uhrzeit ✅ done (2026-10-01, Paul; kein Test — Anzeige-Präzisierung)
 
@@ -103,14 +103,14 @@ genannte Timeout-Frist.
 * Die **Ausnahme** bei ungültigem Arbeitsverzeichnis ist kein Ausgang im Sinn dieser Regel: das Tool gibt
   nichts zurück, der Fehler erscheint als Tool-Fehler — ohne Suffix, ohne Dauer.
 * **Genau ein** Suffix pro Antwort: ein zweites `(Ns, HH:mm)` im Body ist ein Verstoß, auch wenn die
-  letzte Zeile stimmt.
+  erste Zeile stimmt.
 
 #### UC-TD-5: Jeder Ausgang trägt Dauer und Uhrzeit ✅
 
 ```gherkin
 Given ein Shell-Aufruf endet mit einem Fehler, einer Unterbrechung oder einer abgelehnten Bestätigung
 When die Antwort an das Modell gebaut wird
-Then endet sie mit dem Stats-Suffix im Format von R-TD-1
+Then beginnt sie mit dem Stats-Suffix im Format von R-TD-1
   And die Dauer ist die gemessene, nie eine konfigurierte Zahl
 ```
 

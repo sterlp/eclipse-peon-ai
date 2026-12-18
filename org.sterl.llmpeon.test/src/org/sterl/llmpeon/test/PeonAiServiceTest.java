@@ -180,10 +180,10 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         var shell = aiService.getSharedToolService().getTool(ShellTool.class).orElseThrow();
         var expectedCwd = Path.of(JdtUtil.diskPathOf(project)).toAbsolutePath().normalize();
 
-        var lines = shell.shellRunCommand(pwdCommand(), null, null, null, null).lines().toList();
+        var lines = shell.shellRunCommand(pwdCommand(), null, null, null).lines().toList();
 
-        assertEquals("first line must disclose the effective cwd: " + lines, "cwd=" + expectedCwd, lines.get(0));
-        assertEquals("must execute in the active project dir: " + lines, expectedCwd.toString(), lines.get(1));
+        assertEquals("first line must disclose the effective cwd: " + lines, "cwd=" + expectedCwd, lines.get(1));
+        assertEquals("must execute in the active project dir: " + lines, expectedCwd.toString(), lines.get(2));
     }
 
     // R3
@@ -199,10 +199,10 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             aiService.setProject(otherProject);
             var expectedOther = Path.of(JdtUtil.diskPathOf(otherProject)).toAbsolutePath().normalize();
 
-            var lines = shell.shellRunCommand(pwdCommand(), null, null, null, null).lines().toList();
+            var lines = shell.shellRunCommand(pwdCommand(), null, null, null).lines().toList();
 
-            assertEquals("cwd must follow setProject at call time: " + lines, "cwd=" + expectedOther, lines.get(0));
-            assertEquals("must execute in the new project dir: " + lines, expectedOther.toString(), lines.get(1));
+            assertEquals("cwd must follow setProject at call time: " + lines, "cwd=" + expectedOther, lines.get(1));
+            assertEquals("must execute in the new project dir: " + lines, expectedOther.toString(), lines.get(2));
         } finally {
             aiService.setProject(project);
             if (otherProject.exists()) otherProject.delete(true, true, new NullProgressMonitor());
@@ -216,11 +216,11 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             aiService.setProject(null);
             var shell = aiService.getSharedToolService().getTool(ShellTool.class).orElseThrow();
 
-            var lines = shell.shellRunCommand("echo hi", null, null, null, null).lines().toList();
+            var lines = shell.shellRunCommand("echo hi", null, null, null).lines().toList();
 
             var expectedCwd = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
-            assertEquals("no project -> process CWD, disclosed: " + lines, "cwd=" + expectedCwd, lines.get(0));
-            assertEquals("the command must still run: " + lines, "hi", lines.get(1));
+            assertEquals("no project -> process CWD, disclosed: " + lines, "cwd=" + expectedCwd, lines.get(1));
+            assertEquals("the command must still run: " + lines, "hi", lines.get(2));
         } finally {
             aiService.setProject(project);
         }

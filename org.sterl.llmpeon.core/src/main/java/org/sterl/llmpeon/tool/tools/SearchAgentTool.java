@@ -4,10 +4,14 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import org.sterl.llmpeon.ai.AgentModelConfig;
+import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.plan.ProjectPlanTool;
 import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.shared.ArgsUtil;
+import org.sterl.llmpeon.shared.AssignmentMonitor;
+import org.sterl.llmpeon.shared.CallStats;
+import org.sterl.llmpeon.shared.StatsLine;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.tool.LoopOwner;
 import org.sterl.llmpeon.tool.ToolPolicy;
@@ -81,11 +85,12 @@ public class SearchAgentTool extends AbstractTool {
         // decide this search's append (B7)
         var monitor = this.monitor;
 
+        var assignment = new AssignmentMonitor(monitor);
+        var messages = new ThreadSafeMemory();
+        messages.add(UserMessage.from(prompt));
+        var cfg = this.request == null ? LlmConfig.builder().build() : this.request.getConfig();
+        var stats = CallStats.start();
         try {
-            var messages = new ThreadSafeMemory();
-            messages.add(UserMessage.from(prompt));
-
-            var cfg = this.request.getConfig();
             var modelName = cfg.modelConfigFor(AgentModelConfig.SEARCH).model();
             // The sub-loop is parent-independent: its allowlist comes from the SEARCH slot, not
             // from the parent agent (toBuilder would inherit the parent's toolNameFilter, R-CC-15).
@@ -101,6 +106,7 @@ public class SearchAgentTool extends AbstractTool {
                 .toolFilter(filter.and(exec -> allow.test(exec.getSpec().name())))
                 .toolNameFilter(allow)
                 .memory(messages)
+                .monitor(assignment)
                 // R-CC-15: an owner of its own — no parent agent to delegate back to (a sub-loop
                 // compactSession would clear/re-seed the PARENT memory, toBuilder inherits every field,
                 // see ToolLoopRequest) — and its own name on every line it emits (ADR-0078).
@@ -109,10 +115,9 @@ public class SearchAgentTool extends AbstractTool {
             onTool(LOOP_NAME + " "
                     + (modelName == null ? "" : "(" + modelName + ")")
                     + " start:" + System.lineSeparator() + System.lineSeparator() + prompt);
-            long startNanos = System.nanoTime();
-            dev.langchain4j.model.chat.response.ChatResponse response;
-            response = toolService.executeLoop(request.build());
-            long elapsedMillis = (System.nanoTime() - startNanos) / 1_000_000;
+            stats = CallStats.start();
+            var response = toolService.executeLoop(request.build());
+            stats.stop();
 
             String answer = response != null ? response.aiMessage().text() : null;
             // R-LSR-1/2: only a complete search earns a pair — a cancel leaves a partial answer, and
@@ -121,14 +126,24 @@ public class SearchAgentTool extends AbstractTool {
                 rolling.append(prompt, answer);
             }
             String result = StringUtil.hasValue(answer) ? answer : "Search completed but returned no result";
-            onTool(LOOP_NAME + " done. (" + StringUtil.humanElapsed(elapsedMillis) + ")" + " "
-                    + StringUtil.charsSuffix(result));
-            return result;
+            var line = assignmentLine(false, stats, messages, assignment, cfg);
+            onTool(line + " " + StringUtil.charsSuffix(result));
+            return line + "\n" + result;
 
         } catch (Exception e) {
             log.error("SearchAgent error", e);
-            onProblem("SearchAgent error: " + e.getMessage());
-            return StringUtil.toolFailureResult("Search agent", e);
+            stats.stop();
+            var line = assignmentLine(true, stats, messages, assignment, cfg);
+            onProblem(line + " SearchAgent error: " + e.getMessage());
+            return line + "\n" + StringUtil.toolFailureResult("Search agent", e);
         }
     }
+
+    private String assignmentLine(boolean failed, CallStats stats, ThreadSafeMemory messages,
+            AssignmentMonitor assignment, LlmConfig cfg) {
+        return StatsLine.of(LOOP_NAME, failed, stats, messages.getTotalTokenUsed(), messages.isTokenEstimate(),
+                StatsLine.percentOf(messages.getTotalTokenUsed(), cfg.getAutoCompactAfter()),
+                assignment.tokens(), assignment.compacts(), cfg.effectiveLocale());
+    }
+
 }

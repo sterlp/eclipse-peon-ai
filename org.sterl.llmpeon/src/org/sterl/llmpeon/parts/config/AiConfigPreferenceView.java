@@ -67,6 +67,10 @@ public class AiConfigPreferenceView extends FieldEditorPreferencePage implements
         addToolsPreviewButton(grid);
 
         addField(new IntegerFieldEditor(PeonConstants.PREF_TOKEN_WINDOW, "Auto compact after:", getFieldEditorParent()));
+        addField(new IntegerFieldEditor(PeonConstants.PREF_MAX_TOOL_RESULT_CHARS,
+                "Max tool result chars (0 = automatic):", getFieldEditorParent()));
+        addField(new StringFieldEditor(PeonConstants.PREF_SEARXNG_URL,
+                "SearXNG URL (empty = DuckDuckGo):", getFieldEditorParent()));
 
         addField(new BooleanFieldEditor(PeonConstants.PREF_SEND_THINKING_ENABLED,
                 "Resend model thinking - needed by most LLMs like Qwen 3.x, Mistral, DeepSeek", getFieldEditorParent()));

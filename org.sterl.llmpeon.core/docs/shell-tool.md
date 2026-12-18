@@ -1,52 +1,42 @@
 # Shell Tool
 
 Diagnostik- und Arbeits-Shell (`mvn`, `git`, `npm`, `grep`, `wc`, `sed`, `tee`, …) — Dateien lesen und
-schreiben aber immer über die Read-/Write-Tools (**R6**). Output-Kontrolle (Char-Cap, Filter) macht
-das Tool selbst, nicht Shell-Pipes (`| tail`, `| grep` im Command sind die Umwege, die bei Timeout den
-Buffer verlieren).
+schreiben aber immer über die Read-/Write-Tools (**R6**). Den Filter macht das Tool selbst, nicht
+Shell-Pipes (`| tail`, `| grep` im Command sind die Umwege, die bei Timeout den Buffer verlieren); die
+Länge des Ergebnisses begrenzt allein [Tool-Guardrails R-TG-2](tool-guardrails.md).
 
 **Harness-Seam (2026-12-05):** `setEnvironmentCustomizer` und `setOutputFilter` verdrahtet das
 Eclipse-Plugin bewusst nicht — sie sind für die Web-Fabrik (eigene Umgebung, eigener Redaktor). Kein
 Agent im Plugin setzt sie; sie sind kein toter Code, den man entfernen darf.
 
-**2026-10-17 (Output-Trim-Service Slice 1):** `tailLines` → `maxChars` (Clean Break), Kürzung
-über die geteilte Komponente `OutputTrim` (core/shared) — Details:
-[output-trim-service.md](output-trim-service.md).
-
 ## Business Rules
 
-### R1 — Char-Cap via `maxChars` (✅ done, 2026-10-17; ersetzt tailLines/60/3000)
+### R1 — Volle Ausgabe bis zur Speichergrenze ✅ (2026-12-16; ersetzt `maxChars`, Paul 2026-12-15)
 
-`maxChars` steuert, wie viele **Zeichen** des Outputs zurückgegeben werden — Kürzung macht
-ausschließlich `OutputTrim` (Head 1/3 + Tail 2/3, Je-Zeile-Cap 500, Disclosure nennt total/shown):
+Die Shell hat **keinen** Zeichen-Parameter und kürzt nicht selbst; was das Modell sieht, begrenzt
+[R-TG-2](tool-guardrails.md). Das Werkzeug schützt nur den Speicher:
 
-- **kein Parameter oder `<= 0`** → Default **10.000** Zeichen (Context-Schutz).
-- **`maxChars > 0`** → genau dieses Zeichen-Budget.
-- **KEIN Hard-Cap** (Paul 2026-10-16) — ein explizites großes `maxChars` wird nicht heimlich
-  gekappt; der Hard-Cap kommt mit dem [TempFileTool](temp-file-tool.md) (🚧, Slice 2).
+- Bis **1.000.000** Zeichen wird die Ausgabe ganz gesammelt.
+- Darüber bleiben Kopf (1/3) und Ende (2/3); die **erste** Zeile des Ergebnisses nennt das
+  (`(output exceeded 1000000 chars: shown head + tail, N chars total)`).
+- Eine **einzelne Zeile** über der Grenze wird nie verarbeitet: an ihrer Stelle steht
+  `(line with more than 1000000 chars omitted)`, kein Teilstück erreicht Filter, Maskierung oder Ergebnis
+  — eine Maskierung kann so nie an einer Schnittkante versagen (Jon 2026-12-16).
+- Exit-Code, Dauer und Hinweise stehen am **Anfang** des Ergebnisses (R-TG-2).
 
-```
-GIVEN ein Command mit 100 Zeilen Output
-WHEN shellRunCommand ohne maxChars
-THEN max. 10.000 Zeichen werden zurückgegeben
-AND Kürzung wird benannt („… (truncated: N chars total, M shown)")
-
-GIVEN ein Command mit kleinem Output (< Cap)
-WHEN shellRunCommand ohne maxChars
-THEN der volle Output kommt unverändert (kein Disclosure-Noise)
-
-GIVEN ein Command mit 100 Zeilen Output
-WHEN shellRunCommand mit maxChars=20
-THEN Head/Tail-Excerpt auf 20 Zeichen AND Disclosure nennt total/shown
-→ maxCharsHeadTailExcerpt
-
-GIVEN ein Command mit riesigem Output
-WHEN shellRunCommand mit maxChars=500000
-THEN der Output wird NICHT auf 10.000 zurückgestutzt — kein Hard-Cap
+```gherkin
+Given ein Kommando gibt mehr als 1000000 Zeichen in vielen Zeilen aus
+When shellRunCommand läuft
+Then beginnt das Ergebnis mit der Zeile "(output exceeded 1000000 chars: shown head + tail, N chars total)"
+  And es enthält Anfang und Ende der Ausgabe
 ```
 
-Tests: `maxCharsHeadTailExcerpt`, `runOsCommand_filterWithMaxChars`, `filterRunsBeforeTrim`
-(ShellToolTest, core).
+```gherkin
+Given ein Kommando gibt eine einzige Zeile mit mehr als 1000000 Zeichen aus, an deren Ende ein Geheimnis steht
+When shellRunCommand läuft
+Then steht an ihrer Stelle "(line with more than 1000000 chars omitted)"
+  And das Geheimnis steht nicht im Ergebnis
+```
 
 ### R2 — Filter-Parameter (✅ done, 2026-09-04; Pipeline 2026-10-17 präzisiert)
 
@@ -56,17 +46,15 @@ Optionales `filter` (String) = „| grep" vom Tool selbst:
   ([ADR-0035](../../docs/adr/0035-grep-regex-first-literal-fallback.md)); der **Suchmodus** (regex/literal)
   wird im Output disclosed.
 - Filter trifft **pro Zeile** (Zeile enthält Match).
-- **Pipeline: filtern → Char-Trim auf die gefilterten Zeilen** (Filter läuft VOR dem
-  `OutputTrim`-Fenster, am Reader; `eclipseReadConsoleLog` R3 analog).
+- **Pipeline: filtern → Speichergrenze (R1)** (Filter läuft am Reader; `eclipseReadConsoleLog` R3 analog);
+  die Kürzung für das Modell folgt danach in R-TG-2.
 - **Disclosure (Repo-Vertrag):** aktiver Filter wird immer im Output benannt:
   `filter: <pattern> (showing N of M lines)` — ein stummer Filter wäre ein Falsch-Negativ.
-  Filter- **und** Trim-Vermerk stehen in derselben Ausgabe, wenn beide greifen
-  (`runOsCommand_filterWithMaxChars`).
 
 ```
 GIVEN ein Command mit 100 Zeilen, 10 davon enthalten „ERROR"
 WHEN shellRunCommand mit filter="ERROR"
-THEN nur die 10 passenden Zeilen werden zurückgegeben (unter Beachtung des Char-Caps)
+THEN nur die 10 passenden Zeilen werden zurückgegeben
 AND der Output benennt Filter + Suchmodus („filter: ERROR (regex, showing 10 of 100 lines)")
 
 GIVEN ein Command mit 100 Zeilen, keine passt zum Filter
@@ -77,11 +65,6 @@ GIVEN ein Filter mit Regex-Metacharakttern, die nicht compilieren
 WHEN shellRunCommand mit filter="[ungültig"
 THEN Literal-Fallback: exakte Zeichenfolge wird gesucht
 AND der Output benennt den Modus („literal")
-
-GIVEN gefilterte Zeilen überschreiten zusammen maxChars
-WHEN shellRunCommand mit filter + maxChars
-THEN Filter-Disclosure UND Trim-Vermerk erscheinen beide („showing N of M" + „truncated:")
-→ runOsCommand_filterWithMaxChars
 ```
 
 ### R3 — workingDirectory-Default (✅ done, 2026-09-24, Paul; Review ACCEPTED)
@@ -153,7 +136,7 @@ Variante), `shellRunCommand_timeout_reportsMeasuredDurationAndTime` (ShellToolTe
 
 Ein lang laufender Befehl darf **asynchron** starten: `shellRunCommand` bekommt dafür ein optionales
 `async`-Flag (Default **aus** — ohne Flag ändert sich nichts). Es gibt **kein** zweites Shell-Tool:
-Beschreibung, Arbeitsverzeichnis, `filter`, `maxChars`, Bestätigung und Timeout sind in beiden Fällen
+Beschreibung, Arbeitsverzeichnis, `filter`, Bestätigung und Timeout sind in beiden Fällen
 dieselben; ein zweites Tool wäre eine zweite Beschreibung, die dieselben Parameter erklärt, und ein
 zweiter Ort, an dem eine Änderung vergessen wird. Es gibt auch **kein** Warte-, Lese- oder
 Abbruch-Werkzeug (Paul 2026-12-11, [R-ASY-1](async-tool-contract.md)).
@@ -163,8 +146,8 @@ Abbruch-Werkzeug (Paul 2026-12-11, [R-ASY-1](async-tool-contract.md)).
   liest und durchsucht sie mit seinen Datei-Werkzeugen, auch während der Job läuft.
 - **Ende eines Jobs:** das Ergebnis kommt automatisch mit der nächsten Tool-Antwort (R-ASY-7) oder,
   wenn der Turn vorher endet, über R-ASY-3. Es nennt Job-ID, Exit-Code, Dauer und den Pfad der Datei;
-  die Ausgabe darin ist **dieselbe Kürzung wie beim synchronen Aufruf** — `maxChars` (R1) und
-  `filter` (R2) aus dem startenden Aufruf, in Zeichen, keine zweite Grenze.
+  die Ausgabe darin ist **dieselbe wie beim synchronen Aufruf** — `filter` (R2) aus dem startenden
+  Aufruf, Grenze nach R-TG-2, keine zweite Grenze.
 - **Timeout:** `timeout` leer heißt Default. Der Default eines async Jobs ist das **Fünffache** des
   synchronen Defaults (heute 60 s ⇒ 5 min); ein gesetzter `timeout` gilt unverändert. Läuft der Job
   darüber, endet er über den bestehenden Timeout-Pfad aus R4 — Tree-Kill, ehrliche Dauer, Partial
@@ -188,10 +171,10 @@ Then kehrt der Aufruf sofort mit der Job-ID und dem Pfad der Ausgabe-Datei zurü
 ```
 
 ```gherkin
-Given ein async Job mit maxChars=2000 und filter="ERROR" ist fertig
+Given ein async Job mit filter="ERROR" ist fertig
 When das Ergebnis dem Modell zugestellt wird
 Then nennt es Job-ID, Exit-Code, Dauer und den Pfad der Ausgabe-Datei
-  And die Ausgabe ist gefiltert und auf 2000 Zeichen gekürzt wie beim synchronen Aufruf
+  And die Ausgabe ist gefiltert wie beim synchronen Aufruf
 ```
 
 ```gherkin

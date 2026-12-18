@@ -7,7 +7,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
-import org.sterl.llmpeon.shared.StringUtil;
+import org.sterl.llmpeon.shared.NumberUtil;
 import org.sterl.llmpeon.shared.TokenStats;
 
 import dev.langchain4j.model.output.TokenUsage;
@@ -52,9 +52,9 @@ public class TokenHeaderWidget extends Composite {
         long cacheRead = stats.getCachedRead();
         long cacheWrite = stats.getCachedWrite();
         label.setText(
-                "↑ " + StringUtil.toK(sent) 
-                + "  ⇄ " + StringUtil.toK(cacheRead)
-                + "  ↓ " + StringUtil.toK(received)
+                "↑ " + NumberUtil.formatShort(sent)
+                + "  ⇄ " + NumberUtil.formatShort(cacheRead)
+                + "  ↓ " + NumberUtil.formatShort(received)
         );
         label.setToolTipText("Session tokens — sent (input): " + sent
                 + ", received (output): " + received

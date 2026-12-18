@@ -1,0 +1,57 @@
+# MCP — Architektur der Verbindungen und des OAuth2-Logins
+
+Technische Heimat: Core `org.sterl.llmpeon.mcp` (Verbindung) und `org.sterl.llmpeon.mcp.oauth` (Login),
+Plugin `org.sterl.llmpeon.parts.config` (`McpConnectionService`, Preferences), Fabrik
+`factory-backend` Package `mcp`. Fachlich: [mcp.md](mcp.md) R-MCP6, Fabrik
+[aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6.
+
+## Verantwortung
+
+| Komponente | Besitzt | Nicht |
+|---|---|---|
+| `McpService` (Core) | **eine** Verbindungsgruppe; Fehler ⇒ ganze Gruppe zu (Vertrag bleibt) | Login, Isolation |
+| `mcp.oauth` (Core, neu) | den Login-Ablauf: Erkennen (`OAuthProbe`), Discovery, Client-Registrierung, PKCE, Token holen und erneuern (`McpOAuthLogins`, `McpOAuthClient`), Rücksprung annehmen (`LoopbackReceiver`), Ablage hinter `McpTokenStore` | wo der Token liegt, wer gefragt wird |
+| `McpConnectionService` (Plugin) | je Server **ein** `McpService` (Isolation), Zustand je Server, Login-Zustand im Speicher (Token, „schon gefragt"), Reset beim Speichern der Preferences | Protokoll-Details des Logins |
+| `LoginPrompter` (Plugin) | die einmalige Aufforderung und den Login-Knopf (SWT) | Zustand |
+| `McpConnections` / `McpLogins` (Fabrik) | dasselbe je Server; Token verschlüsselt im Config-Repo (`McpTokenStore` der Fabrik); Takt für Refresh | eigener OAuth-Code — er kommt aus dem Core |
+
+Ein Pfad je Verantwortung: der OAuth-Ablauf existiert nur im Core; Fabrik und Plugin liefern Ablage, Takt und
+UI. Jackson im Core ist Jackson 2; die öffentliche API des Pakets enthält keinen Jackson-Typ.
+
+## Ablauf im Plugin
+
+```mermaid
+sequenceDiagram
+  participant CS as McpConnectionService (Plugin)
+  participant S as McpService je Server (Core)
+  participant P as OAuthProbe (Core)
+  participant UI as LoginPrompter (Plugin)
+  participant L as McpOAuthLogins (Core)
+  participant R as LoopbackReceiver (Core)
+  participant AS as Login-Server
+
+  CS->>S: connect() je Server
+  S-->>CS: docs verbunden
+  S-->>CS: arc1 wirft 401
+  CS->>P: unauthorized? diagnose
+  P-->>CS: OAuth2 login required
+  CS->>UI: einmal fragen (falls arc1 noch nicht gefragt)
+  UI->>L: Login gewählt
+  L->>R: 127.0.0.1:<freier Port>
+  L->>AS: Discovery, Registrierung, PKCE, Browser
+  AS->>R: Rücksprung mit code
+  L->>AS: Token
+  L-->>CS: Token für arc1 (nur im Speicher)
+  CS->>S: arc1 neu verbinden mit Bearer
+```
+
+## Entscheidungen
+
+* Isolation über einen `McpService` je Server, nicht über einen zweiten Modus im `McpService` — so arbeitet die
+  Fabrik schon (R-MCS-4), der Core-Vertrag bleibt.
+* Rücksprung: zuerst ein freier Port; lehnt der Login-Server die Registrierung ab, derselbe feste Port wie die
+  Fabrik (`33418`) — eine Konstante im Core.
+* Refresh: `McpOAuthLogins.refreshDue()` im Core; den Takt gibt der Host (Plugin: Eclipse-`Job`, Fabrik:
+  Scheduler). Ein neuer Token verbindet nur diesen Server neu.
+* Reihenfolge: erst das Core-Paket (Fabrik unberührt), dann die Fabrik auf den Core umstellen (ihre drei
+  OAuth-Klassen entfallen), dann das Plugin.

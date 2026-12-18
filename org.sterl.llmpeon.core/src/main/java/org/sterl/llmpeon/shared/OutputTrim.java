@@ -6,9 +6,7 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * The single place for tool-output trimming: per-line cap + head/tail char window + disclosure.
- * Composed by {@code ShellTool} (streaming via {@link Window}) and the Grep tools (one-shot via
- * {@link #trim(List, int)}) — one behaviour, one implementation.
+ * Character trimming for guardrails and a head/tail memory window for Shell capture.
  *
  * <p>Head/tail split: head gets {@code maxChars/3}, tail the remaining 2/3 (end first — errors
  * sit at the end of build logs). The body is assembled with literal {@code "\n"} separators
@@ -21,12 +19,18 @@ import java.util.List;
  */
 public final class OutputTrim {
 
-    /** Default total output budget in chars — single source of truth for Shell and Grep. */
-    public static final int DEFAULT_MAX_CHARS = 10_000;
-    /** Per-line cap in chars; longer lines are cut with a {@code …(+N chars)} marker. */
-    public static final int MAX_LINE_CHARS = 500;
-
     private OutputTrim() {}
+
+    public static String trimText(String text, int maxChars) {
+        if (maxChars <= 0) throw new IllegalArgumentException("maxChars must be positive");
+        if (text.length() <= maxChars) return text;
+        var marker = "\n…\n";
+        if (maxChars <= marker.length()) return text.substring(0, maxChars);
+        int available = maxChars - marker.length();
+        int head = available / 3;
+        int tail = available - head;
+        return text.substring(0, head) + marker + text.substring(text.length() - tail);
+    }
 
     /**
      * One-shot trim over an existing line list (Grep). Equivalent to
@@ -41,21 +45,12 @@ public final class OutputTrim {
     /**
      * Streaming window for a line source (Shell reader). One instance per call:
      * {@code addLine} from the reader thread, {@code build()} after {@code join()}.
-     * A non-positive {@code maxChars} falls back to {@link #DEFAULT_MAX_CHARS}.
+     * A non-positive {@code maxChars} falls back to 10,000 characters.
      */
     public static Window window(int maxChars) {
-        return new Window(maxChars > 0 ? maxChars : DEFAULT_MAX_CHARS);
+        return new Window(maxChars > 0 ? maxChars : 10_000);
     }
 
-    /**
-     * Per-line cap: over {@link #MAX_LINE_CHARS} → first 500 chars + {@code …(+N chars)}
-     * (N = cut chars, honest about the loss); at or under the cap → unchanged.
-     */
-    public static String capLine(String line) {
-        if (line == null) return "";
-        if (line.length() <= MAX_LINE_CHARS) return line;
-        return line.substring(0, MAX_LINE_CHARS) + "…(+" + (line.length() - MAX_LINE_CHARS) + " chars)";
-    }
 
     /**
      * Head/tail char window. Head keeps whole lines while the 1/3 budget allows (the first line
@@ -70,7 +65,6 @@ public final class OutputTrim {
         private int headCost;
         private int tailCost;
         private int droppedLines;
-        private int truncatedLines;
         private int totalLines;
         private long totalChars;
         private boolean headClosed;
@@ -81,26 +75,23 @@ public final class OutputTrim {
         }
 
         /**
-         * Feed one raw line: counts its raw chars, applies the per-line cap, places the capped
-         * line into head or the tail ring. Writer: the single reader thread.
+         * Feed one raw line into head or the tail ring. Writer: the single reader thread.
          */
         public void addLine(String line) {
             if (line == null) line = "";
             totalLines++;
             totalChars += line.length() + 1L;
-            String capped = capLine(line);
-            if (line.length() > MAX_LINE_CHARS) truncatedLines++;
-            int cost = capped.length() + 1;
+            int cost = line.length() + 1;
             if (head.isEmpty() && !headClosed) {
-                head.add(capped);
+                head.add(line);
                 headCost += cost;
                 if (headCost > headBudget) headClosed = true;
             } else if (!headClosed && headCost + cost <= headBudget) {
-                head.add(capped);
+                head.add(line);
                 headCost += cost;
             } else {
                 headClosed = true;
-                tail.addLast(capped);
+                tail.addLast(line);
                 tailCost += cost;
                 while (tailCost > tailBudget && tail.size() > 1) {
                     String evicted = tail.pollFirst();
@@ -117,23 +108,17 @@ public final class OutputTrim {
 
         /**
          * Assembles the trimmed result — call after the reader thread has joined.
-         * Middle drop → disclosure between head and tail (marks the gap); line caps only →
-         * disclosure at the end; nothing trimmed → no disclosure.
+         * Dropped middle lines are marked by an ellipsis between head and tail.
          */
         public Result build() {
-            if (totalLines == 0) return new Result("", 0, 0, 0, 0, 0, false);
+            if (totalLines == 0) return new Result("", 0, 0, 0, 0, false);
             int shownLines = head.size() + tail.size();
             int shownChars = headCost + tailCost - 1;
-            boolean truncated = droppedLines > 0 || truncatedLines > 0;
-            String text;
-            if (droppedLines > 0) {
-                text = String.join("\n", head) + "\n" + note(totalChars, shownChars) + "\n" + String.join("\n", tail);
-            } else if (truncatedLines > 0) {
-                text = joinAll() + "\n" + note(totalChars, shownChars);
-            } else {
-                text = joinAll();
-            }
-            return new Result(text, shownLines, totalLines, totalChars, shownChars, truncatedLines, truncated);
+            boolean truncated = droppedLines > 0;
+            String text = truncated
+                    ? String.join("\n", head) + "\n…\n" + String.join("\n", tail)
+                    : joinAll();
+            return new Result(text, shownLines, totalLines, totalChars, shownChars, truncated);
         }
 
         private String joinAll() {
@@ -142,21 +127,18 @@ public final class OutputTrim {
             return String.join("\n", all);
         }
 
-        private static String note(long totalChars, int shownChars) {
-            return "… (truncated: " + totalChars + " chars total, " + shownChars + " shown)";
-        }
     }
 
     /**
      * Trim result.
      * <ul>
-     *   <li>{@code text}: body, {@code "\n"}-joined (D6), disclosure note included when trimmed.</li>
-     *   <li>{@code totalChars}: Σ raw line+1 over all fed lines (raw, pre-cap) — with a Shell
+     *   <li>{@code text}: body, {@code "\n"}-joined, with an ellipsis for dropped middle lines.</li>
+     *   <li>{@code totalChars}: Σ raw line+1 over all fed lines (including line separators) — with a Shell
      *       filter that is the raw chars of the matched lines; the filter's own disclosure
      *       names the total line count separately.</li>
      *   <li>{@code shownChars}: head+tail chars incl. separators, excl. the note.</li>
      * </ul>
      */
     public record Result(String text, int shownLines, int totalLines,
-                         long totalChars, int shownChars, int truncatedLines, boolean truncated) {}
+                         long totalChars, int shownChars, boolean truncated) {}
 }

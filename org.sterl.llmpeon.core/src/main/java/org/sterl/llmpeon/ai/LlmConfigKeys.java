@@ -19,6 +19,9 @@ public final class LlmConfigKeys {
     public static final String TIMEOUT                  = "llm.timeout";
     public static final String MAX_TOKENS               = "llm.maxTokens";
     public static final String TOKEN_WINDOW             = "llm.tokenWindow";
+    public static final String LOCALE = "llm.locale";
+    public static final String SEARXNG_URL = "llm.searxngUrl";
+    public static final String MAX_TOOL_RESULT_CHARS    = "llm.maxToolResultChars";
     public static final String SEND_THINKING_ENABLED    = "llm.sendThinkingEnabled";
     public static final String CONFIG_DIRECTORY         = "llm.configDirectory";
     public static final String DISK_TOOLS_ENABLED       = "llm.diskToolsEnabled";

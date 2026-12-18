@@ -5,8 +5,6 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-15 — Plugin-Backlog (Paul)
 
-- ❓ **MCP-Login (OAuth2) im Plugin** — die Fabrik hat ihn ([aifactory `docs/mcp.md`](../../aifactory/docs/mcp.md),
-  R-MCS-6), das Plugin noch nicht. Gemeinsames im Core, nur der Browser-Schritt je Consumer.
 - ❓ **Bug: Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer)** bei `npx -y mcp-searxng`
   (Paul-Plugin); mit `2025-11-25` verbindet es. Gemessen per stdio: der Server beantwortet `initialize` mit
   leerer Version korrekt (`2025-11-25`) — der Fehler entsteht also vermutlich im Client-Pfad „Auto" des Core.

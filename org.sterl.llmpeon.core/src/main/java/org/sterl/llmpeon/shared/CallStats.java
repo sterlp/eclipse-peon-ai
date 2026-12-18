@@ -54,7 +54,7 @@ public final class CallStats {
     }
     
     public void stop() {
-        stoppedAtMillis = clock.millis();
+        if (stoppedAtMillis < 0) stoppedAtMillis = clock.millis();
     }
 
     /** Measured elapsed time, human form (e.g. {@code 3s}, {@code 1m 5s}). */
@@ -75,6 +75,12 @@ public final class CallStats {
 
     /** Duration plus local wall time at the call moment, e.g. {@code (3s, 14:32)}. */
     public String suffix() {
-        return "(" + duration() + ", " + LocalTime.now(clock).format(StringUtil.HH_MM) + ")";
+        return "(" + duration() + ", " + clockTime() + ")";
+    }
+
+    public String clockTime() {
+        var endClock = stoppedAtMillis < 0 ? clock
+                : Clock.fixed(java.time.Instant.ofEpochMilli(stoppedAtMillis), clock.getZone());
+        return LocalTime.now(endClock).format(StringUtil.HH_MM);
     }
 }

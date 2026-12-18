@@ -37,6 +37,7 @@ public class ShellTool extends AbstractTool {
     }
 
     private static final int DEFAULT_TIMEOUT_S = 60;
+    public static final int MAX_CAPTURE_CHARS = 1_000_000;
 
     private ShellConfirmationProvider confirmationProvider = null;
     private Supplier<Path> defaultWorkingDir = null; // set at construction, before first use (same as confirmationProvider)
@@ -89,9 +90,7 @@ public class ShellTool extends AbstractTool {
 
     @Tool(name = SHELL_RUN_COMMAND, value =
             "Run a shell command (build, test, git, search/measure like grep or wc). "
-            + "Read and write files with the file tools, never bypass their limits via shell. "
-            + "Output is trimmed beyond maxChars (default "
-            + OutputTrim.DEFAULT_MAX_CHARS + " chars, head + tail excerpt; lines over " + OutputTrim.MAX_LINE_CHARS + " chars cut).")
+            + "Read and write files with the file tools, never bypass their limits via shell.")
     public String shellRunCommand(
             @P(description = "shell command", name = "command") 
             String command,
@@ -99,8 +98,6 @@ public class ShellTool extends AbstractTool {
             String workDir,
             @P(description = "timeout in seconds, default=" + DEFAULT_TIMEOUT_S, required = false, name = "timeout") 
             Integer timeout,
-            @P(description = "total output budget in chars (head + tail excerpt), default=" + OutputTrim.DEFAULT_MAX_CHARS + "; 0 or negative = default; no hard cap — use this instead of `| tail -50`", required = false, name = "maxChars") 
-            Integer maxChars,
             @P(description = "filter output lines (regex, literal fallback) — like `| grep`", name = "filter", required = false) 
             String filter) {
 
@@ -112,8 +109,6 @@ public class ShellTool extends AbstractTool {
             // R3: default = supplier (active project) at call time; no supplier/no project = process CWD
             workDir = (defaultDir != null ? defaultDir : Path.of(".")).toAbsolutePath().toString();
         }
-        // maxChars is a default, not a hard cap: null/<=0 falls back, larger values are allowed
-        if (maxChars == null || maxChars <= 0) maxChars = OutputTrim.DEFAULT_MAX_CHARS;
         // the filter runs at read time, before the trim window, so it sees the whole stream
         SearchQuery query = (filter == null || filter.isBlank()) ? null : SearchQuery.of(filter);
 
@@ -137,8 +132,8 @@ public class ShellTool extends AbstractTool {
         // R3: disclose the effective (absolute + normalized) working dir — first line of every run result
         String cwdPrefix = "cwd=" + effectiveDir + System.lineSeparator();
 
-        var outcome = runCommand(command, effectiveDir, timeout, maxChars, query, cwdPrefix, stats);
-        return resultWithSuffix(outcome.body, stats, outcome.terminalLine);
+        var outcome = runCommand(command, effectiveDir, timeout, query, cwdPrefix, stats);
+        return outcome.disclosure + resultWithSuffix(outcome.body, stats, outcome.terminalLine);
     }
 
     /** The one exit that appends the stats suffix and emits the optional terminal line (R-TD-6). */
@@ -147,12 +142,7 @@ public class ShellTool extends AbstractTool {
         stats.stop();
         body = filterOutput(body);
         if (terminalLine != null) terminalLine = filterOutput(terminalLine);
-        String result;
-        if (body.endsWith(System.lineSeparator())) {
-            result = body + stats.suffix();
-        } else {
-            result = body + System.lineSeparator() + stats.suffix();
-        }
+        String result = stats.suffix() + System.lineSeparator() + body;
         if (terminalLine != null) {
             onTool(terminalLine + " " + stats.suffix() + " " + StringUtil.charsSuffix(result));
         }
@@ -160,11 +150,15 @@ public class ShellTool extends AbstractTool {
     }
 
     /** suffix-free body plus optional terminal monitor line; never the complete model answer (R-TD-6). */
-    private record ShellOutcome(String body, String terminalLine) {}
+    private record ShellOutcome(String body, String terminalLine, String disclosure) {
+        private ShellOutcome(String body, String terminalLine) {
+            this(body, terminalLine, "");
+        }
+    }
 
     private ShellOutcome runCommand(
             String command, Path effectiveDir, int timeout,
-            int maxChars, SearchQuery query, String cwdPrefix, CallStats stats) {
+            SearchQuery query, String cwdPrefix, CallStats stats) {
 
         String[] shellCommand;
         String os = System.getProperty("os.name").toLowerCase();
@@ -178,8 +172,8 @@ public class ShellTool extends AbstractTool {
 
         // Shared with the reader thread; only read after reader.join() to
         // guarantee visibility (join() establishes a happens-before edge).
-        // Writer = reader thread; the window caps every line before buffering (bounded memory).
-        OutputTrim.Window window = OutputTrim.window(maxChars);
+        // The reader bounds individual lines; the window bounds retained head/tail output.
+        OutputTrim.Window window = OutputTrim.window(MAX_CAPTURE_CHARS);
         int[] totalLines = new int[1];
         try {
             onTool(filterOutput("Running: `" + command + "` in " + effectiveDir));
@@ -201,14 +195,30 @@ public class ShellTool extends AbstractTool {
 
             Thread reader = new Thread(() -> {
                 try (var br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = br.readLine()) != null) {
-                        totalLines[0]++;
-                        line = filterOutput(line);
-                        if (query == null || query.matches(line)) {
-                            window.addLine(line);
+                    var line = new StringBuilder();
+                    boolean oversized = false;
+                    boolean previousCarriageReturn = false;
+                    int character;
+                    while ((character = br.read()) != -1) {
+                        if (character == '\n' && previousCarriageReturn) {
+                            previousCarriageReturn = false;
+                            continue;
+                        }
+                        previousCarriageReturn = character == '\r';
+                        if (character == '\n' || character == '\r') {
+                            captureLine(window, query, totalLines, line, oversized);
+                            line.setLength(0);
+                            oversized = false;
+                        } else if (!oversized) {
+                            if (line.length() == MAX_CAPTURE_CHARS) {
+                                oversized = true;
+                                line.setLength(0);
+                            } else {
+                                line.append((char) character);
+                            }
                         }
                     }
+                    if (oversized || !line.isEmpty()) captureLine(window, query, totalLines, line, oversized);
                 } catch (IOException e) {
                     // stream closed
                 }
@@ -232,14 +242,14 @@ public class ShellTool extends AbstractTool {
 
                 String partial;
                 if (totalLines[0] == 0 && commandUsesShellTail(command)) {
-                    partial = "Don't pipe through `tail`/`head` — the tool trims output itself (maxChars). Consider a longer timeout.";
+                    partial = "Don't pipe through `tail`/`head` — tool results are trimmed centrally. Consider a longer timeout.";
                 } else {
                     partial = buildOutput(window, query, totalLines[0]).text();
                 }
                 String body = cwdPrefix + "Command timed out after " + timedOutAfter
                     + ". Partial output:\n" + partial;
                 String terminalLine = "Command timed out (exit killed) - " + (totalLines[0] == 0 ? "no output" : totalLines[0] + " lines captured");
-                return new ShellOutcome(body, terminalLine);
+                return new ShellOutcome(body, terminalLine, buildOutput(window, query, totalLines[0]).disclosure());
             }
 
             reader.join(2000);
@@ -248,7 +258,7 @@ public class ShellTool extends AbstractTool {
             var output = buildOutput(window, query, totalLines[0]);
             String resultStr = output.text();
             if (exitCode != 0) {
-                resultStr += System.lineSeparator() + "Exit code: " + exitCode;
+                resultStr = "Exit code: " + exitCode + System.lineSeparator() + resultStr;
             }
             String body;
             String terminalLine;
@@ -259,7 +269,7 @@ public class ShellTool extends AbstractTool {
             }
             terminalLine = "Command finished (exit " + exitCode + ") reading " 
                     + output.shownLines() + " lines ...";
-            return new ShellOutcome(body, terminalLine);
+            return new ShellOutcome(body, terminalLine, output.disclosure());
 
         } catch (IOException e) {
             onProblem(filterOutput("Failed to run: " + command + " " + e.getMessage()));
@@ -305,8 +315,25 @@ public class ShellTool extends AbstractTool {
                 + ", showing " + result.shownLines() + " of " + totalLines + " lines)";
             text = disclosure + System.lineSeparator() + text;
         }
-        return new ShownOutput(text, result.shownLines());
+        String disclosure = result.truncated()
+                ? "(output exceeded " + MAX_CAPTURE_CHARS + " chars: shown head + tail, "
+                        + result.totalChars() + " chars total)" + System.lineSeparator()
+                : "";
+        return new ShownOutput(text, result.shownLines(), disclosure);
     }
 
-    private record ShownOutput(String text, int shownLines) {}
+    private void captureLine(OutputTrim.Window window, SearchQuery query, int[] totalLines,
+            StringBuilder raw, boolean oversized) {
+        totalLines[0]++;
+        if (oversized) {
+            window.addLine("(line with more than " + MAX_CAPTURE_CHARS + " chars omitted)");
+            return;
+        }
+        String line = raw.toString();
+        if (line.endsWith("\r")) line = line.substring(0, line.length() - 1);
+        line = filterOutput(line);
+        if (query == null || query.matches(line)) window.addLine(line);
+    }
+
+    private record ShownOutput(String text, int shownLines, String disclosure) {}
 }

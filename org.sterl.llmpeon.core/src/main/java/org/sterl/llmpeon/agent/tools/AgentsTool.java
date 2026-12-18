@@ -191,10 +191,11 @@ public class AgentsTool extends AbstractTool {
 
     private void complete(Task task, String result, Throwable throwable) {
         var target = task.agent;
+        // TODO: Move to StatsLine.of(...) + AssignmentMonitor per assignment like PoDelegateTool (docs/token-usage.md R6).
         final var statsLine = contextUsed(target) + " " + task.start.suffix();
         
         task.status = Status.COMPLETED;
-        task.result = result + System.lineSeparator() + target.getName() + statsLine;
+        task.result = target.getName() + statsLine + System.lineSeparator() + result;
         task.e = ExceptionUtil.unwrap(throwable);
 
         if (task.isCanceled()) {
@@ -323,6 +324,7 @@ public class AgentsTool extends AbstractTool {
         monitor.onTool(target.getName() + " " + action + ".");
     }
 
+    // TODO: Replace with StatsLine.of(...) + AssignmentMonitor per assignment like PoDelegateTool (docs/token-usage.md R6).
     private static String contextUsed(AiAgent agent) {
         var memory = agent.getMemory();
         return "Context: " + StringUtil.estimateAware(memory.isTokenEstimate(), String.valueOf(memory.getTotalTokenUsed()))

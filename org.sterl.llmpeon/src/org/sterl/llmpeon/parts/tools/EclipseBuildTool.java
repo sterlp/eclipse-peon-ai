@@ -213,8 +213,8 @@ public class EclipseBuildTool extends AbstractEclipseTool {
             projectRef.build(IncrementalProjectBuilder.CLEAN_BUILD, getProgressMonitor());
             projectRef.build(IncrementalProjectBuilder.FULL_BUILD, getProgressMonitor());
 
-            return readProjectWide(projectRef, AiReponseBuilder.MAX_BUILD_MARKERS)
-                    + System.lineSeparator() + stats.suffix();
+            return stats.suffix() + System.lineSeparator()
+                    + readProjectWide(projectRef, AiReponseBuilder.MAX_BUILD_MARKERS);
         } catch (CoreException e) {
             throw new RuntimeException("Filed to build " + projectRef.getName(), e);
         }

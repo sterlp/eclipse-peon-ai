@@ -32,6 +32,8 @@ public class LlmPreferenceInitializer extends AbstractPreferenceInitializer {
         
         defaults.putInt(PeonConstants.PREF_MAX_TOKENS, 0);
         defaults.putInt(PeonConstants.PREF_TOKEN_WINDOW, DEFAULT.getAutoCompactAfter());
+        defaults.putInt(PeonConstants.PREF_MAX_TOOL_RESULT_CHARS, 0);
+        defaults.put(PeonConstants.PREF_SEARXNG_URL, "");
         defaults.putBoolean(PeonConstants.PREF_SEND_THINKING_ENABLED, DEFAULT.isSendThinkingEnabled());
         defaults.put(PeonConstants.PREF_API_KEY, StringUtil.stripToEmpty(DEFAULT.getApiKey()));
 

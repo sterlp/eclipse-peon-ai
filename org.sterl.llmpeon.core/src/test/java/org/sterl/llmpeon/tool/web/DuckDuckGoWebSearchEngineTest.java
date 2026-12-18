@@ -32,6 +32,9 @@ class DuckDuckGoWebSearchEngineTest {
     HttpServer server;
     DuckDuckGoWebSearchEngine engine;
     volatile String lastRawQuery;
+    volatile String lastAccept;
+    volatile String lastAcceptEncoding;
+    volatile com.sun.net.httpserver.Headers lastHeaders;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -56,7 +59,10 @@ class DuckDuckGoWebSearchEngineTest {
     private void serve(String context, int status, String body) {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         server.createContext(context, exchange -> {
+            lastHeaders = exchange.getRequestHeaders();
             lastRawQuery = exchange.getRequestURI().getRawQuery();
+            lastAccept = exchange.getRequestHeaders().getFirst("Accept");
+            lastAcceptEncoding = exchange.getRequestHeaders().getFirst("Accept-Encoding");
             exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
             if (bytes.length > 0) {
                 try (var out = exchange.getResponseBody()) {
@@ -88,6 +94,42 @@ class DuckDuckGoWebSearchEngineTest {
         engine.search(QUERY);
 
         assertThat(lastRawQuery).isEqualTo("q=eclipse+peon+ai");
+        assertThat(lastAccept).contains("text/html");
+        assertThat(lastAcceptEncoding).isEqualTo("identity");
+    }
+
+    // UC-WEB-21
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2})
+    void duckDuckGoRequestLooksLikeADesktopBrowser(int profile) {
+        serve(200, hitsPage(1));
+        engine = new DuckDuckGoWebSearchEngine("http://localhost:" + server.getAddress().getPort() + "/html",
+                new java.util.Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        assertThat(bound).isEqualTo(3);
+                        return profile;
+                    }
+                });
+        engine.search("jimfs java");
+
+        assertThat(lastAccept).isEqualTo("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        assertThat(lastAcceptEncoding).isEqualTo("identity");
+        assertThat(lastHeaders.getFirst("Accept-Language")).isEqualTo("en-US,en;q=0.9");
+        String userAgent = lastHeaders.getFirst("User-Agent");
+        if (profile == 2) {
+            assertThat(userAgent).contains("Version/26.0 Safari/605.1.15").doesNotContain("Chrome", "Edg");
+            assertThat(lastHeaders.keySet()).noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).startsWith("sec-ch-ua"));
+        } else {
+            assertThat(userAgent).contains("Chrome/143.0.0.0");
+            String brand = profile == 0 ? "Google Chrome" : "Microsoft Edge";
+            assertThat(lastHeaders.getFirst("sec-ch-ua")).isEqualTo(
+                    "\"Chromium\";v=\"143\", \"Not_A Brand\";v=\"99\", \"" + brand + "\";v=\"143\"");
+            assertThat(lastHeaders.getFirst("sec-ch-ua-mobile")).isEqualTo("?0");
+            assertThat(lastHeaders.getFirst("sec-ch-ua-platform")).isEqualTo("\"Windows\"");
+            if (profile == 1) assertThat(userAgent).contains("Edg/143.0.0.0");
+            else assertThat(userAgent).doesNotContain("Edg/");
+        }
     }
 
     // R-WEB-10

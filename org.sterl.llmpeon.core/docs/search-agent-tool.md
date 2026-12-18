@@ -43,7 +43,7 @@ messages (R-LSR-5) — never as memory history.
 The search agent reports wall-clock timing and lights a transient header chip while running.
 
 - **GIVEN** `searchAgent` starts **WHEN** the tool runs **THEN** `monitor.onSubAgent("Search", true)` fires (header chip lit)
-- **GIVEN** `searchAgent` finishes **WHEN** the tool returns **THEN** `monitor.onSubAgent("Search", false)` fires and the result includes elapsed time (e.g. `done. (3s)`)
+- **GIVEN** `searchAgent` finishes **WHEN** the tool returns **THEN** `monitor.onSubAgent("Search", false)` fires and the result starts with the stats line ([token-usage.md](token-usage.md) R6)
 - **Tag:** unit (verify `onSubAgent` calls; verify `StringUtil.humanElapsed` in result)
 
 ## Rolling Search Context — `last-search-rolling` (✅ done, 2026-10-24 Paul)

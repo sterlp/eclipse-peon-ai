@@ -260,5 +260,42 @@ class SearchAgentToolTest {
         assertThat(streamMock.getLastRequest().modelName()).isEqualTo("search-specific-model");
     }
 
+    @Test
+    void searchResultStartsWithStatsLineWithoutCachedAndCompacts() {
+        assertSearchStats(0);
+    }
+
+    @Test
+    void searchResultIncludesCachedTokensWhenReported() {
+        assertSearchStats(900_000);
+    }
+
+    private void assertSearchStats(int cached) {
+        var usage = mock(dev.langchain4j.model.openai.OpenAiTokenUsage.class,
+                org.mockito.Mockito.RETURNS_DEEP_STUBS);
+        when(usage.inputTokenCount()).thenReturn(1_200_000);
+        when(usage.outputTokenCount()).thenReturn(30_000);
+        when(usage.inputTokensDetails().cachedTokens()).thenReturn(cached);
+        var cm = new StreamMock().buildMock(r -> ChatResponse.builder()
+                .aiMessage(AiMessage.from("found it")).tokenUsage(usage).build());
+        var service = new RecordingToolService();
+        var monitor = new CapturingMonitor();
+        var search = service.getTool(SearchAgentTool.class).orElseThrow();
+        search.withToolRequest(ToolLoopRequest.builder()
+                .chatModel(new ConfiguredChatModel(LlmConfig.newOpenAi("foo").toBuilder()
+                        .locale("de-DE").build(), cm))
+                .memory(new ThreadSafeMemory()).monitor(monitor).build());
+
+        var result = search.searchAgent("find something");
+
+        var line = result.lines().findFirst().orElseThrow();
+        assertThat(line).startsWith("Search done ").contains(" · ↑ 1,2M", " · ↓ 30k")
+                .doesNotContain("compacts");
+        assertThat(result).isEqualTo(line + "\nfound it");
+        assertThat(monitor.toolLines).contains(line + " (8 chars)");
+        if (cached == 0) assertThat(line).doesNotContain("cached");
+        else assertThat(line).contains("(cached 900k)");
+    }
+
 }
 

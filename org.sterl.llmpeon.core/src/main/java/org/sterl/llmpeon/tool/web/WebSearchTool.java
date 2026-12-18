@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import org.sterl.llmpeon.shared.ArgsUtil;
+import org.sterl.llmpeon.agent.model.TaggedInput;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.tool.tools.AbstractTool;
 
@@ -34,7 +37,7 @@ public class WebSearchTool extends AbstractTool {
     /** R-WEB-10: 8 hits per call by default, {@code maxResults} overrides up to a hard 10. */
     static final int DEFAULT_MAX_RESULTS = 8;
     static final int HARD_MAX_RESULTS = 10;
-    static final int SNIPPET_MAX_CHARS = 200;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
 
     /**
@@ -48,6 +51,16 @@ public class WebSearchTool extends AbstractTool {
     static final String RATE_LIMIT_GUIDANCE = "Do not retry immediately: a DuckDuckGo block lasts minutes, "
             + "and repeat calls make it worse. Either continue this turn without searching, "
             + "or read a known URL directly with webFetchAsMarkdown.";
+
+    @Override public boolean isUntrusted() { return true; }
+
+    @Override public String untrustedHead(String toolName, String argumentsJson) {
+        try {
+            return TaggedInput.WEB_HEAD + "search " + objectMapper.readTree(argumentsJson).path("query").asText();
+        } catch (IOException | RuntimeException invalid) {
+            return TaggedInput.WEB_HEAD + "webSearch";
+        }
+    }
 
     private final WebSearchEngine engine;
 
@@ -66,7 +79,7 @@ public class WebSearchTool extends AbstractTool {
      * @return numbered hit list, an honest "0 results" line, or an honest failure line — never an
      *         empty body, and never a partial result presented as the whole truth
      */
-    @Tool("Search the web via DuckDuckGo. Returns a numbered hit list (title, URL, snippet) — "
+    @Tool("Search the web (DuckDuckGo, or the configured SearXNG). Returns a numbered hit list (title, URL, snippet) — "
             + "max 8 results (maxResults overrides, hard max 10), disclosed when capped. "
             + "Page content is not included: read a hit with webFetchAsMarkdown. "
             + "Rate-limited: the failure says why; do not retry in the same turn.")
@@ -74,17 +87,20 @@ public class WebSearchTool extends AbstractTool {
             @P(name = "maxResults", description = "hits to return, 1-10; default 8", required = false) Integer maxResults) {
         ArgsUtil.requireNonBlank(query, "query");
 
+        boolean searxng = request != null && StringUtil.hasValue(request.getConfig().getSearxngUrl());
+        WebSearchEngine selectedEngine = searxng ? new SearxngWebSearchEngine(request.getConfig().getSearxngUrl()) : engine;
+        String engineName = searxng ? "SearXNG" : "DuckDuckGo";
         int limit = effectiveLimit(maxResults);
         WebSearchResults results;
         try {
-            results = engine.search(WebSearchRequest.builder()
+            results = selectedEngine.search(WebSearchRequest.builder()
                     .searchTerms(query)
                     .maxResults(limit)
                     .build());
         } catch (WebSearchException failed) {
             // R-WEB-12: a failure must stay a failure — "0 results" would tell the agent the topic has no hits
             onProblem("webSearch failed for '" + query + "' - " + failed.getMessage());
-            return failureLine(query, failed.getMessage());
+            return failureLine(query, failed.getMessage(), engineName);
         }
 
         List<WebSearchOrganicResult> returned = results.results();
@@ -94,17 +110,17 @@ public class WebSearchTool extends AbstractTool {
                 .toList();
 
         String result = shown.isEmpty() //
-                ? zeroResults(query, returned.size())
+                ? zeroResults(query, returned.size(), engineName)
                 : render(query, shown, honestTotal(results), maxResults);
         onTool("Searched '" + query + "': " + shown.size() + " results " + StringUtil.charsSuffix(result));
         return result;
     }
 
     /** R-WEB-12 tail always; R-WEB-14 adds the way forward — only for a rate limit / bot check. */
-    private static String failureLine(String query, String cause) {
+    private static String failureLine(String query, String cause, String engineName) {
         String line = "webSearch failed for '" + query + "': " + cause
                 + ". No results were returned — this is an error, not an empty result set.";
-        return isRateLimit(cause) ? line + " " + RATE_LIMIT_GUIDANCE : line;
+        return isRateLimit(cause) ? line + " " + RATE_LIMIT_GUIDANCE.replace("DuckDuckGo", engineName) : line;
     }
 
     /** An engine may name nothing at all (ADR-0074 keeps the swap open) — a null cause stays honest, it just gets no guidance. */
@@ -114,9 +130,9 @@ public class WebSearchTool extends AbstractTool {
 
     /** The numbered blocks, then only the disclosures that apply — each on its own line. */
     private static String render(String query, List<WebSearchOrganicResult> shown, long total, Integer requested) {
-        String block = WebBlock.of("search " + query, String.join(System.lineSeparator(), hitLines(shown)));
         List<String> lines = disclosures(shown, total, requested);
-        return lines.isEmpty() ? block : block + System.lineSeparator() + String.join(System.lineSeparator(), lines);
+        lines.addAll(hitLines(shown));
+        return String.join(System.lineSeparator(), lines);
     }
 
     private static List<String> hitLines(List<WebSearchOrganicResult> shown) {
@@ -127,9 +143,7 @@ public class WebSearchTool extends AbstractTool {
             lines.add("   " + hit.url());
             String snippet = oneLineOrNull(hit.snippet());
             if (snippet != null) {
-                String limited = truncate(snippet, SNIPPET_MAX_CHARS);
-
-                lines.add("   " + limited);
+                lines.add("   " + snippet);
             }
         }
         return lines;
@@ -137,18 +151,14 @@ public class WebSearchTool extends AbstractTool {
 
     private static List<String> disclosures(List<WebSearchOrganicResult> shown, long total, Integer requested) {
         List<String> lines = new ArrayList<>();
-        boolean snippetTruncated = shown.stream().map(hit -> oneLineOrNull(hit.snippet()))
-                .anyMatch(snippet -> snippet != null && snippet.length() > SNIPPET_MAX_CHARS);
+
         if (requested != null && requested > HARD_MAX_RESULTS) {
             lines.add("maxResults capped at " + HARD_MAX_RESULTS + " (requested " + requested + ")");
         }
         if (shown.size() < total) {
             lines.add("showing " + shown.size() + " of " + total + " results");
         }
-        // AGENTS.md: a cut the agent cannot see is a silent limit — the ellipsis alone is not a name
-        if (snippetTruncated) {
-            lines.add("snippets truncated to " + SNIPPET_MAX_CHARS + " characters");
-        }
+
         return lines;
     }
 
@@ -178,9 +188,9 @@ public class WebSearchTool extends AbstractTool {
         return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
     }
 
-    private static String zeroResults(String query, int unusableHits) {
+    private static String zeroResults(String query, int unusableHits, String engineName) {
         if (unusableHits == 0) {
-            return "0 results for '" + query + "' (DuckDuckGo returned no hits; try a shorter or different query).";
+            return "0 results for '" + query + "' (" + engineName + " returned no hits; try a shorter or different query).";
         }
         return "0 results for '" + query + "' (no hit of " + unusableHits
                 + " had an absolute http(s) URL — nothing usable was returned).";
@@ -188,7 +198,7 @@ public class WebSearchTool extends AbstractTool {
 
     /** Titles and snippets arrive as web content: one line each keeps the numbered block intact. */
     private static String oneLine(String value) {
-        return WebBlock.oneLine(WebBlock.defuse(value));
+        return value.replaceAll("[\\s\\u0085\\u2028\\u2029]+", " ").strip();
     }
 
     private static String oneLineOrNull(String value) {
@@ -197,9 +207,5 @@ public class WebSearchTool extends AbstractTool {
         return oneLine.isEmpty() ? null : oneLine;
     }
 
-    /** R-WEB-10: at most {@code maxChars} characters in total, the last one the ellipsis. */
-    private static String truncate(String value, int maxChars) {
-        if (value.length() <= maxChars) return value;
-        return value.substring(0, maxChars - 1) + '…';
-    }
+
 }

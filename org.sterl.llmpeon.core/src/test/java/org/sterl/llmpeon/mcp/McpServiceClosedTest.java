@@ -51,6 +51,8 @@ class McpServiceClosedTest {
                 "", "", "", "");
         try (var service = new McpService(List.of(config))) {
             service.connect();
+            assertThat(service.serverOf("search")).contains("test");
+            assertThat(service.serverOf("missing")).isEmpty();
             var request = ToolExecutionRequest.builder().name("search").arguments("{}").build();
             assertThat(service.executeTool(request)).isEqualTo("found");
             service.close();

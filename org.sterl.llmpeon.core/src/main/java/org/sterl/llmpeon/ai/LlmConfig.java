@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 import org.sterl.llmpeon.ai.model.AiModel;
 import org.sterl.llmpeon.provider.LlmProviders;
@@ -68,6 +69,23 @@ public class LlmConfig {
     private final String url = null;
     @Default
     private final int autoCompactAfter = 80000;
+    @Default
+    private final int maxToolResultChars = 0;
+    @Default
+    private final String searxngUrl = null;
+
+    @Default
+    private final String locale = null;
+
+    public Locale effectiveLocale() {
+        var resolved = StringUtil.hasValue(locale) ? Locale.forLanguageTag(locale) : Locale.getDefault();
+        return resolved.getLanguage().isEmpty() ? Locale.getDefault() : resolved;
+    }
+
+    public int effectiveMaxToolResultChars() {
+        return maxToolResultChars > 0 ? maxToolResultChars : Math.max(autoCompactAfter / 4 * 3, 25_000);
+    }
+
     /**
      * Max output tokens per response. 0 = use the provider/library default.
      * Anthropic's langchain4j default is only 1024, which truncates large
