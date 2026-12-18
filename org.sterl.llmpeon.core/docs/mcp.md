@@ -100,6 +100,10 @@ Client-Registrierung, PKCE, Token holen und erneuern) gehören in den Core; Fabr
   sich der Server während eines offenen Logins, verfällt dessen Token — er geht nie an eine andere Adresse.
 * Scheitert die Erneuerung des Tokens (Login-Server lehnt den Refresh-Token ab), entfallen Token und
   Refresh-Token; die Client-Registrierung bleibt. Der Server verlangt wieder den Login.
+* Der Browser ist nicht der Erfolg: mit `state` und `code` ist der Callback angenommen. Ob die Bestätigungsseite den
+  Browser noch erreicht, ist unerheblich — ein Tab, der sofort schließt oder abbricht, lässt den Login trotzdem
+  durchlaufen (Token holen, Server verbinden). Nur der empfangene Callback entscheidet über Erfolg oder Misserfolg,
+  nie das Schreiben der Antwort.
 
 ```gherkin
 Given die MCP-Server "docs" und "arc1" sind eingetragen
@@ -144,6 +148,14 @@ Then fragt Eclipse beim nächsten Verbinden wieder "MCP server arc1 requires a l
 Given "arc1" ist per OAuth2 angemeldet
 When Eclipse neu startet
 Then fragt Eclipse wieder "MCP server arc1 requires a login"
+```
+
+```gherkin
+Given der Nutzer "arc1" im Browser anmeldet
+  And der Login-Server auf den lokalen Port des Plugins zurückleitet
+When der Browser den Tab schließt, bevor die Bestätigungsseite gelesen ist
+Then holt das Plugin den Token und verbindet "arc1"
+  And der Login gilt nicht als fehlgeschlagen
 ```
 
 ## R-MCP4 — Ein HTTP-Server trägt beliebige Header ✅ (Paul 2026-12-06, nicht-brechend)

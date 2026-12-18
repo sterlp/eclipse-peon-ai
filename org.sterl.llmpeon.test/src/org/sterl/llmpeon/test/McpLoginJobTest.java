@@ -10,6 +10,7 @@ import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
 import org.sterl.llmpeon.parts.config.McpLoginJob;
 
 public class McpLoginJobTest {
+    private static final String REQUEST = "GET /?state=state&code=code HTTP/1.1\r\nHost: localhost\r\n\r\n";
     private static class Flow implements McpLoginJob.LoginFlow {
         String redirect;
         String completed;
@@ -27,9 +28,22 @@ public class McpLoginJobTest {
     @Test public void fallbackReceivesCallbackOnFixedPort() throws Exception {
         var flow = new Flow();
         flow.fallback = true;
-        try (var job = new McpLoginJob(flow, url -> send(flow.redirect))) {
+        var tab = new CompletableFuture[1];
+        try (var job = new McpLoginJob(flow, url -> tab[0] = readAnswer(flow.redirect))) {
             job.login("arc1");
+            tab[0].get(5, TimeUnit.SECONDS);
             assertEquals(McpOAuthLogins.FALLBACK_REDIRECT, flow.redirect);
+            assertEquals(flow.redirect + "?state=state&code=code", flow.completed);
+        }
+    }
+    // R-MCP6: the tab closes before the confirmation page is written — only the received callback decides the login.
+    @Test public void abortedBrowserStillCompletesLogin() throws Exception {
+        var flow = new Flow();
+        flow.fallback = true;
+        var tab = new CompletableFuture[1];
+        try (var job = new McpLoginJob(flow, url -> tab[0] = closeWithoutReading(flow.redirect))) {
+            job.login("arc1");
+            tab[0].get(5, TimeUnit.SECONDS);
             assertEquals(flow.redirect + "?state=state&code=code", flow.completed);
         }
     }
@@ -50,9 +64,32 @@ public class McpLoginJobTest {
             }
         } finally { executor.shutdownNow(); }
     }
-    private static void send(String redirect) {
-        try (var socket = new Socket("127.0.0.1", URI.create(redirect).getPort())) {
-            socket.getOutputStream().write("GET /?state=state&code=code HTTP/1.1\r\nHost: localhost\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-        } catch (Exception e) { throw new AssertionError(e); }
+    /**
+     * A browser tab has to run asynchronously: the login opens the browser on the very thread that later reads
+     * the callback, so a tab reading its answer inline would wait for a response that cannot be sent yet.
+     */
+    private static CompletableFuture<Void> readAnswer(String redirect) {
+        return CompletableFuture.runAsync(() -> {
+            try (var socket = new Socket("127.0.0.1", URI.create(redirect).getPort())) {
+                socket.getOutputStream().write(REQUEST.getBytes(StandardCharsets.US_ASCII));
+                socket.getOutputStream().flush();
+                var response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
+                assertTrue(response.startsWith("HTTP/1.1 200 OK"));
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+    }
+    /**
+     * Closes with FIN right after the request, the way a tab that jumps away or is closed behaves; the answer page
+     * is then written to a socket that is already gone. The RST variant is proven deterministically in core
+     * (LoopbackReceiverTest.respondsBestEffortWhenClientVanishes) — an RST may also drop the connection before
+     * the receiver accepts it, which this end-to-end test must not depend on.
+     */
+    private static CompletableFuture<Void> closeWithoutReading(String redirect) {
+        return CompletableFuture.runAsync(() -> {
+            try (var socket = new Socket("127.0.0.1", URI.create(redirect).getPort())) {
+                socket.getOutputStream().write(REQUEST.getBytes(StandardCharsets.US_ASCII));
+                socket.getOutputStream().flush();
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
     }
 }

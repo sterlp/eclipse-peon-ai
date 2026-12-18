@@ -3,6 +3,7 @@ package org.sterl.llmpeon.mcp.oauth;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
@@ -56,13 +57,27 @@ public final class LoopbackReceiver implements AutoCloseable {
             }
             OAuthCallback callback = OAuthCallback.parse(redirectUri() + parts[1].substring(1));
             if (expectedState != null && !expectedState.equals(callback.state())) continue;
-            byte[] body = "<html><body>Login complete. You may close this window.</body></html>".getBytes(StandardCharsets.UTF_8);
-            socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-                    + "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-            socket.getOutputStream().write(body);
+            respondLoginComplete(socket);
             return callback;
                 }
             }
+        }
+    }
+    /**
+     * R-MCP6 (org.sterl.llmpeon.core/docs/mcp.md): state and code are complete at this point, so whether the
+     * confirmation page still reaches the browser is irrelevant. Does not close the socket — the caller's
+     * try-with-resources owns it.
+     */
+    private static void respondLoginComplete(Socket socket) {
+        try {
+            byte[] body = "<html><body>Login complete. You may close this window.</body></html>".getBytes(StandardCharsets.UTF_8);
+            var out = socket.getOutputStream();
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                    + "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            out.write(body);
+            out.flush();
+        } catch (IOException ignored) {
+            // The peer may already be gone; only the received callback decides the login, never this write.
         }
     }
     @Override public void close() throws IOException { server.close(); }
