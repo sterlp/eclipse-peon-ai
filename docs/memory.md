@@ -109,6 +109,17 @@
 7. Fallstrick, von mir selbst reingefallen: der Skill-Katalog ist Projekt-ORDNER **und** Config-Raum
    (`~/.peon/skills`, gepflegt aus `ai-skill-codex`). `test-honesty` und `component-architecture` sind
    dort, nicht in `.agents/skills` — vor jeder „Skill fehlt"-Aussage `skillList`, nicht `ls`.
+8. Nacharbeit NACH dem 2.20.3-Release (Paul: klein, aber erst nach dem Release; Review-Funde und
+   Messwerte liegen in `peon-plan/review-findings-2026-12-18.md` und
+   `peon-plan/swt-geometry-2026-12-18.md` (zur Sicherung committet, nach der Nacharbeit weg):
+   Frage-Widget — Doc R-UI2 auf eine Zeile statt `SWT.WRAP` (Entscheidung steht aus), Breitenbudget
+   auf `computeSize` statt drei Pixel-Konstanten, Orakel Icon gegen Scrollbar, zwei Tests zusammen,
+   Javadoc-Duplikate → Doc-Verweis, Zeilen-`marginHeight` 5 → 2 und spacing 3 → 1.
+   Leisten — `btnMcp` ein Bild (Status 36 → 31), Header `marginHeight` 0 → 2; Combo-Höhen sind
+   noch nicht gemessen. Shutdown — `AskUserTool.java:61` wartet unbegrenzt, Vorschlag
+   `await(200 ms)`-Schleife, solange die Workbench läuft. Nebenbei — `eclipseRunJavaTests`
+   Schema `userPluginTest` gegen Beschreibung `usePluginTest` (Launch scheitert am String-Boolean);
+   CSS-Selector-Drift `default-styles.css` gegen `TextInputWidget`; Wiki in die Skills migrieren.
 
 ### Offen aus den Prompt-Runden (Paul entscheidet)
 

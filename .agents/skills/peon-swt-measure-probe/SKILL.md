@@ -11,7 +11,7 @@ Gelernt im Geometrie-Durchlauf 2026-12-18: vier Messläufe für eine Höhenfrage
 
 1. Temp-Messklasse ins Test-Fragment `org.sterl.llmpeon.test`, `extends AbstractSwtUiTest`, EINE `@Test`-Methode — ein Klassen-Launch fährt gern nur eine Methode.
 2. Controls nur auf dem UI-Thread anlegen und lesen: `SwtUi.ui(() -> { …; return null; })` (`org.sterl.llmpeon.test/SwtUi.java:56`).
-3. Vor dem Ablesen `layout(true, true)` auf dem echten Eltern-Composite und die Eventqueue leer lesen (`for (int i = 0; i < 500 && display.readAndDispatch(); i++ {}`); bounds vor dem Layout sind 0.
+3. Vor dem Ablesen `layout(true, true)` auf dem echten Eltern-Composite und die Eventqueue leer lesen (`for (int i = 0; i < 500 && display.readAndDispatch(); i++) {}`); bounds vor dem Layout sind 0.
 4. Nichts elternlos messen: ein Control ohne ausgepackte Elternkette hat keine brauchbare Größe. Beim Frage-Widget liest `capHeight()` die Großeltern-Composite (`UserQuestionResponseWidget.java:372-385`) — ohne vermessene Großeltern ist die Obergrenze 0 und die Messung wertlos.
 5. Zahlen in eine Datei unter `peon-plan/` schreiben, nie nach `docs/`, nie über die Console (sie wird gekürzt). Pro Block anhängen (`FileChannel`, `CREATE`+`APPEND`) und `PROBE BLOCK FLUSHED <name>` in die Console melden. `java.io.tmpdir` der PDE-JVM ist NICHT `/tmp` — echten Pfad aus dem Console-Log lesen.
 6. Erst verorten, dann messen: benannte Bedienelemente per grep nach dem Anzeigetext suchen und die Fundstelle melden. Fall 2026-12-18: „die Header-Buttons MCP/Skills" liegen in `StatusLineWidget.java:81-101`, nicht im Header.
