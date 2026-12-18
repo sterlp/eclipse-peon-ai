@@ -16,16 +16,17 @@ While a question is pending the normal input area is replaced by the question wi
 ┌─────────────────────────────────────────────┐
 │ [Question text label]                       │
 │                                             │
-│ ○ Predefined answer A                       │
-│ ○ Predefined answer B                       │
-│ ○ Enter own answer                          │  ← always present
+│ [ Predefined answer A            ]   [✎]    │
+│ [ Predefined answer B            ]   [✎]    │
 │                                             │
 │ [Text input, auto-grow]        [Answer]     │
 └─────────────────────────────────────────────┘
 ```
 
-Selecting a radio pre-fills the text field; the field stays editable so the user can refine or append.
-The **Answer** button (and `Ctrl/Cmd+Enter`) always submits whatever is in the text field.
+Each predefined answer is a flat **push button** — a click submits that answer immediately (R-UI2).
+Beside it a small **edit button** (edit icon `icons/edit.svg`, Tooltip "Edit answer") copies the answer text into the
+text field and sets focus, so the user can refine it. The text field stays the free-text path;
+the **Answer** button (and `Ctrl/Cmd+Enter`) always submits whatever is in the text field.
 On submit the normal input reappears and the LLM receives the answer string.
 
 ## UI Rules
@@ -49,6 +50,45 @@ nichts davon wird vom (potenziell höheren) Widget verdeckt.
 **Regression-Historie:** Beim Question-Widget-Erscheinen wurde die Nachricht erneut in
 chat.html eingefügt und die Optionen danach gebaut — ragten die Optionen über die
 Input-Höhe hinaus, verdeckten sie einen Teil der Frage.
+
+### R-UI2: Direct Answer Buttons ✅ done (2026-12-15, User-Smoke)
+Each predefined answer is rendered as a flat **push button** (same look as the SWT input
+buttons). A click submits the answer **immediately** — without selecting and a separate
+Answer click.
+
+- **GIVEN** predefined answers **WHEN** the user clicks an answer button
+  **THEN** exactly that answer text is returned to the tool (like a submit)
+  **And** a second click on a (still visible) button has no effect
+- **GIVEN** a click on the **Edit button** (edit icon, tooltip "Edit answer") next to an
+  answer button **WHEN** clicked **THEN** the **full** answer text moves into the text field,
+  gets focus and the **caret sits at the end of the text** — nothing is submitted
+- **GIVEN** each answer button is **individually sized to its text** and stays **at most
+  3 lines** high (R-UI3) — it grows up to the dynamic width (widget width − edit column),
+  and only beyond that is truncated with `…`. The limit adapts to the window size (resizing
+  shortens/extends the buttons accordingly). No fixed pixel limit (e.g. 300 px). Each answer
+  button's tooltip shows the full answer **only while its text is truncated** (no tooltip when
+  the button shows the full text); the edit button tooltip is exclusively "Edit answer".
+- The radio list and the "Enter own answer" option are gone — free text still comes from the
+  text field (+ Answer/Ctrl+Enter). Cancel button and R-UI1 scroll behavior unchanged.
+
+### R-UI3: Multi-line Answers, Height-Capped Scrollable Area ✅ done (2026-12-16, User-Smoke; specified 2026-12-15)
+ Long answers (with line breaks) must not inflate the widget area to the screen height:
+ otherwise the text field, Cancel/Answer and the question itself slide out of the view, and on
+ smaller screens there is no way to continue working.
+
+- **GIVEN** an answer with more than 3 lines of text **WHEN** the answer button is rendered
+  **THEN** the button shows **at most 3 lines** (line breaks preserved, text
+  **left-aligned**) and is truncated beyond that with `…`; the **full** text stays available
+  via the edit button, and via tooltip while truncated
+- **GIVEN** the sum of the answer buttons **WHEN** it is higher than the cap — cap = **40 % of
+  the view height as the upper bound, fit-based (view height minus header, input row, action
+  bar, status line and chat reserve), when less space is free** **THEN** the answer area becomes
+  vertically scrollable (scrollbar only when needed); text field +
+  Answer/Cancel stay visible at all times. On a very small window the answer area may collapse
+  completely (0 px) — the answers are then not visible until the window is enlarged, but free
+  text via the text field still works
+- **GIVEN** the window gets bigger or smaller (also purely vertical) **WHEN** resized **THEN**
+  cap and button truncation adapt accordingly
 
 ## Key Technical Decisions
 

@@ -80,6 +80,10 @@ public class AIChatView implements EclipseAiMonitor {
 
     private static final ILog LOG = Platform.getLog(AIChatView.class);
 
+    /** R-UI3: minimum chat viewport kept visible while a question is shown — the question
+     *  message itself must stay readable above the answer widget. */
+    private static final int CHAT_MIN_RESERVE_PX = 100;
+
     // Declared first so the aiService field initializer lambdas can capture them
     // without violating the Java forward-reference restriction.
     // All are null until @PostConstruct runs; the lambdas are only ever invoked after that.
@@ -192,6 +196,10 @@ public class AIChatView implements EclipseAiMonitor {
             () -> aiService.getSkillService().getAllLoadedSkills(),
             this::onSkillMenuSelection
         );
+
+        // R-UI3: fit-based cap source for the question widget's answer area (lazy supplier —
+        // it only reads fields at call time, so the constructor order above does not matter).
+        questionWidget.setMaxHeightSupplier(this::answerAreaFitHeight);
 
         applyConfig(); // R-ML5: also shows the active agent's model and fetches its list
         refreshChat();
@@ -783,6 +791,23 @@ public class AIChatView implements EclipseAiMonitor {
         if (!value && questionWidget != null && questionWidget.isVisible()) {
             questionWidget.cancel();
         }
+    }
+
+    /**
+     * R-UI3 fit-based cap source for the question widget: the height the question widget may
+     * occupy while the fixed chrome (header, actions bar, status line) stays visible and at
+     * least {@value #CHAT_MIN_RESERVE_PX} px of chat viewport remain for the question message.
+     * Evaluated on every layout pass of the widget. {@code -1} (any widget disposed or
+     * unmeasured) makes the widget fall back to its 40% cap.
+     */
+    private int answerAreaFitHeight() {
+        if (parent == null || parent.isDisposed()) return -1;
+        if (headerBar == null || headerBar.isDisposed()) return -1;
+        if (actionsBar == null || actionsBar.isDisposed()) return -1;
+        if (statusLine == null || statusLine.isDisposed()) return -1;
+        int chrome = headerBar.getSize().y + actionsBar.getSize().y + statusLine.getSize().y;
+        if (chrome <= 0) return -1;
+        return parent.getClientArea().height - chrome - CHAT_MIN_RESERVE_PX;
     }
 
     private void showQuestion(String question, List<String> answers,
