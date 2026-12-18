@@ -3,6 +3,22 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-18 (spät) — Frage-Widget-Optik nach dem Release (Jon)
+
+- ❓ **Die Freitext-Zone ist unsichtbar.** Das Eingabefeld im Frage-Widget hat keinen Rand und ist weiß auf
+  weiß; es ist 80 px hoch statt der angeforderten 32 px, weil `GridData FILL` es auf die Buttonsäule
+  Cancel+Answer zieht. Es bekommt den Fokus — man sieht nur nicht, wo man schreibt. Vorschlag: Rand oder
+  Trennlinie oberhalb, Höhe bei 32 px belassen. Betrifft `TextInputWidget` und damit auch den normalen
+  Chat-Eingabebereich — deshalb nicht gebaut.
+- ❓ **Wie viele Zeilen zeigen die Antwortknöpfe?** R-UI2/R-UI3 versprechen „at most 3 lines“, gebaut und
+  gemessen ist eine Zeile mit `…` (32 px; drei Zeilen wären 57 px). Empfehlung: Doc auf eine Zeile — ab
+  sechs Antworten verschwindet der Gewinn ohnehin hinter dem Cap.
+- ⏳ **Kurze Antworten sind jetzt breite Balken** (R-UI4, Pauls „bündig rechts"): Gleichbreite gewinnt
+  gegen „Knopf so groß wie sein Text". Andere Entscheidung hieße: Stiftspalte ausrichten, Knöpfe natürlich
+  breit — dann bleibt die Liste unruhiger.
+- ⏳ **`ROW_ALLOWANCE_PX` bleibt 24**, obwohl die Zeilen-Chrome nur noch 8 px summiert: die Reserve hält
+  den Bearbeitungskopf frei von der Scrollbar, der Test beweist sie.
+
 ## 2026-12-18 — 2.20.2-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
 
 - ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort** ([`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md)).

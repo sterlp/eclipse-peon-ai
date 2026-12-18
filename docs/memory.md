@@ -2,29 +2,23 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-18 — Release 2.20.2 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, gepusht; main nie angefasst)
+## Stand 2026-12-18 (spät) — 2.20.2 draußen, danach das Frage-Widget ruhiger
 
-- Pauls Build-Fehler `McpLoginJobTest.fallbackReceivesCallbackOnFixedPort » Socket Broken pipe` war ein
-  realer Produktions-Fall: `LoopbackReceiver` schrieb die Seite, nachdem der Browser schon weg war.
-  Jon-Entscheidung (⏳ `open-points.md`): Callback mit `state`+`code` = Erfolg, Seite Best-Effort —
-  SOLL `core/docs/mcp.md` R-MCP6, gebaut `e052656f`.
-- Fremd-PR #186 (`641ce4d1`, askUser-Push-Buttons): REJECTED, Nacharbeit `95cee51d`
-  (`UserQuestionResponseWidgetTest`) und `ce723446` (Sentinel `-1` heißt nur „nicht gemessen", die View
-  klemmt selbst; Cap-Tests AC1/AC3/AC4).
-- Acht rote Display-Tests waren Test-Defekte: sie pinnen Kinder-Indizes, ein neues `cacheHint`-Label
-  (`55287726`) warf sie um. Wurzelbehebung `d6f02a86` (`SwtUi.controlAfter` per Caption, benannte
-  Feldlisten, Pauls Freigabe). Edit-Icon aus dem Viewport: `5bd30e40` + `80bc6099` — Budget aus der
-  Scroller-Viewport-Breite, `widthHint` am Antwort-Button; von Jon abgenommen.
-- Gates: Core Surefire 1898/0/0/0 · Plugin-Suite mit Display 530/0/0/0 · Lint 44 findings = Baseline.
-  SWT-Tests laufen jetzt auch im Maven-/CI-Lauf mit (pom `useUIHarness` + `useUIThread` = true,
-  R-PI5 in `docs/pipeline.md`): cocoa gemessen grün, GTK beweist erst der CI-Lauf — den Lauf vor dem
-  Merge auf dem Branch sehen.
-- CHANGELOG: `[2.20.3]` und `[2.20.2]` auf Pauls Wunsch zu EINEM `[2.20.2] - 18.12.2026` zusammengezogen,
-  englisch, Stichpunkte statt Aufsatz (`6537323a`). Tag-Lage: der lokale Tag `2.20.2` zeigt noch auf
-  `14a376fd` und ist NICHT auf origin — vor dem neuen Release lokal löschen (`git tag -d 2.20.2`) und auf
-  den Release-Commit setzen. `2.20.1` (`55287726`) ist auf origin getaggt, hat aber keine eigene
-  CHANGELOG-Sektion mehr — sein Inhalt läuft mit als 2.20.2. Tag, Merge, Release und die Homepage-Zeile
-  macht Paul; seine Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
+- 2.20.2 ist released: main `9b475086` (Squash PR #188), Tag `2.20.2` auf origin ebenda, lokales Tag von Dev
+  nachgezogen (war `14a376fd`). CHANGELOG auf einen Schnitt `## [2.20.2]` gebracht, README auf main `d4f31afc`
+  (Features mit Links, Jon-Modus, MCP + OAuth2, SearXNG; Versionsliste weg, Maintainer-Notizen gebündelt).
+- Neue Branch `feature/askuser-button-look-and-feel` (ab main): R-UI4 gebaut — alle Antwortknöpfe füllen die
+  Zeile, Stiftköpfe an einer Kante, Pitch 45 → 37 px, Abstand von Knopf zu Knopf 13 → 5 px
+  (`fillAnswerWidth`, `marginHeight` 5→2, `hSpacing` 5→3, `RowLayout` spacing 3→1). Code `40ff79e1`,
+  Doc `8c13fd31`. Gate: Suite 531/0 Failures/0 Skipped, Mutation der Breite wieder rot bewiesen.
+- Gemessen, aber NICHT gebaut (wartet auf Paul): das freie Eingabefeld im Frage-Widget ist randlos weiß auf
+  weiß — `StyledText` ohne BORDER-Bit, 791×80 statt der angeforderten 32 px, gezogen durch `GridData FILL`
+  gegen die Buttonsäule Cancel+Answer (`UserQuestionResponseWidget.java:116-117`, `TextInputWidget.java:56`).
+  Es ist da und bekommt Fokus, nur sieht man es nicht — das ist die große weiße Zone auf Pauls Screenshot.
+- Gemessen und wichtig für jede Optik-Idee: `default-styles.css` wirkt auf diese Buttons gar nicht — die
+  Klasse sitzt nur an den Compositen (mit Klasse weiß, ohne `#ececec`). Selektor-Drift `…-styled-text` bestätigt.
+- Weiter offen aus dem Review: R-UI2/R-UI3 versprechen "at most 3 lines", gebaut ist eine Zeile mit `…`
+  (BUG-1) — Entscheidung steht bei Paul, Empfehlung bleibt Doc auf eine Zeile.
 
 ## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
@@ -92,11 +86,9 @@
 
 ## Nächste Schritte
 
-1. 2.20.2: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 17 Commits vor `main` (`641ce4d1`), gepusht; CHANGELOG
-   fertig. Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
-   UI-Harness-Tests (R-PI5) — dann den lokalen Tag `2.20.2` löschen und neu setzen, Squash-Merge und
-   Release durch Paul. Der Target-Sprung auf releases/2026-09 ist längst in `main`;
-   `story/target-2026-09` braucht keinen Merge mehr.
+1. Frage-Widget-Optik läuft auf `feature/askuser-button-look-and-feel` (R-UI4 gebaut, see oben). Offen auf
+   dem Zweig: die randlose Freitext-Zone (nur mit Paul), die Zeilenhöhen-Entscheidung R-UI2/R-UI3, und der
+   CI-Lauf auf main — er ist der einzige GTK-Beweis für die scharf geschalteten UI-Harness-Tests (R-PI5).
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -152,6 +144,10 @@
    herum; löschen wäre History-Pflege, nicht meine Entscheidung.
 
 ## Beobachtete Tool-Probleme
+
+- Jeder PDE-Testlauf schreibt das getrackte `test_project/.classpath` um (JRE-Container
+  `StandardVMType/test-jdk` → `MacOSXType/JRE [21]`). Es bleibt modifiziert im Working Tree und läuft bei
+  `git add -A` mit — Commits immer mit expliziter Pfadliste.
 
 - Workspace-Pfade der Doku: core = `/llmpeon-core/docs`, Plugin = `/org.sterl.llmpeon/docs`,
   `homepage/**` und `README.md` hängen dagegen am Parent — `/llmpeon-parent/homepage/…`. Ein
