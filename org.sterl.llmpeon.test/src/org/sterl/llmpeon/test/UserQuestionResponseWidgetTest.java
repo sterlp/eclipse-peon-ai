@@ -279,6 +279,77 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
         }
     }
 
+    // R-UI2
+    @Test
+    public void editIconStaysInsideTheVisibleAnswerAreaForLongAnswers() {
+        var longAnswer = "The quick brown fox jumps over the lazy dog. ".repeat(10);
+
+        // GIVEN one long answer per row, at view widths from narrower than a chat column to wide
+        for (int width : new int[] { 260, 300, 360, 500 }) {
+            var fixture = ui(() -> showQuestion(List.of(longAnswer, "yes"), a -> { }, () -> { }));
+            try {
+                ui(() -> resizeAndAssertEditVisible(fixture, width, longAnswer));
+            } finally {
+                ui(() -> dispose(fixture));
+            }
+        }
+
+        // AND with a vertical scrollbar in play: twelve long answers exceed every height cap, so the
+        // bar shows and covers the right edge on cocoa — the icon must not end up under it
+        var many = IntStream.rangeClosed(1, 12).mapToObj(i -> longAnswer + ' ' + i).toList();
+        var scrolled = ui(() -> showQuestion(many, a -> { }, () -> { }));
+        try {
+            ui(() -> resizeAndAssertEditVisible(scrolled, 260, longAnswer + " 1"));
+        } finally {
+            ui(() -> dispose(scrolled));
+        }
+    }
+
+    /**
+     * UI-thread only (call inside {@code ui(...)}). Shrinks the view to {@code width} and asserts that
+     * the edit icon of the first answer row lies completely inside the answer area the user sees. The
+     * answer must also really have been cut — an answer that fits its button puts nothing at risk and
+     * would make the assertion worthless.
+     */
+    private Object resizeAndAssertEditVisible(Fixture fixture, int width, String fullAnswer) {
+        fixture.gp().setSize(width, 500);
+        fixture.gp().layout(true, true);
+        fixture.gp().notifyListeners(SWT.Resize, new Event());
+        var w = fixture.widget();
+        var sc = scroller(w);
+        var answer = answerButton(w, 0);
+        var edit = editButton(w, 0);
+        int visible = visibleAnswerWidth(sc);
+        int editRight = row(w, 0).getLocation().x + edit.getBounds().x + edit.getBounds().width;
+        var shown = answer.getText();
+        assertTrue("fixture at " + width + " px: the answer must be cut to a prefix plus ellipsis, "
+                + "otherwise nothing is at risk — got '" + shown + "'",
+                shown.endsWith("…") && shown.length() < fullAnswer.length()
+                        && fullAnswer.startsWith(shown.substring(0, shown.length() - 1)));
+        assertTrue("the edit icon must be fully visible at " + width + " px view width: it ends at "
+                + editRight + " px while the visible answer area is " + visible + " px wide (scroller "
+                + sc.getBounds().width + " px, client " + sc.getClientArea().width + " px, answer button "
+                + answer.getBounds().width + " px, vBar "
+                + (sc.getVerticalBar() == null ? "none"
+                        : sc.getVerticalBar().getSize().x + " visible=" + sc.getVerticalBar().getVisible())
+                + ")",
+                editRight <= visible);
+        return null;
+    }
+
+    /**
+     * UI-thread only. What the user sees of the answer area: the scroller's client area, minus a
+     * vertical bar that is painted over the content instead of taking space from it.
+     */
+    private static int visibleAnswerWidth(ScrolledComposite sc) {
+        int width = sc.getClientArea().width;
+        var bar = sc.getVerticalBar();
+        if (bar != null && bar.getVisible() && bar.getSize().x > 0 && sc.getBounds().width == width) {
+            width -= bar.getSize().x;
+        }
+        return width;
+    }
+
     // --- helpers ---
 
     /** The widget plus its grandparent — the grandparent is the size reference of the cap (R-UI3). */
