@@ -43,9 +43,10 @@ import org.sterl.llmpeon.parts.widget.UserQuestionResponseWidget;
  * while the input row stays, an unmeasured one ({@code -1}) leaves the 40% fraction in charge, and a
  * purely vertical shrink lowers it.
  *
- * <p>The answer buttons are looked up by their position inside the answer row, or — in the R-UI4
- * test — by the control's shape (text button vs. icon button), never by tooltip —
- * the tooltip is itself part of the contract under test. Programmatic {@code notifyListeners}
+ * <p>The answer buttons are looked up by their position inside the answer row, never by tooltip —
+ * the answer tooltip is itself part of the contract under test. The two action heads of the input
+ * row carry no text at all (R-UI5: flat icon buttons), so they are found through the widget's own
+ * tooltip constants. Programmatic {@code notifyListeners}
  * stands in for the click ({@code setSelection} fires no {@code SWT.Selection}); focus after the
  * edit is verified by hand, it needs an active shell the harness does not provide.</p>
  *
@@ -230,8 +231,10 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
                 var input = inputRow(fixture.widget());
                 assertFalse("the collapse must not dispose the input row", input.isDisposed());
                 assertNotNull("the text field must stay in the input row", find(input, StyledText.class));
-                assertNotNull("the Answer button must stay in the input row", buttonLabeled(input, "Answer"));
-                assertNotNull("the Cancel button must stay in the input row", buttonLabeled(input, "Cancel"));
+                assertNotNull("the Answer button must stay in the input row",
+                        buttonWithTooltip(input, UserQuestionResponseWidget.TOOLTIP_SEND));
+                assertNotNull("the Cancel button must stay in the input row",
+                        buttonWithTooltip(input, UserQuestionResponseWidget.TOOLTIP_CANCEL));
                 return null;
             });
             assertTrue("collapsing the answer area must not submit anything", submitted.isEmpty());
@@ -566,9 +569,12 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
         throw new AssertionError("no input row in " + widget);
     }
 
-    /** UI-thread only. Labels of the fixed buttons are not part of the contract, so looking them up is safe. */
-    private static Button buttonLabeled(Composite parent, String label) {
-        return find(parent, Button.class, button -> label.equals(button.getText()));
+    /**
+     * UI-thread only. The action heads are flat icon buttons — their tooltip is their only label,
+     * so it is the lookup key. Taken from the widget's constants, never copied here.
+     */
+    private static Button buttonWithTooltip(Composite parent, String tooltip) {
+        return find(parent, Button.class, button -> tooltip.equals(button.getToolTipText()));
     }
 
     private static int lineCount(String text) {

@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
+import org.eclipse.debug.ui.DebugUITools;
+import org.eclipse.debug.ui.IDebugUIConstants;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.events.ControlAdapter;
@@ -26,6 +28,7 @@ import org.eclipse.swt.widgets.ScrollBar;
 import org.sterl.llmpeon.parts.AIChatView;
 import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
 import org.sterl.llmpeon.parts.shared.ImageUtil;
+import org.sterl.llmpeon.parts.shared.SwtUtil;
 import org.sterl.llmpeon.parts.tools.AskUserTool;
 
 /**
@@ -33,7 +36,7 @@ import org.sterl.llmpeon.parts.tools.AskUserTool;
  * for a user answer - the question itself is rendered as a chat message by
  * {@link AIChatView}. Predefined answers are rendered as push buttons
  * (a click submits that answer immediately; the edit button copies the full answer into the
- * text field), plus an auto-growing text field for a free-form answer; the Answer button (or
+ * text field), plus an auto-growing text field for a free-form answer; the Go button (or
  * Ctrl/Cmd+Enter) always submits the trimmed {@link TextInputWidget#getText()}.
  *
  * <p>Answer button texts are capped at {@value #MAX_ANSWER_LINES} lines (line breaks preserved,
@@ -42,12 +45,22 @@ import org.sterl.llmpeon.parts.tools.AskUserTool;
  */
 public class UserQuestionResponseWidget extends Composite {
 
+    /** Go-button tooltip — the button submits the text field as the answer. */
+    public static final String TOOLTIP_SEND = "Send answer (Ctrl+Enter)";
+    /**
+     * Stop-button tooltip — the button answers the open question with {@link #CANCEL}, which
+     * ends the running turn (the tool reports a cancellation instead of a result the model
+     * could talk on). Naming anything else would promise a behaviour the button does not have.
+     */
+    public static final String TOOLTIP_CANCEL = "Cancel question — stops the current run";
+
     public static final String CANCEL = AskUserTool.CANCEL;
     private static final int MAX_ANSWER_LINES = 3;
     /** What an answer row keeps clear beside its two buttons: its GridLayout margins plus
-     *  horizontalSpacing, plus the insets the container's RowLayout takes on cocoa. R-UI4 made those
-     *  smaller (2+2+3+1) and deliberately left this value at 24 — the surplus over that sum is what
-     *  keeps the edit head out from under the vertical bar, guarded by
+     *  horizontalSpacing, plus the insets the container's RowLayout takes on cocoa — measured
+     *  5+5+0+3+3 = 16 px (R-UI4 took horizontalSpacing from 3 to 0) — and deliberately left at 24:
+     *  the 8 px surplus over that sum is what keeps the edit head out from under the vertical bar,
+     *  guarded by
      *  {@code UserQuestionResponseWidgetTest#editIconStaysInsideTheVisibleAnswerAreaForLongAnswers}. */
     private static final int ROW_ALLOWANCE_PX = 24;
     /** A native PUSH button is wider than its text — cocoa measures ~39 px of bezel. The text budget
@@ -133,21 +146,18 @@ public class UserQuestionResponseWidget extends Composite {
             }
         }));
 
-        // Right button column — cancel (top), filler (expand), answer (bottom)
+        // Right action column — the chat input's column rebuilt with its own layout values
+        // (R-UI5): filler (expand), Stop, Go, no mic. Recording would mean turn text here, not
+        // an answer, so the mic head has no meaning in a question.
         Composite rightColumn = new Composite(inputRow, SWT.NONE);
         GridLayout rcLayout = new GridLayout(1, false);
         rcLayout.marginWidth = 0;
-        rcLayout.marginHeight = 4;
-        rcLayout.verticalSpacing = 4;
+        rcLayout.marginHeight = 0;
+        rcLayout.verticalSpacing = 0;
         rightColumn.setLayout(rcLayout);
         rightColumn.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, true));
         rightColumn.setBackgroundMode(SWT.INHERIT_DEFAULT);
         rightColumn.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
-
-        Button cancelButton = new Button(rightColumn, SWT.PUSH);
-        cancelButton.setText("Cancel");
-        cancelButton.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, false, false));
-        cancelButton.addListener(SWT.Selection, e -> cancel());
 
         Label filler = new Label(rightColumn, SWT.NONE);
         GridData fillerData = new GridData(SWT.FILL, SWT.FILL, false, true);
@@ -155,10 +165,16 @@ public class UserQuestionResponseWidget extends Composite {
         filler.setLayoutData(fillerData);
         filler.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
-        Button submitButton = new Button(rightColumn, SWT.PUSH);
-        submitButton.setText("Answer");
-        submitButton.setLayoutData(new GridData(SWT.CENTER, SWT.BOTTOM, false, false));
-        submitButton.addListener(SWT.Selection, e -> doSubmit());
+        Button stopButton = SwtUtil.createIconButton(rightColumn, ImageUtil.loadImage(this, ImageUtil.STOP),
+                TOOLTIP_CANCEL);
+        stopButton.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, false));
+        stopButton.addListener(SWT.Selection, e -> cancel());
+
+        // shared image registry — must NOT be disposed with the widget
+        Button goButton = SwtUtil.createIconButton(rightColumn,
+                DebugUITools.getImage(IDebugUIConstants.IMG_ACT_RUN), TOOLTIP_SEND);
+        goButton.setLayoutData(new GridData(SWT.CENTER, SWT.BOTTOM, false, false));
+        goButton.addListener(SWT.Selection, e -> doSubmit());
     }
 
     private void requestReflow() {
@@ -212,22 +228,26 @@ public class UserQuestionResponseWidget extends Composite {
         answerTexts.clear();
         for (String answer : answers) {
             Composite row = new Composite(answersContainer, SWT.NONE);
-            // R-UI4: tight rows — the answers read as one list, not as a stack of boxes.
+            // R-UI4: tight rows — the answers read as one list, not as a stack of boxes, and the
+            // head sits directly beside its edit head.
             GridLayout rowLayout = new GridLayout(2, false);
             rowLayout.marginHeight = 2;
-            rowLayout.horizontalSpacing = 3;
+            rowLayout.horizontalSpacing = 0;
             row.setLayout(rowLayout);
             row.setLayoutData(new RowData(SWT.DEFAULT, SWT.DEFAULT));
             row.setBackgroundMode(SWT.INHERIT_DEFAULT);
             row.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
             Button answerButton = new Button(row, SWT.PUSH | SWT.LEFT);
-            answerButton.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+            // R-UI4: vertical FILL pairs the two heads — the answer button sets the row height, the
+            // edit head fills it instead of floating in it at its own 27 px.
+            answerButton.setLayoutData(new GridData(SWT.BEGINNING, SWT.FILL, false, true));
             answerButton.addListener(SWT.Selection, e -> submitAnswer(answer));
             answerButtons.add(answerButton);
             answerTexts.add(answer);
 
             Button editButton = new Button(row, SWT.PUSH);
+            editButton.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, true));
             editButtons.add(editButton);
             if (editIcon == null) editIcon = ImageUtil.loadImage(this, ImageUtil.Icon.EDIT);
             editButton.setImage(editIcon);
