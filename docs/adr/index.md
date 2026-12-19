@@ -86,6 +86,7 @@ isn't clear from a rule/BDD.
 | [0079](0079-display-names-without-ork-names.md) | Anzeigenamen ohne Ork-Namen (V1 vorgezogen): Jon · Plan · Dev · Review, Sub-Loops `Search`/`Compact`; Config-Ids bleiben bis V2; History-Dateinamen folgen dem Namen (Clean Break, Release-Note) | Accepted (2026-10-30) |
 | [0080](0080-chat-model-select-vs-settings-modal.md) | Chat-Modell-Combo ohne Flush im Refresh-Einstiegspunkt: die Preferences-Box ist modal → „unbestätigte Eingabe + Settings-Schreiben" ist per Geste unerreichbar; Harness-Messung (programmatischer `prefs.flush()`) prüfte einen nicht existenten Zustand; Fokus ist im PDE-Harness nicht beobachtbar | Accepted (2026-11-21) |
 | [0081](0081-target-2026-09-jdt-reference-search.md) | Target-Platform zurück auf 2026-09 (JDT #5188, Referenzsuche-NPE): MANIFEST-Floors bleiben 2025-12, Site liefert weiter keine Platform-Closure — hebt die Target-Wahl aus 0044-Addendum 2026-10-06 auf | Accepted (2026-12-11) |
+| [0082](0082-answer-row-33px-hotfix-before-flat-heads.md) | Antwortzeile: 33-px-Hotfix statt einheitlich flacher Köpfe — Cocoa malt je Bezel-Art andere Ränder (Bounds gleich ≠ gemalt gleich); FLAT, CSS und nackter Canvas sind geprüft und verworfen; saubere Lösung nachgelagert (`flat-action-buttons.md`) | Accepted (2026-12-19) |
 
 
 

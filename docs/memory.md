@@ -10,6 +10,16 @@
   und **ohne Abstand** nebeneinander. Erst Plan, dann Plan-vs-Dev-Gegengutachten, dann PoC ohne neue Tests.
 - Gebaut: `589493cd` auf `feature/askuser-button-look-and-feel` (Widget + Test-Suche über Tooltip), Suite
   531/0/0/0. Docs nicht angefasst, R-UI4/R-UI5 bleiben ❌ bis Paul sieht.
+- HOTFIX danach (Paul: „erst hotfix, dann fix"): `a8fe1b2c`, `GridData.heightHint = 33` am Antwortknopf —
+  Bounds waren gleich (32/32), gemalt 23 pt gegen 28 pt, weil Cocoa zwei Bezel-Arten malt. Nach dem Hint:
+  29/29 pt, Weißabstand 8 → 4 pt, Pitch 37 → 38 px, Suite weiter 531/0.
+- Wissen gesichert: Skill `peon-swt-measure-probe` um Bezel-Regel + Mess technique (`cacheDisplayInRect`
+  auf `control.view`) erweitert und die alte „Bezel steht beim Anlegen fest"-Aussage berichtigt;
+  [ADR-0082](adr/0082-answer-row-33px-hotfix-before-flat-heads.md) für Hotfix vs. saubere Lösung;
+  Follow-up als 🚧 [flat-action-buttons.md](../org.sterl.llmpeon/docs/flat-action-buttons.md) (einheitlicher
+  flacher Kopf, auch für `btnMcp` und die Leisten) mit Q-FAB-1…5.
+- Nächster Schritt nach Pauls Release: Q-FAB-1 (warum live grau statt weiß), dann der flache Kopf —
+  Recherche-Urteil: nativer Button + eigener PaintListener, KEIN SWT.FLAT, KEIN CSS, kein nackter Canvas.
 - Gemessen alt → neu: Stift 27 → 32 px (Höhendifferenz 5 → 0), Abstand Antwort↔Stift 3 → 0, rechte Säule
   85 → 38 px breit, Eingabereihe 84 → 58 px, Widget 249 → 223 px. Zeilen-Pitch bleibt 37.
 - Plan-Wegwerf-Artefakte in `peon-plan/` (active-plan.md, askuser-geometry-2026-12-18.txt,

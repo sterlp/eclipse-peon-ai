@@ -18,6 +18,16 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 - ⏳ **Höhenpaarung und 0-Abstand sind ungetestet**: kein bestehender Test wurde rot, als beide
   zurückgenommen wurden; der Geometrie-Dump ist der einzige Nachweis. Nimmt Paul die Optik ab, festet ein
   kleiner Geometrie-Test beide Werte dauerhaft.
+- ⏳ **Hotfix vor dem Fix** (Paul 2026-12-19: „hotfix und danach fix"): Antwortknopf auf 33 px, damit er
+  dasselbe Bezel malt wie der Stift (gemalt 23/28 → 29/29 pt, Weißabstand 8 → 4 pt, Pitch 37 → 38). Der Hint
+  hängt an SWTs privater Konstante 32 — Details und Verworfenetes in
+  [ADR-0082](adr/0082-answer-row-33px-hotfix-before-flat-heads.md). Beim einheitlichen Kopf muss er wieder raus.
+- ❓ **Untergrund live grau, im Harness weiß.** Pauls laufende Instanz zeigt um die Antwortzeilen grau, die
+  Messung mit CSS-Klasse ergab #ffffff. Noch nicht aufgelöst (Eigenbau-Harness vs. echte Theme-Auflösung).
+  Entscheidend für den flachen Kopf: Hover auf grauem Grund ist unsichtbar → Q-FAB-1 in
+  [flat-action-buttons.md](../org.sterl.llmpeon/docs/flat-action-buttons.md).
+- ❓ **Placeholder im Frage-Widget sagt „Ask Peon AI…"** — in einem Antwort-Kontext fachlich falsch. Eigene
+  kleine Regel im Feature-Doc? Vorschlag: „Antwort…" o. Ä., gemessen/am Wortlaut nichts getestet.
 
 
 ## 2026-12-18 (spät) — Frage-Widget-Optik nach dem Release (Jon)
