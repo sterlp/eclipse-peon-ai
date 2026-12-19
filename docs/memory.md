@@ -36,7 +36,14 @@
   Truncation, Höhe, 0-Abstand an einem Typ), nicht wegen Wiederverwendung — zweiten Nutzer gibt es nicht.
   Nach der Sichtprüfung als eigener Schritt, nicht nachträglich in den PoC.
 - Meine Doku-Korrekturen heute: `interaction-design.md` (File-Chips-Bar und `+`-Picker existieren nicht,
-  Drop setzt `@pfad`-Zeilen; Zeilen der Chat-Eingabe 3/10 statt dokumentiert 2/7) — noch nicht committet.
+  Drop setzt `@pfad`-Zeilen; Zeilen der Chat-Eingabe 3/10 statt dokumentiert 2/7) — committet.
+- Fall askUser `MismatchedInputException` (Paul 2026-12-19): das Modell schickte die Optionsliste als
+  JSON-String statt als Array — intermittierend, kein Limit an der Elementzahl. Meine erste Diagnose
+  "ab 4 Optionen, unsere Marshalling" war falsch und ist zurückgenommen. Nichts gebaut: der Fehler
+  erreicht die KI nach R-OD-9, der Folgecall war korrekt. Präzisierung in
+  `org.sterl.llmpeon.core/docs/tool-output-disclosure.md` (R-OD-9), abgelehnte Argument-Koerzierung mit
+  Messung in `docs/resolved-points.md`. R-OD-10 ist die `eclipseFindReferences`-Regel — dort nichts zu
+  ergänzen; die Chat-Zeile kam schon richtig aus R-OD-8.
 
 ## Stand 2026-12-18 (spät) — 2.20.2 draußen, danach das Frage-Widget ruhiger
 
