@@ -20,6 +20,11 @@
   flacher Kopf, auch für `btnMcp` und die Leisten) mit Q-FAB-1…5.
 - Nächster Schritt nach Pauls Release: Q-FAB-1 (warum live grau statt weiß), dann der flache Kopf —
   Recherche-Urteil: nativer Button + eigener PaintListener, KEIN SWT.FLAT, KEIN CSS, kein nackter Canvas.
+- Nach dem Hotfix: „sieht gut aus" von Paul, aber **kein ✅-Flip** — er kündigt einen Nachschlag zum
+  Hotfix an. R-UI4/R-UI5 bleiben ❌ bis der Nachschlag drin und die Sichtprüfung abgeschlossen ist.
+- Aufraeumen am Zyklusende: `peon-plan/` mit `active-plan.md`, `askuser-geometry-2026-12-18.txt`,
+  `buttons-2026-12-18.png`, `flat-button-research-2026-12-19.md` (Quellen stehen dort, nicht in docs)
+  plus zwei `Bildschirmfoto*` im Repo-Stamm loeschen bzw. ignorieren; `test_project/.classpath` nie committen.
 - Gemessen alt → neu: Stift 27 → 32 px (Höhendifferenz 5 → 0), Abstand Antwort↔Stift 3 → 0, rechte Säule
   85 → 38 px breit, Eingabereihe 84 → 58 px, Widget 249 → 223 px. Zeilen-Pitch bleibt 37.
 - Plan-Wegwerf-Artefakte in `peon-plan/` (active-plan.md, askuser-geometry-2026-12-18.txt,
