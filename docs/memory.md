@@ -2,6 +2,27 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
+
+## Stand 2026-12-19 (vormittag) — Frage-Widget auf Chat-Basis, PoC gebaut, Sichtprüfung offen
+
+- Pauls Richtung: das Frage-Widget soll auf **derselben Basis** stehen wie die Chat-Eingabe — gleiche flache
+  Icon-Säule rechts (Go = Antwort, Stop-Icon = Abbruch, kein Mikro), Antwortknopf und Stift **gleich hoch**
+  und **ohne Abstand** nebeneinander. Erst Plan, dann Plan-vs-Dev-Gegengutachten, dann PoC ohne neue Tests.
+- Gebaut: `589493cd` auf `feature/askuser-button-look-and-feel` (Widget + Test-Suche über Tooltip), Suite
+  531/0/0/0. Docs nicht angefasst, R-UI4/R-UI5 bleiben ❌ bis Paul sieht.
+- Gemessen alt → neu: Stift 27 → 32 px (Höhendifferenz 5 → 0), Abstand Antwort↔Stift 3 → 0, rechte Säule
+  85 → 38 px breit, Eingabereihe 84 → 58 px, Widget 249 → 223 px. Zeilen-Pitch bleibt 37.
+- Plan-Wegwerf-Artefakte in `peon-plan/` (active-plan.md, askuser-geometry-2026-12-18.txt,
+  buttons-2026-12-18.png, review-findings- und swt-geometry-Dateien vom 18.12.) nach dem Zyklus löschen.
+- Konflikt gelöst (Paul 2026-12-19, Option 1): ein Abbruch **beendet den Lauf**. Business Requirement
+  Z. 8 im Feature-Doc entsprechend umgeschrieben — kein `[canceled]`-Ergebnis, auf das das Modell
+  reagieren könnte; das Stop-Icon bedeutet hier dasselbe wie im Chat.
+- Pauls Idee „Antwort + Stift als eigenes Widget": Fachlich sinnvoll wegen **Kapselung** (Breitenbudget,
+  Truncation, Höhe, 0-Abstand an einem Typ), nicht wegen Wiederverwendung — zweiten Nutzer gibt es nicht.
+  Nach der Sichtprüfung als eigener Schritt, nicht nachträglich in den PoC.
+- Meine Doku-Korrekturen heute: `interaction-design.md` (File-Chips-Bar und `+`-Picker existieren nicht,
+  Drop setzt `@pfad`-Zeilen; Zeilen der Chat-Eingabe 3/10 statt dokumentiert 2/7) — noch nicht committet.
+
 ## Stand 2026-12-18 (spät) — 2.20.2 draußen, danach das Frage-Widget ruhiger
 
 - 2.20.2 ist released: main `9b475086` (Squash PR #188), Tag `2.20.2` auf origin ebenda, lokales Tag von Dev

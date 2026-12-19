@@ -3,6 +3,23 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-19 — Frage-Widget auf gleicher Basis wie die Chat-Eingabe (Jon)
+
+- ⏳ **Kein Mikrofon im Frage-Widget.** Gleiche Basis ja, aber das Mikrofon würde Auftragstext statt
+  Antwort diktieren und seinen Sende-Pfad ins Frage-Widget holen. Paul sieht das anders → Mikrofon
+  nachrüsten und den Transkriptions-Rückruf auf den Antwortpfad umbiegen.
+- ⏳ **PoC ohne neue Tests** (Paul 2026-12-19): erst ansehen, dann entscheiden. Bestehende Tests bleiben
+  grün (nur die Label-Suche „Answer"/„Cancel" wandert zum Tooltip), keine neuen Tests für die Optik.
+  Gefällt der PoC nicht, ist der Zweig weg — Doc bleibt bis zur Abnahme auf ❌.
+- ⏳ **Das Freitextfeld ist dadurch niedriger** (Reihe 84 → 58 px, sichtbar etwa 3 statt 5 Zeilen, ganzes
+  Widget 249 → 223 px): die Icon-Säule ist schmaler und flacher als „Cancel"/„Answer" in Text. Pauls Satz
+  vom 18.12. („Breite und Höhe von der Buttonsäule Cancel+Answer sind gewollt") gilt damit für die schlanke
+  Icon-Säule — bei der Sichtprüfung ansehen.
+- ⏳ **Höhenpaarung und 0-Abstand sind ungetestet**: kein bestehender Test wurde rot, als beide
+  zurückgenommen wurden; der Geometrie-Dump ist der einzige Nachweis. Nimmt Paul die Optik ab, festet ein
+  kleiner Geometrie-Test beide Werte dauerhaft.
+
+
 ## 2026-12-18 (spät) — Frage-Widget-Optik nach dem Release (Jon)
 
 - ❓ **Wie viele Zeilen zeigen die Antwortknöpfe?** R-UI2/R-UI3 versprechen „at most 3 lines“, gebaut und

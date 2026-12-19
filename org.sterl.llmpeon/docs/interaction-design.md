@@ -10,9 +10,7 @@
 ├──────────────────────────────────────────────────────┤
 │  2+3+4. Input Block (single SWT.BORDER, white bg)    │
 │  ┌─────────────────────────────────────────────────┐ │
-│  │ [📎 file.java ×] [📎 pom.xml ×]  (hidden)       │ │
-│  ├─────────────────────────────────────────────────┤ │
-│  │ Text (auto-grow, min 2, max 7 rows)       [🎤] │ │
+│  │ Text (auto-grow, min 3, max 10 rows)      [🎤] │ │
 │  │                                           [▶/■] │ │
 │  ├─────────────────────────────────────────────────┤ │
 │  │ [Plan▾] [Model▾] [🧠 Support] [Clear]    [▶/■] │ │
@@ -28,8 +26,8 @@
 
 ### 2 — User Input (UserInputWidget)
 
-- **File chips bar**: hidden until files are attached. Each chip: file icon + name + `×`. `+` button opens workspace file picker.
-- **StyledText**: auto-grows, minimum 2 rows, maximum 7 rows (then scrolls). `Enter` = newline, `Ctrl/Cmd+Enter` = send. Native OS background (white) — never set explicitly.
+- **Attached files**: dropped files or workspace resources insert `@<path>` lines at the caret — one line per file, focus stays in the field. There is no chips bar and no picker button.
+- **StyledText**: auto-grows, minimum 3 rows, maximum 10 rows (then scrolls). `Enter` = newline, `Ctrl/Cmd+Enter` = send. Native OS background (white) — never set explicitly.
 - **Right column**: fixed-width column right of the StyledText, vertically filling the row. `verticalSpacing = 0` so buttons sit flush with no separator gap.
   - **Mic button** `[🎤]` at top: flat paint-based `Button` (see [swt-integrated-input-buttons.md](swt-integrated-input-buttons.md)). Turns red while recording via `setBackground(red)` — the PaintListener picks it up. Created on first show, disposed on hide. Hidden unless voice is configured.
   - **Send/Stop button** `[▶/■]` at bottom: always visible. Shows send icon when idle, stop icon while a request is in flight.
