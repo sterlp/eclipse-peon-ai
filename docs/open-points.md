@@ -3,6 +3,44 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-19 — Frage-Widget auf gleicher Basis wie die Chat-Eingabe (Jon)
+
+- ⏳ **Kein Mikrofon im Frage-Widget.** Gleiche Basis ja, aber das Mikrofon würde Auftragstext statt
+  Antwort diktieren und seinen Sende-Pfad ins Frage-Widget holen. Paul sieht das anders → Mikrofon
+  nachrüsten und den Transkriptions-Rückruf auf den Antwortpfad umbiegen.
+- ⏳ **PoC ohne neue Tests** (Paul 2026-12-19): erst ansehen, dann entscheiden. Bestehende Tests bleiben
+  grün (nur die Label-Suche „Answer"/„Cancel" wandert zum Tooltip), keine neuen Tests für die Optik.
+  Gefällt der PoC nicht, ist der Zweig weg — Doc bleibt bis zur Abnahme auf ❌.
+- ⏳ **Das Freitextfeld ist dadurch niedriger** (Reihe 84 → 58 px, sichtbar etwa 3 statt 5 Zeilen, ganzes
+  Widget 249 → 223 px): die Icon-Säule ist schmaler und flacher als „Cancel"/„Answer" in Text. Pauls Satz
+  vom 18.12. („Breite und Höhe von der Buttonsäule Cancel+Answer sind gewollt") gilt damit für die schlanke
+  Icon-Säule — bei der Sichtprüfung ansehen.
+- ⏳ **Höhenpaarung und 0-Abstand sind ungetestet**: kein bestehender Test wurde rot, als beide
+  zurückgenommen wurden; der Geometrie-Dump ist der einzige Nachweis. Nimmt Paul die Optik ab, festet ein
+  kleiner Geometrie-Test beide Werte dauerhaft.
+- ⏳ **Hotfix vor dem Fix** (Paul 2026-12-19: „hotfix und danach fix"): Antwortknopf auf 33 px, damit er
+  dasselbe Bezel malt wie der Stift (gemalt 23/28 → 29/29 pt, Weißabstand 8 → 4 pt, Pitch 37 → 38). Der Hint
+  hängt an SWTs privater Konstante 32 — Details und Verworfenetes in
+  [ADR-0082](adr/0082-answer-row-33px-hotfix-before-flat-heads.md). Beim einheitlichen Kopf muss er wieder raus.
+- ❓ **Untergrund live grau, im Harness weiß.** Pauls laufende Instanz zeigt um die Antwortzeilen grau, die
+  Messung mit CSS-Klasse ergab #ffffff. Noch nicht aufgelöst (Eigenbau-Harness vs. echte Theme-Auflösung).
+  Entscheidend für den flachen Kopf: Hover auf grauem Grund ist unsichtbar → Q-FAB-1 in
+  [flat-action-buttons.md](../org.sterl.llmpeon/docs/flat-action-buttons.md).
+- ❓ **Placeholder im Frage-Widget sagt „Ask Peon AI…"** — in einem Antwort-Kontext fachlich falsch. Eigene
+  kleine Regel im Feature-Doc? Vorschlag: „Antwort…" o. Ä., gemessen/am Wortlaut nichts getestet.
+
+
+## 2026-12-18 (spät) — Frage-Widget-Optik nach dem Release (Jon)
+
+- ❓ **Wie viele Zeilen zeigen die Antwortknöpfe?** R-UI2/R-UI3 versprechen „at most 3 lines“, gebaut und
+  gemessen ist eine Zeile mit `…` (32 px; drei Zeilen wären 57 px). Empfehlung: Doc auf eine Zeile — ab
+  sechs Antworten verschwindet der Gewinn ohnehin hinter dem Cap.
+- ⏳ **Kurze Antworten sind jetzt breite Balken** (R-UI4, Pauls „bündig rechts"): Gleichbreite gewinnt
+  gegen „Knopf so groß wie sein Text". Andere Entscheidung hieße: Stiftspalte ausrichten, Knöpfe natürlich
+  breit — dann bleibt die Liste unruhiger.
+- ⏳ **`ROW_ALLOWANCE_PX` bleibt 24**, obwohl die Zeilen-Chrome nur noch 8 px summiert: die Reserve hält
+  den Bearbeitungskopf frei von der Scrollbar, der Test beweist sie.
+
 ## 2026-12-18 — 2.20.2-Vorbereitung: Fremd-PR #186 und der MCP-Login (Jon)
 
 - ⏳ **MCP-Login: die Bestätigungsseite ist Best-Effort** ([`mcp.md` R-MCP6](../org.sterl.llmpeon.core/docs/mcp.md)).
@@ -22,8 +60,8 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `user-question-tool-design.md` habe ich bewusst nicht angefasst — Bewertung ist Pauls Entscheidung.
 - ❓ Bewusst nicht gebaut an PR #186 (Review-Befunde, blockieren 2.20.2 nicht): die Cap-Formel
   rechnet über `getParent().getParent()` an der View, während `AIChatView` die andere Hälfte hält —
-  eine Formel an zwei Orten; „flat push button" im Doc gegen natives `SWT.PUSH`; das Doc hat kein
-  `idPrefix`, künftige Tests bleiben für den Linter unsichtbar.
+  eine Formel an zwei Orten; das Doc hat kein `idPrefix`, künftige Tests bleiben für den Linter
+  unsichtbar.
 - ❓ Der Edit-Icon-Test prüft die sichtbare Breite mit derselben Formel, die das Widget benutzt
   (`UserQuestionResponseWidgetTest` gegen `answerViewportWidth`). Fehlt die Subtraction der
   Scrollbar, prüfen beide falsch. Unabhängigere Prüffrage: Rechteck des Icon gegen Rechteck der

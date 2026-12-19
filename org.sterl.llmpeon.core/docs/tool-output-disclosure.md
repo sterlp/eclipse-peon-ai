@@ -150,6 +150,11 @@ Fängt der Tool-Loop eine Tool-Exception, bekommt der Agent nicht mehr den volle
 Der volle Stack bleibt im Log. Jeder Pfad, der einem Agenten einen Stack in ein Tool-Ergebnis
 schreibt (zentraler Catch und lokale Fehlerreturns), nutzt dieselbe Formatierung.
 
+Dazu zählt auch der Call, dessen Argumente nicht auf die Signatur passen: legt das Modell eine
+Liste als JSON-String statt als Array vor, ist das kein Absturz des Tool-Aufrufs, sondern ein
+Tool-Fehler im Sinne dieser Regel — der Agent liest ihn und schickt beim nächsten Call die richtige
+Form. Nur der Abbruch wirft weiterhin nach außen, er beendet den Lauf.
+
 **WEIL** der Agent wissen muss, was los ist und wo es knallt — die Cause und die obersten Frames
 tragen die Diagnose —, der volle Stack aber 35–50 Zeilen Ballast je Fehler ins Gedächtnis legt
 (Smoke-Test 2026-12-10).

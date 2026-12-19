@@ -172,3 +172,18 @@ eine Obergrenze an produktiven Runden?
 auf einen langen Lauf ist die Kontextgrenze über `ToolService.COMPACT_HINT`. Das von Paul beobachtete
 Dev-Timeout war das Backend, nicht unser Code. Wiederaufmachen würde async-Werkzeuge brauchen
 (`async-tool-contract.md` ❌) und ändert damit nichts an dieser Festlegung.
+
+## tolerante Argument-Koerzierung fuer Werkzeug-Aufrufe — verworfen (Paul 2026-12-19)
+
+Punkt: Ein Modell schickte die Optionsliste eines Frage-Aufrufs als JSON-String statt als Array
+(Jackson `MismatchedInputException`, vier Attempts, intermittierend, kein Limit an der Elementzahl).
+Soll die Harness so etwas schlucken — z. B. `ACCEPT_SINGLE_VALUE_AS_ARRAY`, damit der Lauf
+durchläuft?
+Entscheidung: nein. Der Fehler ist richtig und muss bei der KI landen, damit der zweite Call
+stimmt — genau das leistet R-OD-9 in
+[tool-output-disclosure.md](../org.sterl.llmpeon.core/docs/tool-output-disclosure.md), und der
+folgende Call war korrekt.
+Begründung: die Koerzierung liefert gemessen eine Liste der Größe 1 mit dem rohen Array-Text — der
+Nutzer sähe einen einzigen Knopf mit Klammern und Anführungszeichen statt einer Antwortauswahl. Eine
+sichtbare Fehlermeldung an das Modell ist weniger schädlich als eine still falsche Oberfläche.
+

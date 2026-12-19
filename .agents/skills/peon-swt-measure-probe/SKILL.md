@@ -1,6 +1,6 @@
 ---
 name: peon-swt-measure-probe
-description: Read when an SWT question must be answered with numbers instead of an impression - is X taller than Y, what spacing/height a bar really has, whether CSS reaches a control - one-pass PDE measurement probe on cocoa, with layout defaults derived instead of guessed, and a teardown proof.
+description: Read when an SWT question must be answered with numbers instead of an impression - is X taller than Y, what spacing/height a bar really has, whether CSS reaches a control, why two controls with equal bounds paint unequal boxes (cocoa Push vs FlexiblePush bezel) - one-pass PDE measurement probe on cocoa, with layout defaults derived instead of guessed, and a teardown proof.
 ---
 
 # SWT-Geometrie in einem Lauf messen
@@ -31,8 +31,8 @@ Der PDE-Lauf braucht das Workbench-Display. Der Parameter des Launch-Werkzeugs h
 | `SWT.FLAT`, nur Text / mit Bild | 22 / 24 |
 
 - Das Bild kostet +14 px Breite und bringt −5 px Höhe; ein Emoji im Text ist normaler Text (32 px).
-- `setImage(null)` stellt 32 px NICHT wieder her — der Bezel steht beim Anlegen fest (cocoa `Button.java:154` und `:258`: fester Bezel nur bei PUSH|TOGGLE ohne FLAT|WRAP).
-- Höhe ist damit nicht frei wählbar: ein Push-Button ist 27 oder 32 (FLAT 22/24), ein darüber liegt in einem anderen Bezel-Stil.
+- `setImage(null)` stellt 32 px NICHT wieder her: der durch `setImage` gesetzte Font bleibt, und der Font entscheidet über den Bezel (siehe unten). Beim Anlegen steht der Bezel nur fest, solange Größe und Font danach unverändert bleiben (`cocoa/Button.java:154`, `:258`: fester Bezel nur bei PUSH|TOGGLE ohne FLAT|WRAP).
+- Höhe ist damit nicht frei wählbar: ein Push-Button ist 27 oder 32 (FLAT 22/24), ein darüber liegt in einem anderen Bezel-Stil. Welcher Bezel gemalt wird und wie das nachzumessen ist: Abschnitt „Bezel-Klasse statt Bounds" unten.
 - Eine Leiste folgt dem höchsten Kind: `ActionsBarWidget.java:64-72` (RowLayout margins 2/2/4/4, spacing 4) ergibt 31 px bei 27-er Buttons und 36 px, sobald ein text-only Button sichtbar ist; reicht die Breite nicht, kippt die Leiste in zwei Zeilen (gemessen bei 600 px: 31 → 67).
 - Zum Ändern der Leistenhöhe also: Buttons auf Bild umstellen (−5) oder text-only entfernen — nicht an Margins drehen.
 
@@ -58,3 +58,32 @@ Eine editable cocoa-Combo ignoriert einen größeren `heightHint` (`cocoa/Combo.
 Aus dem Source-Jar der Target-Platform entfalten und grep statt Erinnerung:
 `unzip -o -q /Applications/Eclipse.app/Contents/Eclipse/plugins/org.eclipse.swt.cocoa.macosx.aarch64.source_*.jar 'org/eclipse/swt/widgets/Button.java' -d /tmp/swtsrc`
 Beispiele: `Button` hat kein `setWraps` (WRAP ist ein Stil, `Button.java:154`/`:214`), `StyledText` hat `getLineHeight()`/`getLineSpacing()` aber kein `getCharHeight()`/`getTextSize()` (drei Compile-Fehler am 2026-12-18).
+
+## Bezel-Klasse statt Bounds (gemessen 2026-12-19, cocoa, scale 2,0, SWT 3.135.0.v20260819-1952)
+
+Ein PUSH-Button ohne FLAT|WRAP entscheidet bei jeder `setBounds`-Größenänderung neu, welchen Rand er malt (`cocoa/Button.java:823-840`):
+
+- Höhe ≤ 32 (`REGULAR_BUTTON_HEIGHT` `:66`, bzw. 28 `SMALL_BUTTON_HEIGHT` `:65` wenn `cell.controlSize()==Small`) und keine gesetzte Font ⇒ `NSBezelStylePush`, Rand 6,5/4,5/7,5 pt (`:367`).
+- Höhe > 32 ODER eine gesetzte Font ⇒ `NSBezelStyleFlexiblePush`, Rand 2,5/2,5/3,5 pt (`:370`).
+- `Button.setImage` ruft bei PUSH ohne FLAT|WRAP selbst `setFont(getFont())` (`:934-945`), und `setFont` setzt den Bezel auf FlexiblePush (`:858`). Jeder Bild-Kopf ist deshalb FlexiblePush, jeder reine Text-Kopf bei 32 px der starre Push.
+- Folge: **Bounds-Vergleiche sind wertlos.** Zwei Nachbarn mit `{…,32}` und `{…,32}` malen 23 pt gegen 28 pt (gemessen, Insets 6,0/6,0/4,0/5,0 gegen 2,0/2,0/2,0/2,0 — die Messung bleibt 0,5–1,5 pt unter den Zell-Insets der Quelle, entscheidend ist die Signatur 6/4/7 gegen 2/2/3). Sichtbarer Weißabstand zwischen zwei Köpfen einer Zeile: 8 pt bei gemischtem Bezel, 4 pt bei gleichem.
+- Ein Höhen-Hotfix liegt deshalb in einer Zeile über der Konstanten: `GridData.heightHint = 33` am Textknopf macht beide Köpfe flexibel (gemessen heightDiff 5,0 → 0,0 pt, Weißabstand 8,0 → 4,0 pt, Zeilen-Pitch 37 → 38 px). Er hängt an einer privaten SWT-Konstanten — ein SWT-Update zeigt sich dann als zwei Kästchen, nie als Fehler.
+
+Gemaltes Rechteck messen, ohne Screen-Recording-Berechtigung, im normalen PDE-Lauf:
+
+```java
+NSView view = control.view;                                   // public Feld auf cocoa Control
+NSRect b = view.bounds();
+NSBitmapImageRep rep = view.bitmapImageRepForCachingDisplayInRect(b);
+view.cacheDisplayInRect(b, rep);
+NSColor c = rep.colorAtX(x, y);                               // x,y in Pixels; scale = pixelsWide()/b.width
+```
+
+1-px-Querschnitt durch die Mitte (horizontal für links/rechts, vertikal für oben/unten); „gemalt" = Pixel unterscheidet sich von der Ecke `(0,0)` des Reps um > 0,02 in einem Kanal — die Ecke liegt außerhalb des Bezels und ist `rgba(0,0,0,0)`. Diese SWT-Version hat kein `memmove(byte[],…)` und kein `OS.sel(String)`, also nicht an Raw-Pixels versuchen. `bezelStyle` ist nicht per Java-Feld ablesbar (Reflection auf `Button.cell` → `NoSuchFieldException`); Zugang über `new NSControl(control.view.id).cell().bezelStyle()`. Konstanten-Namen mit Werten liefert ein Rundgang über `OS` (`NSBezelStylePush=1 NSBezelStyleFlexiblePush=2 NSBezelStyleSmallSquare=6`).
+
+## SWT.FLAT ist keine Randlosigkeit
+
+- cocoa ⇒ `NSBezelStyleSmallSquare` (`Button.java:256`/`:268`/`:273`) und SWT malt den Rand selbst (`:362` setzt dafür lineWidth 1f statt 0,75f) — ein FLAT-Kopf hat also einen eigenen, kleineren Bezel, keinen fehlenden.
+- GTK ⇒ das Bit wird nicht ausgewertet; Win32 ⇒ `BS_FLAT`. (Quelle: die drei SWT-Plattformimplementierungen, lokal nicht gemessen — cocoa ist der einzige bewiesene Fall.)
+- CSS-Pseudoklassen wie `:hover` greifen nur beim ersten Laden des Controls, später nicht mehr (`-Dorg.eclipse.e4.ui.css.dynamic=true` ausgenommen, Default false).
+

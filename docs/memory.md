@@ -2,29 +2,64 @@
 
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
-## Stand 2026-12-18 — Release 2.20.2 vorbereitet (Branch `fix/2.20.3-mcp-ack-and-askuser-cap`, gepusht; main nie angefasst)
 
-- Pauls Build-Fehler `McpLoginJobTest.fallbackReceivesCallbackOnFixedPort » Socket Broken pipe` war ein
-  realer Produktions-Fall: `LoopbackReceiver` schrieb die Seite, nachdem der Browser schon weg war.
-  Jon-Entscheidung (⏳ `open-points.md`): Callback mit `state`+`code` = Erfolg, Seite Best-Effort —
-  SOLL `core/docs/mcp.md` R-MCP6, gebaut `e052656f`.
-- Fremd-PR #186 (`641ce4d1`, askUser-Push-Buttons): REJECTED, Nacharbeit `95cee51d`
-  (`UserQuestionResponseWidgetTest`) und `ce723446` (Sentinel `-1` heißt nur „nicht gemessen", die View
-  klemmt selbst; Cap-Tests AC1/AC3/AC4).
-- Acht rote Display-Tests waren Test-Defekte: sie pinnen Kinder-Indizes, ein neues `cacheHint`-Label
-  (`55287726`) warf sie um. Wurzelbehebung `d6f02a86` (`SwtUi.controlAfter` per Caption, benannte
-  Feldlisten, Pauls Freigabe). Edit-Icon aus dem Viewport: `5bd30e40` + `80bc6099` — Budget aus der
-  Scroller-Viewport-Breite, `widthHint` am Antwort-Button; von Jon abgenommen.
-- Gates: Core Surefire 1898/0/0/0 · Plugin-Suite mit Display 530/0/0/0 · Lint 44 findings = Baseline.
-  SWT-Tests laufen jetzt auch im Maven-/CI-Lauf mit (pom `useUIHarness` + `useUIThread` = true,
-  R-PI5 in `docs/pipeline.md`): cocoa gemessen grün, GTK beweist erst der CI-Lauf — den Lauf vor dem
-  Merge auf dem Branch sehen.
-- CHANGELOG: `[2.20.3]` und `[2.20.2]` auf Pauls Wunsch zu EINEM `[2.20.2] - 18.12.2026` zusammengezogen,
-  englisch, Stichpunkte statt Aufsatz (`6537323a`). Tag-Lage: der lokale Tag `2.20.2` zeigt noch auf
-  `14a376fd` und ist NICHT auf origin — vor dem neuen Release lokal löschen (`git tag -d 2.20.2`) und auf
-  den Release-Commit setzen. `2.20.1` (`55287726`) ist auf origin getaggt, hat aber keine eigene
-  CHANGELOG-Sektion mehr — sein Inhalt läuft mit als 2.20.2. Tag, Merge, Release und die Homepage-Zeile
-  macht Paul; seine Hand-Abnahme steht aus: AC2 (minimales Fenster), AC6b (Fokus nach dem Edit-Knopf).
+## Stand 2026-12-19 (vormittag) — Frage-Widget auf Chat-Basis, PoC gebaut, Sichtprüfung offen
+
+- Pauls Richtung: das Frage-Widget soll auf **derselben Basis** stehen wie die Chat-Eingabe — gleiche flache
+  Icon-Säule rechts (Go = Antwort, Stop-Icon = Abbruch, kein Mikro), Antwortknopf und Stift **gleich hoch**
+  und **ohne Abstand** nebeneinander. Erst Plan, dann Plan-vs-Dev-Gegengutachten, dann PoC ohne neue Tests.
+- Gebaut: `589493cd` auf `feature/askuser-button-look-and-feel` (Widget + Test-Suche über Tooltip), Suite
+  531/0/0/0. Docs nicht angefasst, R-UI4/R-UI5 bleiben ❌ bis Paul sieht.
+- HOTFIX danach (Paul: „erst hotfix, dann fix"): `a8fe1b2c`, `GridData.heightHint = 33` am Antwortknopf —
+  Bounds waren gleich (32/32), gemalt 23 pt gegen 28 pt, weil Cocoa zwei Bezel-Arten malt. Nach dem Hint:
+  29/29 pt, Weißabstand 8 → 4 pt, Pitch 37 → 38 px, Suite weiter 531/0.
+- Wissen gesichert: Skill `peon-swt-measure-probe` um Bezel-Regel + Mess technique (`cacheDisplayInRect`
+  auf `control.view`) erweitert und die alte „Bezel steht beim Anlegen fest"-Aussage berichtigt;
+  [ADR-0082](adr/0082-answer-row-33px-hotfix-before-flat-heads.md) für Hotfix vs. saubere Lösung;
+  Follow-up als 🚧 [flat-action-buttons.md](../org.sterl.llmpeon/docs/flat-action-buttons.md) (einheitlicher
+  flacher Kopf, auch für `btnMcp` und die Leisten) mit Q-FAB-1…5.
+- Nächster Schritt nach Pauls Release: Q-FAB-1 (warum live grau statt weiß), dann der flache Kopf —
+  Recherche-Urteil: nativer Button + eigener PaintListener, KEIN SWT.FLAT, KEIN CSS, kein nackter Canvas.
+- Nach dem Hotfix: „sieht gut aus" von Paul, aber **kein ✅-Flip** — er kündigt einen Nachschlag zum
+  Hotfix an. R-UI4/R-UI5 bleiben ❌ bis der Nachschlag drin und die Sichtprüfung abgeschlossen ist.
+- Aufraeumen am Zyklusende: `peon-plan/` mit `active-plan.md`, `askuser-geometry-2026-12-18.txt`,
+  `buttons-2026-12-18.png`, `flat-button-research-2026-12-19.md` (Quellen stehen dort, nicht in docs)
+  plus zwei `Bildschirmfoto*` im Repo-Stamm loeschen bzw. ignorieren; `test_project/.classpath` nie committen.
+- Gemessen alt → neu: Stift 27 → 32 px (Höhendifferenz 5 → 0), Abstand Antwort↔Stift 3 → 0, rechte Säule
+  85 → 38 px breit, Eingabereihe 84 → 58 px, Widget 249 → 223 px. Zeilen-Pitch bleibt 37.
+- Plan-Wegwerf-Artefakte in `peon-plan/` (active-plan.md, askuser-geometry-2026-12-18.txt,
+  buttons-2026-12-18.png, review-findings- und swt-geometry-Dateien vom 18.12.) nach dem Zyklus löschen.
+- Konflikt gelöst (Paul 2026-12-19, Option 1): ein Abbruch **beendet den Lauf**. Business Requirement
+  Z. 8 im Feature-Doc entsprechend umgeschrieben — kein `[canceled]`-Ergebnis, auf das das Modell
+  reagieren könnte; das Stop-Icon bedeutet hier dasselbe wie im Chat.
+- Pauls Idee „Antwort + Stift als eigenes Widget": Fachlich sinnvoll wegen **Kapselung** (Breitenbudget,
+  Truncation, Höhe, 0-Abstand an einem Typ), nicht wegen Wiederverwendung — zweiten Nutzer gibt es nicht.
+  Nach der Sichtprüfung als eigener Schritt, nicht nachträglich in den PoC.
+- Meine Doku-Korrekturen heute: `interaction-design.md` (File-Chips-Bar und `+`-Picker existieren nicht,
+  Drop setzt `@pfad`-Zeilen; Zeilen der Chat-Eingabe 3/10 statt dokumentiert 2/7) — committet.
+- Fall askUser `MismatchedInputException` (Paul 2026-12-19): das Modell schickte die Optionsliste als
+  JSON-String statt als Array — intermittierend, kein Limit an der Elementzahl. Meine erste Diagnose
+  "ab 4 Optionen, unsere Marshalling" war falsch und ist zurückgenommen. Nichts gebaut: der Fehler
+  erreicht die KI nach R-OD-9, der Folgecall war korrekt. Präzisierung in
+  `org.sterl.llmpeon.core/docs/tool-output-disclosure.md` (R-OD-9), abgelehnte Argument-Koerzierung mit
+  Messung in `docs/resolved-points.md`. R-OD-10 ist die `eclipseFindReferences`-Regel — dort nichts zu
+  ergänzen; die Chat-Zeile kam schon richtig aus R-OD-8.
+
+## Stand 2026-12-18 (spät) — 2.20.2 draußen, danach das Frage-Widget ruhiger
+
+- 2.20.2 ist released: main `9b475086` (Squash PR #188), Tag `2.20.2` auf origin ebenda, lokales Tag von Dev
+  nachgezogen (war `14a376fd`). CHANGELOG auf einen Schnitt `## [2.20.2]` gebracht, README auf main `d4f31afc`
+  (Features mit Links, Jon-Modus, MCP + OAuth2, SearXNG; Versionsliste weg, Maintainer-Notizen gebündelt).
+- Neue Branch `feature/askuser-button-look-and-feel` (ab main): R-UI4 gebaut — alle Antwortknöpfe füllen die
+  Zeile, Stiftköpfe an einer Kante, Pitch 45 → 37 px, Abstand von Knopf zu Knopf 13 → 5 px
+  (`fillAnswerWidth`, `marginHeight` 5→2, `hSpacing` 5→3, `RowLayout` spacing 3→1). Code `40ff79e1`,
+  Doc `8c13fd31`. Gate: Suite 531/0 Failures/0 Skipped, Mutation der Breite wieder rot bewiesen.
+- Paul entschieden (2026-12-18): die randlose Freitext-Zone im Frage-Widget bleibt genau so — Breite und
+  Höhe von der Buttonsäule Cancel+Answer sind gewollt. Steht als Satz im Feature-Doc, Code nicht anfassen.
+  Nebenbefund bleibt: `default-styles.css` wirkt auf diese Buttons gar nicht — die Klasse sitzt nur an den
+  Compositen (gemessen: mit Klasse weiß, ohne `#ececec`), Selektor-Drift `…-styled-text` bestätigt.
+- Weiter offen aus dem Review: R-UI2/R-UI3 versprechen "at most 3 lines", gebaut ist eine Zeile mit `…`
+  (BUG-1) — Entscheidung steht bei Paul, Empfehlung bleibt Doc auf eine Zeile.
 
 ## Stand 2026-12-18 (früher) — Smoke-Test + CHANGELOG-Catch-up (Branch `mcp-web-guardrails`)
 
@@ -92,11 +127,9 @@
 
 ## Nächste Schritte
 
-1. 2.20.2: `fix/2.20.3-mcp-ack-and-askuser-cap` liegt 17 Commits vor `main` (`641ce4d1`), gepusht; CHANGELOG
-   fertig. Erst den CI-Lauf auf dem Branch sehen — er ist der einzige GTK-Beweis für die neuen
-   UI-Harness-Tests (R-PI5) — dann den lokalen Tag `2.20.2` löschen und neu setzen, Squash-Merge und
-   Release durch Paul. Der Target-Sprung auf releases/2026-09 ist längst in `main`;
-   `story/target-2026-09` braucht keinen Merge mehr.
+1. Frage-Widget-Optik läuft auf `feature/askuser-button-look-and-feel` (R-UI4 gebaut, see oben). Offen auf
+   dem Zweig: die randlose Freitext-Zone (nur mit Paul), die Zeilenhöhen-Entscheidung R-UI2/R-UI3, und der
+   CI-Lauf auf main — er ist der einzige GTK-Beweis für die scharf geschalteten UI-Harness-Tests (R-PI5).
 2. Offen aus `docs/open-points.md`: ⏳ O-PLN-1 (Jon löscht die geparkte Datei nach der Wiederaufnahme),
    O-PLN-3 (Team ohne `planImplemented`), O-PLN-5 (kein Plan-Werkzeug öffnet geschlossenes Projekt);
    ❓ verlorene Plugin-Assertion „Archivieren refresht den Plan-Ordner rekursiv", ❓ Pfadformat im
@@ -152,6 +185,10 @@
    herum; löschen wäre History-Pflege, nicht meine Entscheidung.
 
 ## Beobachtete Tool-Probleme
+
+- Jeder PDE-Testlauf schreibt das getrackte `test_project/.classpath` um (JRE-Container
+  `StandardVMType/test-jdk` → `MacOSXType/JRE [21]`). Es bleibt modifiziert im Working Tree und läuft bei
+  `git add -A` mit — Commits immer mit expliziter Pfadliste.
 
 - Workspace-Pfade der Doku: core = `/llmpeon-core/docs`, Plugin = `/org.sterl.llmpeon/docs`,
   `homepage/**` und `README.md` hängen dagegen am Parent — `/llmpeon-parent/homepage/…`. Ein

@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.eclipse.swt.SWT;
@@ -35,12 +36,17 @@ import org.sterl.llmpeon.parts.widget.UserQuestionResponseWidget;
  * answer, once; the edit button moves the <b>full</b> answer into the text field with the caret at
  * its end and submits nothing; answers longer than three lines are truncated with an ellipsis and
  * keep the full text in their tooltip, while the edit button's tooltip stays "Edit answer".
+ * R-UI4 adds the list look: every answer button fills its row, so all edit heads end at one right
+ * edge and consecutive buttons stay close together.
+ *
  * The height cap of the answer area is covered as well: a measured budget of {@code 0} collapses it
  * while the input row stays, an unmeasured one ({@code -1}) leaves the 40% fraction in charge, and a
  * purely vertical shrink lowers it.
  *
  * <p>The answer buttons are looked up by their position inside the answer row, never by tooltip —
- * the tooltip is itself part of the contract under test. Programmatic {@code notifyListeners}
+ * the answer tooltip is itself part of the contract under test. The two action heads of the input
+ * row carry no text at all (R-UI5: flat icon buttons), so they are found through the widget's own
+ * tooltip constants. Programmatic {@code notifyListeners}
  * stands in for the click ({@code setSelection} fires no {@code SWT.Selection}); focus after the
  * edit is verified by hand, it needs an active shell the harness does not provide.</p>
  *
@@ -62,6 +68,15 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
             "alpha\nbravo\n" + "M".repeat(120) + "\n" + "M".repeat(120) + "\n" + "M".repeat(120);
     /** A single line no widget will ever fit: cut by width. */
     private static final String ONE_HUGE_LINE = "M".repeat(4000);
+
+    /** One word: its own preferred button width is far below a row — the R-UI4 discriminator. */
+    private static final String SHORT_ANSWER = "Kurze";
+    /** Three answers no usable width fits, each with a distinct leading word so a cut row stays
+     *  identifiable by its own text. */
+    private static final String LONG_ALPHA = "alpha " + "The quick brown fox jumps over the lazy dog. ".repeat(6);
+    private static final String LONG_BRAVO = "bravo " + "The quick brown fox jumps over the lazy dog. ".repeat(6);
+    private static final String LONG_CHARLIE = "charlie " + "The quick brown fox jumps over the lazy dog. ".repeat(6);
+
 
     // R-UI2
     @Test
@@ -216,8 +231,10 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
                 var input = inputRow(fixture.widget());
                 assertFalse("the collapse must not dispose the input row", input.isDisposed());
                 assertNotNull("the text field must stay in the input row", find(input, StyledText.class));
-                assertNotNull("the Answer button must stay in the input row", buttonLabeled(input, "Answer"));
-                assertNotNull("the Cancel button must stay in the input row", buttonLabeled(input, "Cancel"));
+                assertNotNull("the Answer button must stay in the input row",
+                        buttonWithTooltip(input, UserQuestionResponseWidget.TOOLTIP_SEND));
+                assertNotNull("the Cancel button must stay in the input row",
+                        buttonWithTooltip(input, UserQuestionResponseWidget.TOOLTIP_CANCEL));
                 return null;
             });
             assertTrue("collapsing the answer area must not submit anything", submitted.isEmpty());
@@ -304,6 +321,63 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
             ui(() -> dispose(scrolled));
         }
     }
+
+    // R-UI4
+    @Test
+    public void answerButtonsFillTheirRowAndEndAtOneRightEdge() {
+        var submitted = new ArrayList<String>();
+        var answers = List.of(SHORT_ANSWER, LONG_ALPHA, LONG_BRAVO, LONG_CHARLIE);
+
+        // GIVEN four answers, one of them clearly shorter than the others
+        var fixture = ui(() -> showQuestion(answers, submitted::add, () -> { }));
+        try {
+            ui(() -> {
+                var rows = answerRows(fixture.widget(), answers);
+                var shortRow = rowOf(rows, SHORT_ANSWER);
+
+                // fixture: the short answer would fit far narrower than its row — without that gap
+                // "all equally wide" would already be green before R-UI4
+                int naturalShort = shortRow.answerButton().computeSize(SWT.DEFAULT, SWT.DEFAULT).x;
+                int longWidth = rowOf(rows, LONG_ALPHA).answerButton().getBounds().width;
+                assertTrue("fixture: '" + SHORT_ANSWER + "' must prefer far less than the long rows take, "
+                        + "natural " + naturalShort + " px vs. " + longWidth + " px — " + widthReport(rows),
+                        naturalShort + 50 < longWidth);
+
+                // THEN all answer buttons are equally wide — the short one fills its row as well
+                for (var row : rows) {
+                    assertEquals("R-UI4: every answer button must fill its row, " + SHORT_ANSWER
+                            + " included — " + widthReport(rows), longWidth,
+                            row.answerButton().getBounds().width);
+                }
+
+                // AND the edit heads form one edge: all end at the same distance to the right
+                for (var row : rows) {
+                    assertEquals("R-UI4: every edit head must end at the same right edge — "
+                            + edgeReport(rows), editRightEdge(shortRow), editRightEdge(row));
+                }
+
+                // AND two answer buttons sit clearly closer than one row height
+                for (var i = 1; i < rows.size(); i++) {
+                    var above = rows.get(i - 1);
+                    var below = rows.get(i);
+                    assertTrue("R-UI4: at most 8 px between the answer buttons of '"
+                            + shorten(above.answer()) + "' and '" + shorten(below.answer()) + "', got "
+                            + gapBetween(above, below) + " px", gapBetween(above, below) <= 8);
+                }
+
+                // AND the short answer keeps its own text, left-aligned — a filled row, not filled text
+                assertEquals("a short answer must not be padded out", SHORT_ANSWER,
+                        shortRow.answerButton().getText());
+                assertTrue("the short answer's text must stay left-aligned in its row",
+                        (shortRow.answerButton().getStyle() & SWT.LEFT) != 0);
+                assertTrue("building the widget must not submit anything", submitted.isEmpty());
+                return null;
+            });
+        } finally {
+            ui(() -> dispose(fixture));
+        }
+    }
+
 
     /**
      * UI-thread only (call inside {@code ui(...)}). Shrinks the view to {@code width} and asserts that
@@ -495,9 +569,12 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
         throw new AssertionError("no input row in " + widget);
     }
 
-    /** UI-thread only. Labels of the fixed buttons are not part of the contract, so looking them up is safe. */
-    private static Button buttonLabeled(Composite parent, String label) {
-        return find(parent, Button.class, button -> label.equals(button.getText()));
+    /**
+     * UI-thread only. The action heads are flat icon buttons — their tooltip is their only label,
+     * so it is the lookup key. Taken from the widget's constants, never copied here.
+     */
+    private static Button buttonWithTooltip(Composite parent, String tooltip) {
+        return find(parent, Button.class, button -> tooltip.equals(button.getToolTipText()));
     }
 
     private static int lineCount(String text) {
@@ -514,4 +591,89 @@ public class UserQuestionResponseWidgetTest extends AbstractSwtUiTest {
         for (int i = 0; i < Math.min(lines, all.length); i++) kept.append(all[i]).append('\n');
         return kept.toString();
     }
+
+    /**
+     * One answer row with its two buttons, resolved on the UI thread. {@code answer} is the FULL
+     * answer the row stands for, so a failure can name it.
+     */
+    private record AnswerRow(String answer, Composite row, Button answerButton, Button editButton) {}
+
+    /**
+     * UI-thread only (call inside {@code ui(...)}). Every answer row in widget order, each matched to
+     * the full answer it shows. Row roles come from the control's own shape — the answer button
+     * carries the text, the edit button the icon — so nothing pins a child index or a child count and
+     * an extra control in a row cannot silently swap the two.
+     */
+    private static List<AnswerRow> answerRows(UserQuestionResponseWidget widget, List<String> answers) {
+        var content = (Composite) scroller(widget).getContent();
+        var rows = new ArrayList<AnswerRow>();
+        for (Control child : content.getChildren()) {
+            if (!(child instanceof Composite row)) continue;
+            var button = find(row, Button.class, b -> !b.getText().isEmpty() && b.getImage() == null);
+            if (button == null) continue;
+            var matched = answers.stream().filter(a -> shows(button.getText(), a)).toList();
+            if (matched.size() != 1) {
+                throw new AssertionError("row shows '" + button.getText() + "' — matches " + matched.size()
+                        + " fixture answers, need exactly 1 to tell the rows apart");
+            }
+            var edit = find(row, Button.class, b -> b.getImage() != null);
+            if (edit == null) throw new AssertionError("row of '" + matched.get(0) + "' has no edit icon");
+            rows.add(new AnswerRow(matched.get(0), row, button, edit));
+        }
+        if (rows.size() != answers.size()) {
+            throw new AssertionError("fixture needs " + answers.size() + " answer rows, the widget built "
+                    + rows.size() + " (" + widthReport(rows) + ")");
+        }
+        return rows;
+    }
+
+    /** Whether {@code buttonText} is the answer whole, or a cut prefix of it plus the ellipsis. */
+    private static boolean shows(String buttonText, String answer) {
+        var shown = buttonText.endsWith("…") ? buttonText.substring(0, buttonText.length() - 1) : buttonText;
+        return !shown.isEmpty() && answer.startsWith(shown);
+    }
+
+    /** UI-thread only. */
+    private static AnswerRow rowOf(List<AnswerRow> rows, String answer) {
+        return rows.stream().filter(r -> r.answer().equals(answer)).findFirst()
+                .orElseThrow(() -> new AssertionError("no row matched '" + answer + "' — " + widthReport(rows)));
+    }
+
+    /** UI-thread only. Right edge of a row's edit head, in the answer area's coordinates. */
+    private static int editRightEdge(AnswerRow row) {
+        var edit = row.editButton().getBounds();
+        return row.row().getLocation().x + edit.x + edit.width;
+    }
+
+    /** UI-thread only. White distance between the answer-button rectangles of two consecutive rows. */
+    private static int gapBetween(AnswerRow above, AnswerRow below) {
+        return top(below) - bottom(above);
+    }
+
+    private static int top(AnswerRow row) {
+        return row.row().getLocation().y + row.answerButton().getBounds().y;
+    }
+
+    private static int bottom(AnswerRow row) {
+        return top(row) + row.answerButton().getBounds().height;
+    }
+
+    /** Each row's answer with its button width — a width failure has to name the short answer. */
+    private static String widthReport(List<AnswerRow> rows) {
+        return rows.stream().map(r -> "'" + shorten(r.answer()) + "'=" + r.answerButton().getBounds().width
+                + "px").collect(Collectors.joining(", "));
+    }
+
+    /** UI-thread only. Each row's answer with the right edge of its edit head. */
+    private static String edgeReport(List<AnswerRow> rows) {
+        return rows.stream().map(r -> "'" + shorten(r.answer()) + "'→" + editRightEdge(r) + "px")
+                .collect(Collectors.joining(", "));
+    }
+
+    /** First line of an answer, short enough to keep a failure message readable. */
+    private static String shorten(String answer) {
+        var first = answer.lines().findFirst().orElse("");
+        return first.length() <= 24 ? first : first.substring(0, 24) + "…";
+    }
+
 }
