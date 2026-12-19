@@ -5,6 +5,16 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [Unreleased]
+
+### Changed
+
+- **The question widget answers the way the chat asks** (R-UI4, R-UI5): a flat icon column on the right — stop and
+  send, the same heads as the chat input — answer rows fill their width, and the answer and its edit head sit at one
+  height with no gap between them. ([docs](org.sterl.llmpeon/docs/user-question-tool-design.md))
+- Stopping a question **ends the run** instead of handing a `[canceled]` result back to the model — stop means stop,
+  as it does in the chat.
+
 ## [2.20.2] - 18.12.2026
 
 ### Added
