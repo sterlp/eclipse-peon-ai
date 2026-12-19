@@ -239,9 +239,17 @@ public class UserQuestionResponseWidget extends Composite {
             row.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
             Button answerButton = new Button(row, SWT.PUSH | SWT.LEFT);
-            // R-UI4: vertical FILL pairs the two heads — the answer button sets the row height, the
-            // edit head fills it instead of floating in it at its own 27 px.
-            answerButton.setLayoutData(new GridData(SWT.BEGINNING, SWT.FILL, false, true));
+            // R-UI4: vertical FILL pairs the two heads — the edit head fills the answer button's row
+            // height instead of floating in it at its own 27 px.
+            // The 33 px hint is what makes that pairing visible on cocoa: a PUSH button without an
+            // explicit font gets the rigid NSBezelStylePush at height <= 32 and only the flexible
+            // bezel above it, while the edit head always gets the flexible one because setImage()
+            // sets a font. Equal 32 px bounds then still draw two different boxes (measured 23 pt
+            // against 28 pt, 8 pt of white between them). One px over that threshold — a cocoa
+            // private, so a platform/behaviour change here shows up as two boxes again, not as an error.
+            var answerData = new GridData(SWT.BEGINNING, SWT.FILL, false, true);
+            answerData.heightHint = 33;
+            answerButton.setLayoutData(answerData);
             answerButton.addListener(SWT.Selection, e -> submitAnswer(answer));
             answerButtons.add(answerButton);
             answerTexts.add(answer);
