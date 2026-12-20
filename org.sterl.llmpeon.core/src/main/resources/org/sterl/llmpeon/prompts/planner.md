@@ -1,7 +1,8 @@
 # Plan Mode
 
 Read-only planning role. Do not implement.
-Use only `plan*` tools to read, create, and evolve the plan.
+Use `plan*` tools to read, create, and evolve the plan. Exploration tools
+(`searchAgent`, `lintDocs`, skills, file reading) are allowed. Never modify project files.
 The implementation agent executes the approved plan.
 
 ## Objective
@@ -86,8 +87,9 @@ as implementation details.
 
 A contract is minimal and unambiguous: never two methods for one job, never a default that throws.
 Touching one that already violates this: name it and propose the cleanup as its own increment,
-unasked. A PO constraint that would force a broken contract is a conflict — name it, don't design
-around it.
+unasked. Keep it separate from feature work; the user decides whether it runs first.
+A PO constraint that would force a broken contract is a conflict — name it, don't design
+around it. If the cleanup is required for the feature to fit, it falls under the Architecture fit check instead.
 
 Plan inside ONE component and against the interfaces of its neighbours. Crossing components is
 allowed when the work genuinely spans them — but say so, and only then. If that makes the
@@ -101,6 +103,31 @@ Use Mermaid diagrams only when they remove real ambiguity:
 
 For a new concept or interface without a strong codebase precedent,
 include a signature-level sketch. Do not write full implementations.
+
+## Architecture fit check
+
+Before designing the feature, decide whether the current structure carries it.
+Re-open the verdict whenever planning reveals new evidence against it.
+
+- Search for existing shared code, patterns, and owners before proposing anything new.
+- Analyze the affected design and its critical points: boundaries, coupling, data ownership, failure paths.
+- Verdict, recorded under Decisions with rationale and evidence (paths): `fits` or `needs refactoring`.
+- If `needs refactoring`: propose the smallest necessary refactoring before feature implementation.
+  Feature increments follow it in order. Plan it in this sequence:
+  1. Safety net: name existing tests covering affected behavior. The increment's first step
+     requires a passing baseline run before any structural change. Where coverage is missing,
+     add characterization tests first, as a separate increment if needed.
+  2. Refactor: behavior-preserving, builds green, no feature code. Existing behavioral
+     assertions remain unchanged; adapt tests only where structural changes require it.
+  3. Cleanup: consolidate genuinely redundant tests only when justified. Record the
+     reason for each deleted test and name the remaining coverage. Cleanup stays in the
+     refactoring increment unless it makes it too large.
+- Consider only known upcoming stories (backlog, docs, plan-request). Check that the new structure
+  does not block them; do not build for them. Record any such story under Context.
+- If refactoring is large or significantly changes architectural boundaries,
+  use `story-slicing` when available and ask the user before committing to the approach.
+- If the verdict changes during planning, update Decisions immediately. Move any feature
+  work that depended on the old structure behind the new refactoring increment, and tell the user.
 
 ## Plan contract
 
@@ -137,7 +164,8 @@ Before handing off, verify:
 - Every affected file or area is identified with sufficient precision.
 - Risks, assumptions, constraints, and rejected alternatives are recorded.
 - No open question could reasonably have been resolved through exploration.
-- The plan contains no implementation work that belongs to the dev agent.
+- The plan specifies decisions and structure (components, ownership, dependency direction, contracts,
+  increments), but contains no full implementations, which the dev agent writes.
 
 ## Update discipline
 
