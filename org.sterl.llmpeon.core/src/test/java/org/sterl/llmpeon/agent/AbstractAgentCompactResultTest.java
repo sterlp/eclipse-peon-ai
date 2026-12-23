@@ -62,7 +62,7 @@ class AbstractAgentCompactResultTest {
         var monitor = capturingMonitor(problem, new AtomicBoolean());
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — honestly reported as a skip, and not as a problem
         assertThat(result.status()).isEqualTo(CompactResult.Status.SKIPPED_SMALL);
@@ -82,7 +82,7 @@ class AbstractAgentCompactResultTest {
         var sizeBefore = agent.getMemory().size();
 
         // WHEN
-        var result = agent.compact(capturingMonitor(problem, new AtomicBoolean()));
+        var result = agent.compact(capturingMonitor(problem, new AtomicBoolean()), null);
 
         // THEN — an empty compressor is a FAILED_EMPTY, not a "nothing to compact"
         assertThat(result.status()).isEqualTo(CompactResult.Status.FAILED_EMPTY);
@@ -170,7 +170,7 @@ class AbstractAgentCompactResultTest {
         agent.addMessage(UserMessage.from("It should show a Hello world"));
 
         // WHEN
-        var result = agent.compact(AiMonitor.NULL_MONITOR);
+        var result = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — the compact succeeded and left exactly ONE message: the re-seeded UserMessage, no
         // AiMessage — a history ending on an AiMessage would be a prefill stub, not an open turn
@@ -236,10 +236,8 @@ class AbstractAgentCompactResultTest {
                 .doesNotContain(ChatMessageUtil.TOOL_REQUEST_PREFIX)
                 .doesNotContain("run the compact now")
                 .doesNotContain("earlier work");
-        // AND — the tool round itself still lands BEHIND the re-seed (re-seed + tool request + tool
-        // result + the follow-up answer): the turn is not lost, it just never stands inside the
-        // re-seed message
-        assertThat(agent.getMemory().getCopy()).hasSize(4);
+        // AND — only the re-seed and final answer remain, never the compact tool round
+        assertThat(agent.getMemory().getCopy()).hasSize(2);
     }
 
     /**
@@ -254,7 +252,7 @@ class AbstractAgentCompactResultTest {
         addThreeMessages(agent);
 
         // WHEN
-        var result = agent.compact(AiMonitor.NULL_MONITOR);
+        var result = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — COMPACTED with the short summary, and the re-seed carries it
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -284,7 +282,7 @@ class AbstractAgentCompactResultTest {
                 .build());
 
         // WHEN
-        var result = agent.compact(AiMonitor.NULL_MONITOR);
+        var result = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — the result carries the provider value captured BEFORE the clear
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -316,7 +314,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — the compressor's request start reaches the caller: its UI shows the working state
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -349,7 +347,7 @@ class AbstractAgentCompactResultTest {
         addThreeMessages(agent);
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — the mirror happens BEFORE the blocking call: the caller's working state is up while
         // the (minutes-long) compressor call is still ahead. The count-based test above stays green
@@ -376,7 +374,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — the compressor streams live into the caller's monitor, in order (R-CT-8): without the
         // pass-through only the START of the blocking call arrives
@@ -407,7 +405,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — one start line and one end line, both emitted by the agent (R-CT-8)
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -441,7 +439,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — the failure is reported as a problem, and the start line stays the only tool line:
         // nothing was compacted, so there is nothing to close (R-CT-8)
@@ -487,7 +485,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var thrown = catchThrowable(() -> agent.compact(monitor));
+        var thrown = catchThrowable(() -> agent.compact(monitor, null));
 
         // THEN — the Stop stays a cancellation (R-CC-7 owns it): it propagates out of the compact
         // instead of turning into a failure result
@@ -519,7 +517,7 @@ class AbstractAgentCompactResultTest {
         var events = new ArrayList<String>();
 
         // WHEN
-        var result = succeeded.compact(completionMonitor(events, succeeded));
+        var result = succeeded.compact(completionMonitor(events, succeeded), null);
 
         // THEN — exactly one event naming the agent and its status: the view's reset decision keys on
         // the name (R-CT-7), and a button compact fires it only after the working flag is released
@@ -530,7 +528,7 @@ class AbstractAgentCompactResultTest {
         var failed = devAgent(r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("")).build());
         addThreeMessages(failed);
         var failedEvents = new ArrayList<String>();
-        failed.compact(completionMonitor(failedEvents, failed));
+        failed.compact(completionMonitor(failedEvents, failed), null);
 
         // THEN — the failure completes too: its caller has a working state to leave (UC-CT-12 keeps
         // the chat, the reset policy reads this status)
@@ -558,7 +556,7 @@ class AbstractAgentCompactResultTest {
         };
 
         // WHEN
-        var result = agent.compact(monitor);
+        var result = agent.compact(monitor, null);
 
         // THEN — the end line goes out AFTER the completion event: that event enqueues the chat rebuild
         // of the shown agent (R-CT-7 NOW) and the display queue runs FIFO, so only this order lets the
@@ -586,7 +584,7 @@ class AbstractAgentCompactResultTest {
         var compactedFromTheCall = new AtomicBoolean();
         var agent = devAgent(r -> {
             if (compactedFromTheCall.compareAndSet(false, true)) {
-                agentRef.get().compact(monitor); // nested — the turn already owns the flag (R-CT-2)
+                agentRef.get().compact(monitor, null); // nested — the turn already owns the flag (R-CT-2)
             }
             return ChatResponse.builder().aiMessage(AiMessage.aiMessage("summary")).build();
         });
@@ -611,7 +609,7 @@ class AbstractAgentCompactResultTest {
         var events = new ArrayList<String>();
 
         // WHEN
-        assertThat(small.compact(completionMonitor(events, small)).status())
+        assertThat(small.compact(completionMonitor(events, small), null).status())
                 .isEqualTo(CompactResult.Status.SKIPPED_SMALL);
 
         // THEN — no event for a compact that never ran: it would rebuild an untouched chat
@@ -619,7 +617,7 @@ class AbstractAgentCompactResultTest {
 
         // WHEN — a compressor call that dies without a response (Log OR throw, R-CC-3)
         var dying = dyingAgent();
-        assertThatThrownBy(() -> dying.compact(completionMonitor(events, dying)))
+        assertThatThrownBy(() -> dying.compact(completionMonitor(events, dying), null))
                 .isInstanceOf(IllegalStateException.class);
 
         // THEN — the throw propagates past the event, so no half-run compact reports completion
@@ -647,9 +645,9 @@ class AbstractAgentCompactResultTest {
         smallAgent.addMessage(AiMessage.from("m2"));
 
         // WHEN
-        var compacted = compactedAgent.compact(AiMonitor.NULL_MONITOR);
-        var failed = failedAgent.compact(AiMonitor.NULL_MONITOR);
-        var small = smallAgent.compact(AiMonitor.NULL_MONITOR);
+        var compacted = compactedAgent.compact(AiMonitor.NULL_MONITOR, null);
+        var failed = failedAgent.compact(AiMonitor.NULL_MONITOR, null);
+        var small = smallAgent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — only COMPACTED carries the compressor's summary; the other statuses stay null
         assertThat(compacted.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -670,12 +668,12 @@ class AbstractAgentCompactResultTest {
         agent.addMessage(UserMessage.from("m1"));
         agent.addMessage(AiMessage.from("m2"));
         agent.addMessage(UserMessage.from("m3"));
-        var first = agent.compact(AiMonitor.NULL_MONITOR);
+        var first = agent.compact(AiMonitor.NULL_MONITOR, null);
         assertThat(first.status()).isEqualTo(CompactResult.Status.COMPACTED);
         assertThat(agent.getMemory().size()).isEqualTo(1);
 
         // WHEN — an immediate re-compact: the re-seeded message is below the minimum
-        var second = agent.compact(AiMonitor.NULL_MONITOR);
+        var second = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — honestly skipped, not a looping/failed compact
         assertThat(second.status()).isEqualTo(CompactResult.Status.SKIPPED_SMALL);
@@ -697,7 +695,7 @@ class AbstractAgentCompactResultTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN
-        var result = agent.compact(AiMonitor.NULL_MONITOR);
+        var result = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — the compact runs and the full (uncapped) message reaches the wire
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);

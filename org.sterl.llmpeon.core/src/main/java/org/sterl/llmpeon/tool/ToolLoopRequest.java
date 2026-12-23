@@ -119,6 +119,26 @@ public class ToolLoopRequest {
      * {@code toBuilder()} sub-request gets its OWN list — a sub-agent loop never feeds the parent's round.
      */
     private final List<UserMessage> afterResults = Collections.synchronizedList(new ArrayList<>());
+    private final PendingCompact pendingCompact = new PendingCompact();
+
+    private static class PendingCompact {
+        boolean scheduled;
+        @Nullable String handover;
+    }
+
+    public boolean requestCompact(@Nullable String handover) {
+        if (pendingCompact.scheduled) return false;
+        pendingCompact.scheduled = true;
+        pendingCompact.handover = handover;
+        return true;
+    }
+
+    public boolean hasPendingCompact() { return pendingCompact.scheduled; }
+    public @Nullable String compactHandover() { return pendingCompact.handover; }
+    public void clearPendingCompact() {
+        pendingCompact.scheduled = false;
+        pendingCompact.handover = null;
+    }
 
     public void appendAfterResults(UserMessage message) {
         afterResults.add(message);

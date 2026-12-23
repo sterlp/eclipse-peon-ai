@@ -133,10 +133,10 @@ regiert ein `/command` oder Skill die ganze Aufgabe, auch über ein Compact hinw
 einem `compactSession` im Turn:
 
 ```
-UserMessage    { <One-Time-Order(s) des Turns> · <Context-Items> · <Compact-Ergebnis> }
-AiMessage      compactSession(preserve: <vom Modell>)
-ToolResult     <statische Antwort des Werkzeugs>
+UserMessage    { <One-Time-Order(s) des Turns> · <Context-Items> · <Compact-Ergebnis bzw. handover> }
 ```
+
+Der `compactSession`-Aufruf und sein Ergebnis stehen nicht in der History ([compact.md](compact.md) R-CC-22).
 
 Danach ist das Modell am Zug. Am Turn-Ende verfällt der Schnappschuss: ein späteres Compact darf die
 Order wegfassen, sie kommt nicht wieder. `addOneTimeOrder()` gehört dem Core; Plugin und Fabrik rufen

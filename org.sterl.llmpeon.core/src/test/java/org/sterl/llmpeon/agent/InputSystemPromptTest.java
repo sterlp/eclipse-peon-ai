@@ -58,7 +58,7 @@ class InputSystemPromptTest {
         // WHEN — a turn, then a compact (clears the cached prompt) and a second turn (rebuild)
         agent.call("first", monitor -> {});
         agent.addMessage(AiMessage.from("more"));
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
         agent.call("second", monitor -> {});
 
         // THEN — before and after the rebuild the prompt is exactly the base, the unchanged

@@ -140,11 +140,11 @@ class SearchAgentToolTest {
             return CompactResult.compacted(
                     new CompactResult.Stats(3, 100, 50, CompactResult.Stage.NONE, 0, 10, "model", 1, null, true),
                     "sub summary");
-        }).when(parent).compact(any());
+        }).when(parent).compact(any(), any());
         var round = new AtomicInteger();
         var cm = new StreamMock().buildMock(r -> round.incrementAndGet() == 1
                 ? ChatResponse.builder().aiMessage(AiMessage.builder()
-                        .toolExecutionRequests(List.of(toolCall(CompactSessionTool.NAME, "{\"preserve\":\"keep\"}")))
+                        .toolExecutionRequests(List.of(toolCall(CompactSessionTool.NAME, "{\"handover\":\"keep\"}")))
                         .build()).build()
                 : ChatResponse.builder().aiMessage(AiMessage.from("done")).build());
         var request = ToolLoopRequest.builder()
@@ -162,7 +162,7 @@ class SearchAgentToolTest {
         // THEN — the parent memory is untouched (no clear/re-seed by a sub-loop compact)
         assertThat(parentMemory.getCopy()).containsExactly(
                 UserMessage.from("parent 1"), AiMessage.from("parent reply 1"), UserMessage.from("parent 2"));
-        verify(parent, never()).compact(any());
+        verify(parent, never()).compact(any(), any());
     }
 
     // UC-CC-1

@@ -119,7 +119,7 @@ class MemoryContextItemTest {
         store.entries.clear();
 
         // Compact
-        agent.compact(m -> {});
+        agent.compact(m -> {}, null);
 
         // After compact, getMemory() contains "No memory entries." block
         var memory = agent.getMemory();

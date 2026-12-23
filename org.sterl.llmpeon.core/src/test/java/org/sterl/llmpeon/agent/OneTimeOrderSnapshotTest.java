@@ -68,7 +68,7 @@ class OneTimeOrderSnapshotTest {
         agent.call("first", AiMonitor.NULL_MONITOR);
         assertThat(latestUser(agent)).contains(TextContent.from(ORDER.toString()));
         agent.addMessage(UserMessage.from("more history"));
-        assertThat(agent.compact(AiMonitor.NULL_MONITOR).status()).isEqualTo(CompactResult.Status.COMPACTED);
+        assertThat(agent.compact(AiMonitor.NULL_MONITOR, null).status()).isEqualTo(CompactResult.Status.COMPACTED);
         assertThat(latestUser(agent)).doesNotContain(TextContent.from(ORDER.toString()));
         agent.addMessage(AiMessage.from("reply after compact"));
         agent.addMessage(UserMessage.from("more work"));
@@ -92,7 +92,7 @@ class OneTimeOrderSnapshotTest {
         agent.addMessage(AiMessage.from("reply"));
         agent.addMessage(UserMessage.from("second"));
         agent.addOneTimeOrder(ORDER);
-        assertThat(agent.compact(AiMonitor.NULL_MONITOR).status()).isEqualTo(CompactResult.Status.COMPACTED);
+        assertThat(agent.compact(AiMonitor.NULL_MONITOR, null).status()).isEqualTo(CompactResult.Status.COMPACTED);
         var reseeded = latestUser(agent);
         agent.call("next", AiMonitor.NULL_MONITOR);
         assertThat(latestUser(agent)).containsOnlyOnce(TextContent.from(ORDER.toString()));
@@ -241,7 +241,7 @@ class OneTimeOrderSnapshotTest {
         agent.addMessage(AiMessage.from("reply"));
         agent.addMessage(UserMessage.from("more history"));
         fail.set(false);
-        assertThat(agent.compact(AiMonitor.NULL_MONITOR).status()).isEqualTo(CompactResult.Status.COMPACTED);
+        assertThat(agent.compact(AiMonitor.NULL_MONITOR, null).status()).isEqualTo(CompactResult.Status.COMPACTED);
         assertThat(latestUser(agent)).doesNotContain(TextContent.from(ORDER.toString()));
     }
 
@@ -294,10 +294,8 @@ class OneTimeOrderSnapshotTest {
                         + System.lineSeparator() + System.lineSeparator() + "summary"));
         assertThat(compressorInput.get()).isNotNull().doesNotContain(TextContent.from(order.toString()));
         var messages = agent.getMemory().getCopy();
-        assertThat(messages).hasSize(4);
-        assertThat(((AiMessage) messages.get(1)).toolExecutionRequests()).containsExactly(
-                ToolExecutionRequest.builder().id("1").name(CompactSessionTool.NAME).arguments("{}").build());
-        assertThat(messages.get(2)).isEqualTo(dev.langchain4j.data.message.ToolExecutionResultMessage.from(
-                "1", CompactSessionTool.NAME, CompactSessionTool.EMPTY_PRESERVE));
+        assertThat(messages).hasSize(2);
+        assertThat(messages.get(1)).isInstanceOf(AiMessage.class);
+        assertThat(((AiMessage) messages.get(1)).hasToolExecutionRequests()).isFalse();
     }
 }

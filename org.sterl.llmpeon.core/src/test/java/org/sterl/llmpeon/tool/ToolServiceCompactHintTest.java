@@ -32,14 +32,61 @@ import dev.langchain4j.model.output.TokenUsage;
 
 class ToolServiceCompactHintTest {
 
+    @Test
+    void preTurnBandStaysAt95Percent() {
+        assertThat(org.sterl.llmpeon.compact.HandleToolLoopCompactComponent.overHintBand(95000, 100000, 5)).isFalse();
+        assertThat(org.sterl.llmpeon.compact.HandleToolLoopCompactComponent.overHintBand(95001, 100000, 5)).isTrue();
+    }
+
+    @Test
+    void fallbackHintUsesSameBand() {
+        for (int used : new int[] {92000, 92001}) {
+            var memory = seedMemory(new ThreadSafeMemory(), 5);
+            var response = AiMessage.from("usage");
+            var input = used - ChatMessageUtil.estimateTokens(List.of(response));
+            memory.addResult(ChatResponse.builder().aiMessage(response)
+                    .tokenUsage(new TokenUsage(input, 0, input)).build(), List.of());
+            var req = ToolLoopRequest.builder().memory(memory)
+                    .chatModel(new ConfiguredChatModel(LlmConfig.builder().model("mock").autoCompactAfter(100000).build(),
+                            new StreamMock().buildMock(r -> ChatResponse.builder().aiMessage(AiMessage.from("done")).build())))
+                    .build();
+            new org.sterl.llmpeon.compact.HandleToolLoopCompactComponent().handle(req, false);
+            assertThat(fallbackMessages(memory)).hasSize(used == 92000 ? 0 : 1);
+        }
+    }
+
+    // UC-CC-7
+    @Test
+    void compactHintAt92Percent() {
+        var memory = seedMemory(new ThreadSafeMemory(), 5);
+        var agent = hintAgent();
+        var rounds = new AtomicInteger();
+        var cm = new StreamMock().buildMock(r -> rounds.incrementAndGet() == 1
+                ? toolResponseWithUsage("probe", 93000)
+                : ChatResponse.builder().aiMessage(AiMessage.from("done")).build());
+        var req = ToolLoopRequest.builder().memory(memory)
+                .chatModel(new ConfiguredChatModel(LlmConfig.builder().model("mock").autoCompactAfter(100000).build(), cm))
+                .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig)).build();
+
+        new ToolService().executeLoop(req);
+
+        assertThat(hintMessages(memory)).hasSize(1);
+        assertThat(ChatMessageUtil.toString(hintMessages(memory).getFirst()))
+                .contains("CONTEXT LIMIT WARNING:", "of 100000 tokens used.",
+                        "Save durable facts to docs, memory or skills first, then call 'compactSession'.",
+                        "Its 'handover' replaces this whole conversation — it is all you keep.");
+        org.mockito.Mockito.verify(agent, org.mockito.Mockito.never())
+                .compact(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
     // R-CC-4
     @Test
     @Timeout(10)
     void hintIsAddedOnce() {
         // GIVEN — 10 memory messages, an owning agent (the COMPACT_HINT branch requires one —
         // R-CC-15 hotfix: agent == null takes the fallback branch) and two consecutive tool
-        // rounds, each reporting real usage (153000) above the 0.95 hint threshold of
-        // autoCompactAfter (160000 * 0.95 = 152000)
+        // rounds, each reporting real usage (153000) above the 0.92 hint threshold of
+        // autoCompactAfter (160000 * 0.92 = 147200)
         var memory = seedMemory(new ThreadSafeMemory(), 10);
         var rounds = new AtomicInteger();
         var cm = new StreamMock().buildMock(r -> rounds.incrementAndGet() <= 2
@@ -297,7 +344,7 @@ class ToolServiceCompactHintTest {
         return new HintRun(memory, hints);
     }
 
-    /** Adds 10 small messages and a real usage above the hint threshold (153000 > 152000). */
+    /** Adds 10 small messages and a real usage above the hint threshold (153000 > 147200). */
     private static void growMemory(ThreadSafeMemory memory) {
         for (int i = 0; i < 10; i++) {
             memory.add(i % 2 == 0 ? UserMessage.from("grow " + i) : AiMessage.from("grow " + i));

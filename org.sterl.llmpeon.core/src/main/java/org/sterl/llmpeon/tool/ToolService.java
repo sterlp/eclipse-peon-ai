@@ -62,10 +62,7 @@ public class ToolService {
     private final Map<String, SmartToolExecutor> toolExecutors = new ConcurrentHashMap<>();
 
     /** Public: the compact stage-1 reduction references it as a named constant (ADR-0056.4). */
-    public static final String COMPACT_HINT =
-            "CONTEXT LIMIT WARNING: Call '" + CompactSessionTool.NAME + "' as your first tool call. " +
-            "In the 'preserve' field, summarize the critical next steps and any findings needed to continue. " +
-            "Include hard-won facts that are expensive to rediscover — exact file:line locations and key decisions with their rationale (the why) — and what to do next.";
+    public static final String COMPACT_HINT = "CONTEXT LIMIT WARNING:";
 
     private static final String STUCK_MESSAGE = """
             Your last response contained only internal reasoning with no output.
@@ -205,7 +202,7 @@ public class ToolService {
             if (isToolrequest) {
                 stuck = 0; // reset on productive tool use
                 var tR = runAllTools(response, req);
-                appendRound(req, response, tR);
+                appendRound(req, response, tR, compactHandler);
                 // R-CC-18: the state-based decision runs after EVERY tool round — over budget the
                 // component compacts directly, in the band it hints (one implementation, ADR-0070)
                 compactHandler.handle(req, hasCompactTool);
@@ -239,10 +236,15 @@ public class ToolService {
     }
 
     /** queued-user-messages Regel 13, see {@code ThreadSafeMemory.add(ChatMessage, Runnable)}. */
-    private void appendRound(ToolLoopRequest req, ChatResponse response, List<ToolExecutionResultMessage> results) {
+    private void appendRound(ToolLoopRequest req, ChatResponse response, List<ToolExecutionResultMessage> results,
+            HandleToolLoopCompactComponent compactHandler) {
         var ram = new boolean[1];
         try {
-            req.getMemory().addResult(response, results, req.drainAfterResults(), () -> ram[0] = true);
+            if (req.hasPendingCompact()) {
+                compactHandler.handleCompactRound(req, response, results, () -> ram[0] = true);
+            } else {
+                req.getMemory().addResult(response, results, req.drainAfterResults(), () -> ram[0] = true);
+            }
         } finally {
             if (ram[0] && req.getAgent() != null) req.getAgent().queuedInputsCommitted();
         }

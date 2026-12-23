@@ -450,7 +450,7 @@ class AbstractAgentTest {
         agent.setTurnContextSupplier(() -> List.of(new SimpleContextItem("turn context item")));
 
         // WHEN
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — memory cleared and re-seeded to exactly ONE message: the turn context first, the
         // marker block (marker + summary) as its last TextContent
@@ -477,11 +477,11 @@ class AbstractAgentTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN — first compact runs
-        var first = agent.compact(monitor -> {});
+        var first = agent.compact(monitor -> {}, null);
         var afterFirst = agent.getMemory().getCopy();
 
         // AND — second compact directly after
-        var second = agent.compact(monitor -> {});
+        var second = agent.compact(monitor -> {}, null);
 
         // THEN — first compacted to exactly 1 (the marker block + summary), second is a no-op
         assertThat(first.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -514,7 +514,7 @@ class AbstractAgentTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN
-        var compacted = agent.compact(monitor -> {});
+        var compacted = agent.compact(monitor -> {}, null);
 
         // THEN — the agent is working during the compressor call and released afterwards
         assertThat(compacted.status()).isEqualTo(CompactResult.Status.COMPACTED);
@@ -542,7 +542,7 @@ class AbstractAgentTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN — the compact fails
-        assertThatThrownBy(() -> agent.compact(monitor -> {}))
+        assertThatThrownBy(() -> agent.compact(monitor -> {}, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("compressor exploded");
 
@@ -570,7 +570,7 @@ class AbstractAgentTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN
-        var compacted = agent.compact(monitor -> {});
+        var compacted = agent.compact(monitor -> {}, null);
 
         // THEN — own Compact-Status for the duration of the compressor call (R-CT-4), and the
         // working lock (R-CT-1) untouched by it
@@ -599,7 +599,7 @@ class AbstractAgentTest {
         agent.addMessage(UserMessage.from("m3"));
 
         // WHEN — the compact fails
-        assertThatThrownBy(() -> agent.compact(monitor -> {}))
+        assertThatThrownBy(() -> agent.compact(monitor -> {}, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("compressor exploded");
 
@@ -624,7 +624,7 @@ class AbstractAgentTest {
         agent.addMessage(AiMessage.from("m2"));
 
         // WHEN
-        var result = agent.compact(monitor -> {});
+        var result = agent.compact(monitor -> {}, null);
 
         // THEN — skipped, no LLM call, and no 🟡 anywhere (flag nor roster row)
         assertThat(result.status()).isEqualTo(CompactResult.Status.SKIPPED_SMALL);
@@ -964,7 +964,7 @@ class AbstractAgentTest {
         // Compact — clears systemMessage (compressor also makes a call);
         // one extra message so memory reaches the R16 guard minimum of 3
         agent.addMessage(AiMessage.from("extra"));
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // Second call — rebuilds systemMessage
         agent.call("second", monitor -> {});
@@ -1109,7 +1109,7 @@ class AbstractAgentTest {
         agent.setTurnContextSupplier(() -> List.of(new SimpleContextItem(turnContextText)));
 
         // WHEN — compress triggers restoreTurnContext
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — turn context appears only once (skipped on restore), in the one re-seeded message
         var memory = agent.getMemory().getCopy();
@@ -1139,7 +1139,7 @@ class AbstractAgentTest {
         agent.setTurnContextSupplier(() -> List.of(new SimpleContextItem("AGENTS.md: Rule 1 — be concise")));
 
         // WHEN
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — memory has ONE message: the shimmed item (via turnContextSupplier) plus the marker
         // block carrying the summary
@@ -1176,7 +1176,7 @@ class AbstractAgentTest {
         agent.setTurnContextSupplier(() -> List.of(new SimpleContextItem(turnContextText)));
 
         // WHEN
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — context item appears only once (skipped on restore), in the one re-seeded message
         var memory = agent.getMemory().getCopy();
@@ -1476,7 +1476,7 @@ class AbstractAgentTest {
         agent.addMessage(AiMessage.from("more"));
 
         // WHEN — compact clears memory, then restores turn context
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — file content is back in memory
         assertThat(extractUserTexts(agent.getMemory().getCopy()))
@@ -1592,7 +1592,7 @@ class AbstractAgentTest {
         agent.addMessage(AiMessage.from("more"));
 
         // WHEN — compact clears memory; restore re-injects the block
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — rendered again after compact, content is back
         assertThat(renderCount.get()).isEqualTo(2);
@@ -1642,7 +1642,7 @@ class AbstractAgentTest {
         agent.addMessage(AiMessage.from("more"));
 
         // WHEN — compact clears the cached prompt; the next call rebuilds it
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
         agent.call("second", monitor -> {});
 
         // THEN — the rebuilt prompt carries INFO exactly once again

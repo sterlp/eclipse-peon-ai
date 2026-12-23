@@ -149,22 +149,15 @@ public class AiDeveloperAgentTest {
         verify(cm, times(3)).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
         // AND — memory structure after the delegated compact (R-CC-9, ADR-0076):
         // [0] UserMessage — the one re-seed: marker block "Session compacted:" + the compressor's summary
-        // [1] CALL_ME (tool request, added by the tool loop once the tool ran)
-        // [2] ToolExecutionResultMessage (tool result — marker only, no summary; the summary lives
-        //     exclusively in the re-seed at [0], SOLL 2026-09-10)
-        // [3] AiMessage "Okay thats good" (final response, second iteration)
+        // [1] AiMessage "Okay thats good" (final response, second iteration)
         var mem = subject.getMemory().getCopy();
         assertThat(((UserMessage)mem.get(0)).singleText())
                 .startsWith("Session compacted:")
                 .contains("Okay thats good");
-        assertThat(mem.get(1)).isEqualTo(CALL_ME);
-        assertThat(mem.get(2)).isInstanceOf(ToolExecutionResultMessage.class);
-        // no-preserve marker: present, and NOT a duplicate of the resume text (SOLL 2026-09-11);
-        // the stats line (R-CIB-6) precedes it
-        assertThat(((ToolExecutionResultMessage)mem.get(2)).text()).contains(CompactSessionTool.EMPTY_PRESERVE);
+        assertThat(mem).hasSize(2);
+        assertThat(mem.get(1)).isEqualTo(AiMessage.from("Okay thats good"));
         // AND — the compact marker text appears EXACTLY ONCE over ALL messages (SOLL 2026-09-11):
-        // only the re-seed UserMessage carries "Session compacted"; the no-preserve tool result
-        // must be a non-colliding marker, never a duplicate of the resume text.
+        // only the re-seed UserMessage carries "Session compacted".
         long compactMarkerCount = mem.stream()
                 .filter(m -> textOf(m).contains("Session compacted"))
                 .count();

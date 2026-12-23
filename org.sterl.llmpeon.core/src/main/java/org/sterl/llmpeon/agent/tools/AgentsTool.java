@@ -317,7 +317,7 @@ public class AgentsTool extends AbstractTool {
     @Tool("Compact Agent — the SAME task continues but the history got long. Keeps the gist, frees context.")
     public void subAgentCompact(@P("Exact name of the subagent") String agentName) {
         // R-CT-8: no own line — the sub-agent's compact already sent the one end line via onTool
-        getAgent(agentName).compact(monitor); // todo this should be async too ...
+        getAgent(agentName).compact(monitor, null); // todo this should be async too ...
     }
 
     private void reportAction(AiAgent target, String action, AiMonitor monitor) {

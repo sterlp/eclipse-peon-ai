@@ -39,7 +39,7 @@ import dev.langchain4j.model.output.TokenUsage;
 class ToolServiceToolCompactTest {
 
     private static final String OLD = "OLD-HISTORY-MARKER";
-    private static final String PRESERVED = "KEEP-THIS";
+    private static final String HANDOVER = "KEEP-THIS";
     private static final String SUMMARY = "COMPACT-SUMMARY-MARKER: continue with the open gate";
 
     @Test
@@ -67,7 +67,7 @@ class ToolServiceToolCompactTest {
                         .aiMessage(AiMessage.builder()
                                 .toolExecutionRequests(List.of(ToolExecutionRequest.builder()
                                         .id("1").name(CompactSessionTool.NAME)
-                                        .arguments("{\"preserve\":\"" + PRESERVED + "\"}")
+                                        .arguments("{\"handover\":\"" + HANDOVER + "\"}")
                                         .build()))
                                 .build())
                         .tokenUsage(new TokenUsage(260000, 0, 260000))
@@ -112,12 +112,11 @@ class ToolServiceToolCompactTest {
         // marker (R-CC-9), and no AiMessage carries it any more
         assertThat(userTexts).anyMatch(t -> t.contains(CompactConstants.REINSERT_MARKER) && t.contains(SUMMARY));
         assertThat(aiTexts).noneMatch(t -> t != null && t.contains(SUMMARY));
-        // AND — the round's tool result survived the cleared memory and carries the preserved
-        // instructions; it names the compact by its numbers, never by the summary text (R-CT-8)
-        assertThat(toolResults).hasSize(1);
-        assertThat(toolResults.getFirst().text())
-                .contains(CompactSessionTool.PRESERVE)
-                .doesNotContain(SUMMARY);
+        // The compact call/result are absent; the handover lives in the single reseed.
+        assertThat(toolResults).isEmpty();
+        assertThat(aiTexts).isEmpty();
+        assertThat(userTexts).hasSize(1);
+        assertThat(userTexts.getFirst()).contains(HANDOVER);
         // AND — the cleared history is gone: no seeded message reaches the second request
         assertThat(rendered(second)).doesNotContain(OLD);
     }

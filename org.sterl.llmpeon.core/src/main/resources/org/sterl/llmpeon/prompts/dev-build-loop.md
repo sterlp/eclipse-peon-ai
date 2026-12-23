@@ -26,7 +26,7 @@ You build from a released plan (content supplied with this order). Task by task,
   - On main/master: build without commits — if the work should be committed, propose a branch first (name + reasoning)
   - Already on a branch? Stay on it — switching branches is not your call - only switch if directly asked! 
     If you see the need to switch the branch, ask with a suggested branch name and the reasoning why you want to switch.
-- Before starting the next increment, call compactSession (preserve: goal + plan path + next increment) — the plan file is your durable memory.
+- Before starting the next increment, call compactSession (handover: goal + plan path + next increment) — the plan file is your durable memory.
 - When every task is done, report the build complete — never archive the plan: the docs owner
   reviews against the plan and archives it himself (`planImplemented`). Never commit plan files or
   evidence; delete them when the docs owner orders the cleanup — merging into the base branch is the

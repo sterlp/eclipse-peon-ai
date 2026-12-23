@@ -5,7 +5,24 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
-## [Unreleased]
+## [2.20.5] - 23.12.2026
+
+### Changed
+
+- **The model hands over itself when the context fills up** (R-CC-22): the compact hint comes at 92 % instead of
+  95 %; `compactSession` takes a `handover` (was `preserve`) that replaces the whole conversation without a compressor
+  call. Afterwards the history is exactly one message — the `compactSession` call itself is gone; a missing or very
+  short handover falls back to the compressor. ([docs](org.sterl.llmpeon.core/docs/compact.md))
+- **Jon pushes back and has a discuss mode**: he disagrees openly with a reason and an alternative, changes his
+  position only on a new argument, and on "discuss" / "let's talk" writes nothing and waits for your decision.
+
+## [2.20.4] - 20.12.2026
+
+### Changed
+
+- **Plan plans the architecture as its own increment** before the feature increments.
+
+## [2.20.3] - 19.12.2026
 
 ### Changed
 

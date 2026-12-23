@@ -40,7 +40,7 @@ class PictureCompactTest {
         agent.addMessage(PictureFixtures.of(new Picture(PATH, "image/png", BASE64, 16, 16)));
 
         // WHEN
-        var result = agent.compact(AiMonitor.NULL_MONITOR);
+        var result = agent.compact(AiMonitor.NULL_MONITOR, null);
 
         // THEN — the compressor input names the picture and carries no image and no bytes
         assertThat(result.status()).isEqualTo(CompactResult.Status.COMPACTED);

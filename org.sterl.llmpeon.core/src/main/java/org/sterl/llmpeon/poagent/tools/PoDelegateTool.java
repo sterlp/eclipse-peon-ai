@@ -170,7 +170,7 @@ public class PoDelegateTool extends AbstractTool {
     }
     
     private String compact(AiAgent slave) {
-        return switch (slave.compact(monitor).status()) {
+        return switch (slave.compact(monitor, null).status()) {
             case COMPACTED -> {
                 // R-CT-8: no own line — the slave's compact already sent the one end line via onTool
                 var toolResult = slave.getName() + " compacted. " + contextUsed(slave);
@@ -289,7 +289,7 @@ public class PoDelegateTool extends AbstractTool {
         var budget = autoCompactAfter.getAsInt();
         if (budget <= 0) return;                                   // R-CIB-1: 0 = off
         if (slave.getMemory().getTotalTokenUsed() <= (int) (budget * SLAVE_COMPACT_FACTOR)) return;
-        var result = slave.compact(assignment);                    // R-CT-8: its compact sends the one end line
+        var result = slave.compact(assignment, null);                    // R-CT-8: its compact sends the one end line
         if (result.status() != CompactResult.Status.COMPACTED) return;
     }
 

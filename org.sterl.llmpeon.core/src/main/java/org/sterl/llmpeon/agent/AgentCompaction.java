@@ -57,7 +57,7 @@ final class AgentCompaction {
                 configuredModel.getConfig().getAutoCompactAfter(), memory.size())) return null;
         CompactRun run;
         try {
-            run = runCompact(monitor);
+            run = runCompact(monitor, null);
         } catch (RuntimeException e) {
             if (ExceptionUtil.isCanceled(e)) throw e;
             AiMonitor.nullSafety(monitor).onProblem("Pre-turn compact failed: " + e.getMessage());
@@ -70,8 +70,8 @@ final class AgentCompaction {
         return run;
     }
 
-    CompactResult compact(AiMonitor monitor) {
-        var run = runCompact(monitor);
+    CompactResult compact(AiMonitor monitor, @Nullable String handover) {
+        var run = runCompact(monitor, handover);
         announce(monitor, run);
         return run.result();
     }
@@ -79,14 +79,14 @@ final class AgentCompaction {
     record CompactRun(CompactResult result, CallStats stats, int messageCountAfter,
                       int tokensAfter) {}
 
-    private CompactRun runCompact(AiMonitor monitor) {
+    private CompactRun runCompact(AiMonitor monitor, @Nullable String handover) {
         var callStats = CallStats.start();
         var mon = AiMonitor.nullSafety(monitor);
         boolean acquired = working.compareAndSet(false, true);
         if (acquired) startTurn.run();
         CompactResult result;
         try {
-            result = doCompact(mon);
+            result = doCompact(mon, handover);
         } finally {
             if (acquired) working.set(false);
         }
@@ -106,18 +106,23 @@ final class AgentCompaction {
         }
     }
 
-    private CompactResult doCompact(AiMonitor monitor) {
-        if (memory.size() < CompactConstants.MIN_COMPACT_MESSAGES) return CompactResult.skippedSmall();
+    private CompactResult doCompact(AiMonitor monitor, @Nullable String handover) {
+        var text = handover == null ? "" : handover.strip();
+        boolean useHandover = text.length() >= CompactConstants.HANDOVER_MIN_CHARS;
+        if (!useHandover && memory.size() < CompactConstants.MIN_COMPACT_MESSAGES) return CompactResult.skippedSmall();
         compacting.accept(true);
         try {
             var requestTokens = memory.getLastProviderInputTokens();
             var messages = memory.getCopy();
-            var compactCfg = configuredModel.getConfig().compactAgentConfig();
-            monitor.onTool(CompactFeedback.startLine(name.get(), messages.size(),
-                    ChatMessageUtil.estimateTokens(messages), compactCfg.getModel()));
-            var result = new CompactService(configuredModel).compact(
-                    name.get(), messages, memory.tokenDiagnosis(), requestTokens, monitor, turnStart.get());
-            if (result.status() == CompactResult.Status.FAILED_EMPTY) {
+            CompactResult result = null;
+            if (!useHandover) {
+                var compactCfg = configuredModel.getConfig().compactAgentConfig();
+                monitor.onTool(CompactFeedback.startLine(name.get(), messages.size(),
+                        ChatMessageUtil.estimateTokens(messages), compactCfg.getModel()));
+                result = new CompactService(configuredModel).compact(
+                        name.get(), messages, memory.tokenDiagnosis(), requestTokens, monitor, turnStart.get());
+            }
+            if (result != null && result.status() == CompactResult.Status.FAILED_EMPTY) {
                 monitor.onProblem("Compact failed: " + result.cause());
                 return result;
             }
@@ -126,8 +131,14 @@ final class AgentCompaction {
             // Only reseed the summary, not the compressor's token usage or thinking (R-CC-9).
             messageBuilder.build(turnOrders.snapshot(), messageBuilder.contextInputs(memory, context, monitor),
                     UserInput.of(CompactConstants.REINSERT_MARKER
-                            + System.lineSeparator() + System.lineSeparator() + result.summary()))
+                            + System.lineSeparator() + System.lineSeparator() + (useHandover ? text : result.summary())
+                            + (!useHandover && !text.isBlank() ? System.lineSeparator() + System.lineSeparator() + text : "")))
                     .ifPresent(memory::add);
+            if (useHandover) {
+                result = CompactResult.compacted(new CompactResult.Stats(messages.size(),
+                        ChatMessageUtil.estimateTokens(messages), ChatMessageUtil.estimateTokens(memory.getCopy()),
+                        CompactResult.Stage.NONE, 0, text.length(), null, 0, null, true), text);
+            }
             return result;
         } finally {
             compacting.accept(false);

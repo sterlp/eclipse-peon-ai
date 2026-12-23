@@ -3,6 +3,18 @@
 > Zwischenstand, kein Protokoll: Erledigtes fliegt raus. Commit, Merge und Release macht Paul.
 
 
+## Stand 2026-12-22 — R-CC-22 Agent-Handover gebaut (Branch `aifactory`, nicht gepusht)
+
+- ✅ R-CC-22 (UC-CC-5..9): Hint 92 %, `compactSession(handover)` ersetzt die History, genau eine Nachricht.
+  Code `bd23a653` `c7d7a780` `1f83ac98` `d2873eaf` `6e3805b5`, Docs/Homepage/CHANGELOG `5b07e9ed`.
+  Gates Core 1909/0, Tycho 531/0/2. Review REJECTED (B1 Urgent-Block verloren) → Nacharbeit, Diff geprüft.
+- NICHT committet: Prompts `doc-method.md`, `po.md`, `dev-build-loop.md` (preserve→handover) — Paul fragen, wer committet.
+- 2026-12-23 CHANGELOG nach Tags geschnitten: `[2.20.5] - unreleased` (R-CC-22, Jon Widerspruch/Diskussionsmodus),
+  `[2.20.4]` (Plan-Architektur-Inkrement), `[2.20.3]` (#189) — nicht committet, zusammen mit den Prompts.
+- Offen: 2–3 echte Compacts mitschneiden (handover vs. Compressor-Zusammenfassung vergleichen), Plugin-Build für Paul.
+- Review-LOW übersprungen: L4 (Komponenten-Tests in `CompactSessionToolTest`), L6 (AC6-Testname).
+
+
 ## Stand 2026-12-19 (vormittag) — Frage-Widget auf Chat-Basis, PoC gebaut, Sichtprüfung offen
 
 - Pauls Richtung: das Frage-Widget soll auf **derselben Basis** stehen wie die Chat-Eingabe — gleiche flache
