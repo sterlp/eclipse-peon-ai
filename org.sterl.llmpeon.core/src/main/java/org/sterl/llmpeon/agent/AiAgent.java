@@ -41,13 +41,13 @@ public interface AiAgent {
      * Orders are never deduplicated and emit no loading line. */
     void addOneTimeOrder(ContextInput order);
     
-    /** Compacts the agent's memory via the compressor.
+    /** Replaces memory with a handover, or compresses it when the handover is short or absent.
      * @return {@link CompactResult.Status#COMPACTED} — the memory is already reset and re-seeded
      *         with the summary; {@link CompactResult.Status#SKIPPED_SMALL} — the memory is too
      *         small (< 3 messages), a legitimate no-op; {@link CompactResult.Status#FAILED_EMPTY}
      *         — the compressor returned no usable summary, an error (the caller reports it via
      *         onProblem). */
-    CompactResult compact(AiMonitor monitor);
+    CompactResult compact(AiMonitor monitor, @Nullable String handover);
 
     /** Rebuild the static (system) messages. Non-default: an empty default would silently
      *  produce a blank system prompt — a false-negative bomb. */

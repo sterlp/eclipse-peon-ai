@@ -13,11 +13,20 @@ Peon AI checks the context against your configured budget (**Auto compact after:
 
 | Context vs. budget | Before a turn | After a tool round |
 |---|---|---|
-| **Below 95 %** | Nothing | Nothing |
-| **95 % – 100 %** | Direct compact — your new message is *not yet* in the history, so nothing is lost | The model gets a hint to compact itself |
+| **Below 92 %** | Nothing | Nothing |
+| **92 % – 95 %** | Nothing | The model gets a hint to hand over and compact itself |
+| **95 % – 100 %** | Direct compact — your new message is *not yet* in the history, so nothing is lost | The model gets a hint to hand over and compact itself |
 | **Above 100 %** | Direct compact (same as above) | Direct compact — the conversation is compacted immediately |
 
 A failing compressor is reported and the turn continues without compacting.
+
+### The model hands over itself
+
+When the model calls `compactSession` with a **handover** — its own summary of goal, decisions, your instructions and the next step — that text **replaces the whole conversation**. No compressor model runs, and the model continues right after it. A missing or very short handover falls back to the compressor model. Either way the history afterwards is exactly one message: the compacted state.
+
+::: tip
+For coding, use a context of at least **64k tokens** — below that there is too little room between the hint and the budget for a good handover.
+:::
 
 ::: tip
 As the compact result also needs some space -- ensure you set the compact limit 5k tokens lower than your max context windows.

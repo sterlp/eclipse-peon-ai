@@ -172,7 +172,7 @@ class AiPoAgentTest {
         setup.po().getMemory().add(AiMessage.from("jon old reply 2"));
 
         // WHEN
-        setup.po().compact(null);
+        setup.po().compact(null, null);
 
         // THEN — Jon is compacted: old history gone, the summary present in his one re-seed message
         assertThat(setup.po().getMemory().containsUserMessage("jon old")).isFalse();
@@ -208,7 +208,7 @@ class AiPoAgentTest {
         var before = setup.po().getMemory().getCopy();
 
         // WHEN
-        var compacted = setup.po().compact(null);
+        var compacted = setup.po().compact(null, null);
 
         // THEN — no LLM call, memory untouched
         assertThat(compacted.status()).isEqualTo(CompactResult.Status.SKIPPED_SMALL);

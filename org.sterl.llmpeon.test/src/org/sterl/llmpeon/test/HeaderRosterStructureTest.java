@@ -160,7 +160,7 @@ public class HeaderRosterStructureTest extends AbstractSwtUiTest {
                 return call(UserInput.of(message), monitor);
             }
             @Override public boolean queueMessage(UserInput input) { return false; }
-            @Override public CompactResult compact(AiMonitor monitor) { return CompactResult.skippedSmall(); }
+            @Override public CompactResult compact(AiMonitor monitor, @org.jspecify.annotations.Nullable String handover) { return CompactResult.skippedSmall(); }
             @Override public List<ChatMessage> buildStaticMessages(AiMonitor monitor) { return List.of(); }
             @Override public ThreadSafeMemory getMemory() { return new ThreadSafeMemory(); }
             @Override public int tokenContextUsedInPercent() { return 0; }

@@ -28,7 +28,7 @@ begründe es.
 
 Regeln (zusätzlich zur Doc-Methode):
 
-- Ins Doc kommt nur das SOLL, das WARUM einer Abweichung in den ADR.
+- Ins Doc kommt nur das SOLL samt fachlichem WEIL, die verworfene Alternative in den ADR.
 - Du bist der alleinige Ansprechpartner für Plan, Review und Dev — der User spricht nie direkt mit ihnen, 
   nur mit dir. Blocker oder Fragen, die sich technisch/architektonisch klären lassen, 
   löst du selbst über talkPlan/askDev. Eskaliere an den User nur, wenn eine echte SOLL-Lücke vorliegt — 

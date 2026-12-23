@@ -105,6 +105,6 @@ class AiAgentContractTest {
     /** Shared base: TestAiAgent without String overrides, ready for recording. */
     private abstract static class ContractDouble extends TestAiAgent {
         ContractDouble(String name) { super(name, new ThreadSafeMemory()); }
-        @Override public CompactResult compact(AiMonitor m) { return CompactResult.skippedSmall(); }
+        @Override public CompactResult compact(AiMonitor m, @org.jspecify.annotations.Nullable String handover) { return CompactResult.skippedSmall(); }
     }
 }

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
@@ -18,8 +17,9 @@ import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.AiProvider;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
-import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.mock.MockLlmServer;
+import org.sterl.llmpeon.model.CompactResult;
+import org.sterl.llmpeon.prompt.PromptLoader;
 import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.shared.OnPartialAiResponse;
@@ -46,19 +46,10 @@ class CompactServiceTest {
     private MockLlmServer server;
     private MockLlmServer serverB;
 
-    @BeforeEach
-    void setUp() throws Exception {
-        server = new MockLlmServer(0);
-        server.start();
-        serverB = new MockLlmServer();
-        serverB.start();
-        Thread.sleep(100);
-    }
-
     @AfterEach
     void tearDown() {
-        server.stop();
-        serverB.stop();
+        if (server != null) server.stop();
+        if (serverB != null) serverB.stop();
     }
 
     // ---------- entry log / result log ----------
@@ -112,11 +103,7 @@ class CompactServiceTest {
         // GIVEN — a tool-heavy history that reaches stage 2 (6000-char caps), capturing log
         var log = new CapturingLog();
         var engine = engineWithSummary(log, 7000);
-        var messages = List.<ChatMessage>of(
-                AiMessage.builder().text("a").thinking("T".repeat(12000))
-                        .toolExecutionRequests(List.of(ToolExecutionRequest.builder().id("1").name("write")
-                                .arguments("A".repeat(12000)).build())).build(),
-                ToolExecutionResultMessage.from("id", "write", "R".repeat(12000)));
+        var messages = toolHeavyMessages();
 
         // WHEN
         engine.compact("dev", messages, "", null, AiMonitor.NULL_MONITOR, T0);
@@ -168,11 +155,7 @@ class CompactServiceTest {
     void resultLogLevelMatchesStage() {
         // GIVEN — the same growing history at three budgets: stage 1 / stage 2 / final
         var stage1 = List.<ChatMessage>of(ai("a", "T".repeat(15000)));
-        var stage2 = List.<ChatMessage>of(
-                AiMessage.builder().text("a").thinking("T".repeat(12000))
-                        .toolExecutionRequests(List.of(ToolExecutionRequest.builder().id("1").name("write")
-                                .arguments("A".repeat(12000)).build())).build(),
-                ToolExecutionResultMessage.from("id", "write", "R".repeat(12000)));
+        var stage2 = toolHeavyMessages();
         var finalStage = List.<ChatMessage>of(ai("a", "T".repeat(12000)),
                 ToolExecutionResultMessage.from("id", "write", "R".repeat(12000)),
                 UserMessage.from("q " + "U".repeat(3000)));
@@ -223,12 +206,7 @@ class CompactServiceTest {
     void compressorEventsStreamToCallerAndStayOutOfTheLog() {
         // GIVEN — a compressor that streams its summary in two chunks, with a capturing log and a caller
         var log = new CapturingLog();
-        var streamMock = new StreamMock();
-        var cm = streamMock.buildStreamingMock(
-                r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("WHAT: summary")).build(),
-                "WHAT: ", "summary");
-        var engine = new CompactService(new ConfiguredChatModel(
-                LlmConfig.builder().model("test").autoCompactAfter(100_000).build(), cm), log);
+        var engine = streamingEngine(log);
         var chunks = new ArrayList<OnPartialAiResponse>();
         var responses = new ArrayList<String>();
         var caller = new AiMonitor() {
@@ -251,8 +229,8 @@ class CompactServiceTest {
                 .extracting(OnPartialAiResponse::value).containsExactly("WHAT: ", "summary");
 
         // AND — nothing of the call is logged: no request line, no response text, no usage line
-        assertThat(log.allLines()).noneSatisfy(l -> assertThat(l.message()).contains("Compressor "));
-        assertThat(log.allLines()).noneSatisfy(l -> assertThat(l.message()).contains("WHAT: summary"));
+        assertThat(log.allLines()).noneMatch(l -> l.message().contains("Compressor "));
+        assertThat(log.allLines()).noneMatch(l -> l.message().contains("WHAT: summary"));
         // AND — and it never becomes a chat response either: the text arrives as chunks only (R-CC-14)
         assertThat(responses).isEmpty();
         // AND — the one entry log (R-CIB-3) survives unchanged, and the summary still reaches the result
@@ -265,11 +243,7 @@ class CompactServiceTest {
     void compressorChunksCarryTheGivenTurnStart() {
         // GIVEN — a turn start far in the past, so "now" can never equal it by accident
         var turnStart = Instant.parse("2020-01-01T00:00:00Z");
-        var streamMock = new StreamMock();
-        var cm = streamMock.buildStreamingMock(
-                r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("WHAT: summary")).build(), "WHAT: ", "summary");
-        var engine = new CompactService(new ConfiguredChatModel(
-                LlmConfig.builder().model("test").autoCompactAfter(100_000).build(), cm), new CapturingLog());
+        var engine = streamingEngine(new CapturingLog());
         var chunks = new ArrayList<OnPartialAiResponse>();
         var caller = new AiMonitor() {
             @Override public void onStreamingChunk(OnPartialAiResponse chunk) { chunks.add(chunk); }
@@ -288,11 +262,7 @@ class CompactServiceTest {
     @Test
     void compressorChunksCarryTheCompactLoopName() {
         // GIVEN — a streaming compressor and the caller monitor of a compacting agent
-        var streamMock = new StreamMock();
-        var cm = streamMock.buildStreamingMock(
-                r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("WHAT: summary")).build(), "WHAT: ", "summary");
-        var engine = new CompactService(new ConfiguredChatModel(
-                LlmConfig.builder().model("test").autoCompactAfter(100_000).build(), cm), new CapturingLog());
+        var engine = streamingEngine(new CapturingLog());
         var chunks = new ArrayList<OnPartialAiResponse>();
         var caller = new AiMonitor() {
             @Override public void onStreamingChunk(OnPartialAiResponse chunk) { chunks.add(chunk); }
@@ -328,7 +298,7 @@ class CompactServiceTest {
         // THEN — the request carries the COMPRESS_SYSTEM prompt from compressor.md
         assertThat(streamMock.getLastRequest()).isNotNull();
         var system = streamMock.getLast(SystemMessage.class).orElseThrow();
-        assertThat(system.text()).contains("WHAT:");
+        assertThat(system.text()).isEqualTo(PromptLoader.load("compressor.md"));
 
         // AND — the compact UserMessage carries every distinct message once, with the dedup disclosure
         var compacted = streamMock.getLast(UserMessage.class).orElseThrow();
@@ -368,14 +338,9 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void compactSlotRoutesCallToCompactConnection() {
+        startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url/model/temperature
-        var base = LlmConfig.builder()
-                .providerType(AiProvider.OPEN_AI)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var base = baseConfig(AiProvider.OPEN_AI, server.getUrl());
         var config = base.withModelConfig(AgentModelConfig.COMPACT,
                 new AgentModelConfig(serverB.getUrl(), null, "compact-model", null, null, "0.2"));
         serverB.queueResponse("WHAT: compact briefing");
@@ -398,14 +363,9 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void emptyCompactSlotFallsBackToBaseConnection() {
+        startServers();
         // GIVEN — base points at serverA, no COMPACT slot entry at all
-        var config = LlmConfig.builder()
-                .providerType(AiProvider.OPEN_AI)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var config = baseConfig(AiProvider.OPEN_AI, server.getUrl());
         server.queueResponse("WHAT: base briefing");
         var engine = new CompactService(new ConfiguredChatModel(config));
 
@@ -425,14 +385,9 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void slotWithOwnUrlButEmptyModel_sendsBaseModelOnTheWire() {
+        startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url but no model
-        var base = LlmConfig.builder()
-                .providerType(AiProvider.OPEN_AI)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var base = baseConfig(AiProvider.OPEN_AI, server.getUrl());
         var config = base.withModelConfig(AgentModelConfig.COMPACT,
                 new AgentModelConfig(serverB.getUrl(), null, null, null, null, null));
         serverB.queueResponse("WHAT: compact briefing");
@@ -454,14 +409,9 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void compactSlotThinkReachesTheWire() {
+        startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url + a think level
-        var base = LlmConfig.builder()
-                .providerType(AiProvider.OPEN_AI)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var base = baseConfig(AiProvider.OPEN_AI, server.getUrl());
         var config = base.withModelConfig(AgentModelConfig.COMPACT,
                 new AgentModelConfig(serverB.getUrl(), null, "compact-model", "medium", null, null));
         serverB.queueResponse("WHAT: compact briefing");
@@ -482,14 +432,9 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void compactSlotThinkAnthropicSendsThinkingBlock() {
+        startServers();
         // GIVEN — Anthropic base points at serverA; the COMPACT slot carries its own url + generic-on think
-        var base = LlmConfig.builder()
-                .providerType(AiProvider.ANTHROPIC)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var base = baseConfig(AiProvider.ANTHROPIC, server.getUrl());
         var config = base.withModelConfig(AgentModelConfig.COMPACT,
                 new AgentModelConfig(serverB.getUrl(), null, "claude-sonnet-4-5", "true", null, null));
         serverB.queueResponse("WHAT: compact briefing");
@@ -510,15 +455,10 @@ class CompactServiceTest {
     @Test
     @Timeout(10)
     void compactSlotExtraBodyMergesUserWinsAndStripsReserved() {
+        startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries url, a slot temperature and an
         // extra body colliding with the slot temperature and the reserved model key
-        var base = LlmConfig.builder()
-                .providerType(AiProvider.OPEN_AI)
-                .model("base-model")
-                .url(server.getUrl())
-                .apiKey("test-key")
-                .autoCompactAfter(100000)
-                .build();
+        var base = baseConfig(AiProvider.OPEN_AI, server.getUrl());
         var config = base.withModelConfig(AgentModelConfig.COMPACT,
                 new AgentModelConfig(serverB.getUrl(), null, "compact-model", null,
                         "{\"foo\":\"bar\",\"model\":\"hacked\",\"temperature\":0.9}", "0.2"));
@@ -621,6 +561,40 @@ class CompactServiceTest {
 
     // ---------- helpers ----------
 
+    private void startServers() {
+        server = new MockLlmServer(0);
+        server.start();
+        serverB = new MockLlmServer();
+        serverB.start();
+    }
+
+    private static LlmConfig baseConfig(AiProvider providerType, String url) {
+        return LlmConfig.builder()
+                .providerType(providerType)
+                .model("base-model")
+                .url(url)
+                .apiKey("test-key")
+                .autoCompactAfter(100_000)
+                .build();
+    }
+
+    private static List<ChatMessage> toolHeavyMessages() {
+        return List.<ChatMessage>of(
+                AiMessage.builder().text("a").thinking("T".repeat(12000))
+                        .toolExecutionRequests(List.of(ToolExecutionRequest.builder().id("1").name("write")
+                                .arguments("A".repeat(12000)).build())).build(),
+                ToolExecutionResultMessage.from("id", "write", "R".repeat(12000)));
+    }
+
+    private static CompactService streamingEngine(CapturingLog log) {
+        var streamMock = new StreamMock();
+        var cm = streamMock.buildStreamingMock(
+                r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("WHAT: summary")).build(),
+                "WHAT: ", "summary");
+        return new CompactService(new ConfiguredChatModel(
+                LlmConfig.builder().model("test").autoCompactAfter(100_000).build(), cm), log);
+    }
+
     private static CompactService engineWithSummary(CapturingLog log, int budget) {
         var streamMock = new StreamMock();
         var cm = streamMock.buildMock(r -> ChatResponse.builder()
@@ -670,10 +644,6 @@ class CompactServiceTest {
             var entry = lines.stream().filter(l -> l.message().contains("Compact entry:")).toList();
             assertThat(entry).hasSize(1);
             return entry.getFirst().message();
-        }
-
-        List<Level> all() {
-            return lines.stream().map(Line::level).toList();
         }
 
         List<Line> allLines() {

@@ -89,15 +89,15 @@ class ToolServiceCompactResultTest {
         // (260000) plus the chars/3 estimate of the appended compact round (52) — R-CC-19. The
         // estimate is fixture-driven (it counts the compact round's characters, agent name included).
         assertThat(memory.getTotalTokenUsed()).isEqualTo(260052);
+        assertThat(memory.getCopy().stream().filter(dev.langchain4j.data.message.ToolExecutionResultMessage.class::isInstance)
+                .map(dev.langchain4j.data.message.ToolExecutionResultMessage.class::cast).map(dev.langchain4j.data.message.ToolExecutionResultMessage::text))
+                .containsExactly("🗜 Compact failed: compressor returned no summary for Dev");
     }
     // R-CC-2
     @Test
     @Timeout(10)
     void secondCompactInSameTurnStillDerivesOnce() {
-        // GIVEN — one model round issues TWO compactSession calls: the first compacts (COMPACTED,
-        // marks the turn), the second sees the small post-compact memory (SKIPPED_SMALL).
-        // D3: the providerUsageStale flag must survive the skip, so the addResult re-derive
-        // still runs exactly once.
+        // GIVEN — two compactSession calls schedule exactly one end-of-round compact.
         var config = LlmConfig.builder()
                 .model("main-model")
                 .modelConfigs(Map.of(AgentModelConfig.COMPACT,
@@ -150,7 +150,7 @@ class ToolServiceCompactResultTest {
                 .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig))
                 .build());
 
-        // THEN — only the first call reached the compressor; the second was an honest SKIPPED_SMALL
+        // THEN — only the scheduled first call reached the compressor; the second was already scheduled
         assertThat(compactCalls.get()).isEqualTo(1);
         // AND — the re-derive ran: the counter is the small post-compact estimate, not the 260000
         // AddResult value a providerUsageStale reset on the skip would leave behind

@@ -458,7 +458,7 @@ class PoDelegateToolTest {
         doAnswer(inv -> {
             compactCalls.incrementAndGet();
             return compactResult;
-        }).when(slave).compact(any());
+        }).when(slave).compact(any(), any());
         return slave;
     }
 

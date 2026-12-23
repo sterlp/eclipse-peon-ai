@@ -126,7 +126,7 @@ class AbstractAgentTurnTimeTest {
         var agent = agent(clock, new ToolService(), r -> {
             if (compacted.compareAndSet(false, true)) {
                 clock.advance(Duration.ofHours(1));
-                agentRef.get().compact(monitor);
+                agentRef.get().compact(monitor, null);
             }
             return answer("summary");
         });
@@ -157,7 +157,7 @@ class AbstractAgentTurnTimeTest {
         var owner = agent(ownerClock, new ToolService(), r -> {
             if (first.compareAndSet(false, true)) {
                 memberRef.get().call("help", monitor);
-                ownerRef.get().compact(monitor);
+                ownerRef.get().compact(monitor, null);
             }
             return answer("owner done");
         });
@@ -184,7 +184,7 @@ class AbstractAgentTurnTimeTest {
         var monitor = new ChunkMonitor();
 
         // WHEN — the user compacts the idle agent (button): it takes the working flag itself
-        agent.compact(monitor);
+        agent.compact(monitor, null);
 
         // THEN — the compressor's chunks show this compact's start, not the stale turn of two hours ago
         assertThat(monitor.startedAt).isNotEmpty().containsOnly(t2);

@@ -52,7 +52,7 @@ public record CompactResult(Status status, Stats stats, String cause, @Nullable 
      */
     public String resultLine() {
         return switch (status) {
-            case COMPACTED -> "compressed " + stats.messageCount() + " messages ~" + NumberUtil.formatShort(stats.estimateBefore())
+            case COMPACTED -> (stats.model() == null ? "handover " : "compressed ") + stats.messageCount() + " messages ~" + NumberUtil.formatShort(stats.estimateBefore())
                     + " → input ~" + NumberUtil.formatShort(stats.estimateAfter())
                     + ", result " + NumberUtil.formatShort(stats.resultChars())
                     + ", stage: " + stageDescription(stats.stage())

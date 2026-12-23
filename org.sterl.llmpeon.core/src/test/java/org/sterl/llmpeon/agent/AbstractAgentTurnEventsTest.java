@@ -100,7 +100,7 @@ class AbstractAgentTurnEventsTest {
             if (delegated.compareAndSet(false, true)) {
                 // the delegation: the member runs a turn and a compact on the owner's monitor
                 mek.call("help", monitor);
-                mek.compact(monitor);
+                mek.compact(monitor, null);
             }
         });
         monitor.owner.set(jon);

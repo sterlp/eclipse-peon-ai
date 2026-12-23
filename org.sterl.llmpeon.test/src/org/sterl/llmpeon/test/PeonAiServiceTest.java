@@ -419,7 +419,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.call("Ping", null);
 
         // AND — turn context is restored after compact (not injected on first call)
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
         var memory = aiService.getActiveAgent().getMemory().getCopy();
         assertHasUserMessageWith(memory, "# Test Specifics");
     }
@@ -654,7 +654,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         agent.getMemory().add(UserMessage.from("pre-compact"));
         agent.getMemory().add(AiMessage.from("AI response..."));
         agent.getMemory().add(AiMessage.from("AI response 2..."));
-        agent.compact(null);
+        agent.compact(null, null);
 
         // THEN turn context restored after compact contains tool descriptions
         var memory = agent.getMemory().getCopy();
@@ -1655,7 +1655,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
 
         // THEN: turn context restored — project info AND AGENTS.md
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1688,7 +1688,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
 
         // THEN: both files are injected as history messages (header + content)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1701,7 +1701,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         eclipseDeleteResource("docs/memory.md");
         eclipseDeleteResource("docs/index.md");
         aiService.getActiveAgent().getMemory().clear();
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
         memory = aiService.getActiveAgent().getMemory().getCopy();
         assertHasNoUserMessageWith(memory, "# Memory");
         assertHasNoUserMessageWith(memory, "# Docs Index");
@@ -1826,7 +1826,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("WHAT: Compressed summary of conversation"));
 
         // WHEN: Compact via Agent
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
 
         // THEN: Turn-Context (Project + AGENTS.md + Jons Docs) überlebt als UserMessage in Memory
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1868,7 +1868,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
         // WHEN: Compact via Agent
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
 
         // THEN: orders sind im Memory (gerestored via restoreUserContext)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1911,7 +1911,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
         // WHEN: compact re-seedet den Turn-Context, der naechste Turn rendert ihn erneut
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
         mockLlmServer.queueResponse(AiMessage.aiMessage("ok"));
         aiService.getActiveAgent().call("next turn", null);
 
@@ -1945,7 +1945,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assertIsPresent(aiService.getSharedToolService().getTool(CompactSessionTool.class));
 
         // WHEN: Compact via agent (the tool delegates to this path via request.getAgent())
-        aiService.getActiveAgent().compact(null);
+        aiService.getActiveAgent().compact(null, null);
 
         // THEN: Memory enthält Project-Info + AGENTS.md + Summary (ADR-0029)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -2171,7 +2171,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             svc.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-            svc.getActiveAgent().compact(null);
+            svc.getActiveAgent().compact(null, null);
 
             // THEN: UserMessage mit dedupKey-Präfix UND E1
             var memory = svc.getActiveAgent().getMemory().getCopy();
@@ -2204,7 +2204,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             svc.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-            svc.getActiveAgent().compact(null);
+            svc.getActiveAgent().compact(null, null);
             assertHasUserMessageWith(svc.getActiveAgent().getMemory().getCopy(), e1);
 
             // WHEN: E2 kommt hinzu und der nächste Turn beginnt — über die LIVE-Instanz des
@@ -2250,7 +2250,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
             // WHEN: ein Turn beginnt
-            svc.getActiveAgent().compact(null);
+            svc.getActiveAgent().compact(null, null);
 
             // THEN: keine Message mit "workspace-memory"
             assertHasNoUserMessageWith(svc.getActiveAgent().getMemory().getCopy(), "workspace-memory");

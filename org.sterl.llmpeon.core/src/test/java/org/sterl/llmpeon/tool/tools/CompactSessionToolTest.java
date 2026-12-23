@@ -43,7 +43,7 @@ class CompactSessionToolTest {
     }
 
     @Test
-    void testCompactSessionDelegatesToAgent() {
+    void testCompactSessionRegistersWithoutCallingAgent() {
         // GIVEN — a request with an agent set
         var memory = new ThreadSafeMemory();
         memory.add(UserMessage.from("Test message"));
@@ -57,7 +57,7 @@ class CompactSessionToolTest {
 
         AtomicBoolean compressCalled = new AtomicBoolean(false);
         var mockAgent = new TestAiAgent("test-agent", memory) {
-            @Override public CompactResult compact(AiMonitor monitor) {
+            @Override public CompactResult compact(AiMonitor monitor, @org.jspecify.annotations.Nullable String handover) {
                 compressCalled.set(true);
                 return CoreTestFixtures.compactedResult();
             }
@@ -75,14 +75,15 @@ class CompactSessionToolTest {
         // WHEN
         String result = subject.compactSession(null);
 
-        // THEN — agent.compact was called
-        assertThat(compressCalled).isTrue();
-        // AND — the tool result no longer carries the summary text (SOLL 2026-09-10: the summary
-        // lives exclusively as an AiMessage in the memory)
+        // THEN — only registration occurs; nested requests do not inherit it
+        assertThat(compressCalled).isFalse();
+        assertThat(toolRequest.hasPendingCompact()).isTrue();
+        assertThat(toolRequest.toBuilder().build().hasPendingCompact()).isFalse();
+        assertThat(subject.compactSession("ignored")).contains("already scheduled");
+        // The tool reports registration, not a summary.
         assertThat(result).doesNotContain("WHAT: Compressed summary");
-        // AND — without preserve the result carries the non-colliding marker (SOLL 2026-09-11),
-        // preceded by the stats line (R-CIB-6)
-        assertThat(result).contains(CompactSessionTool.EMPTY_PRESERVE);
+
+        assertThat(result).contains("scheduled");
     }
 
     @Test
@@ -113,7 +114,7 @@ class CompactSessionToolTest {
     }
 
     @Test
-    void preserveTextKept() {
+    void shortHandoverTextKeptThroughLoop() {
         // GIVEN
         streamMock.reset();
         var counnt = new AtomicInteger(0);
@@ -122,7 +123,7 @@ class CompactSessionToolTest {
             if (c == 1) {
                 return ChatResponse.builder().aiMessage(AiMessage.builder()
                         .toolExecutionRequests(List.of(
-                                ToolExecutionRequest.builder().name(CompactSessionTool.NAME).arguments("{\"preserve\":\"keep preserve text\"}").build()
+                                ToolExecutionRequest.builder().name(CompactSessionTool.NAME).arguments("{\"handover\":\"keep handover text\"}").build()
                                 )).build()
                         ).build();
             }
@@ -140,7 +141,7 @@ class CompactSessionToolTest {
         
          // THEN
         var msg = ChatMessageUtil.readChatMessage(dev.getMemory().getCopy());
-        int preserveCount = msg.split(Pattern.quote("keep preserve text"), -1).length - 1;
+        int preserveCount = msg.split(Pattern.quote("keep handover text"), -1).length - 1;
         assertThat(preserveCount).isOne();
     }
 
@@ -227,14 +228,14 @@ class CompactSessionToolTest {
     /** An agent whose compact() returns SKIPPED_SMALL without touching the memory (the diagnosis is read after). */
     private static TestAiAgent skipStub(ThreadSafeMemory memory) {
         return new TestAiAgent("stub-agent", memory) {
-            @Override public CompactResult compact(AiMonitor monitor) { return CompactResult.skippedSmall(); }
+            @Override public CompactResult compact(AiMonitor monitor, @org.jspecify.annotations.Nullable String handover) { return CompactResult.skippedSmall(); }
         };
     }
 
     /** An agent whose compact() returns FAILED_EMPTY without touching the memory. */
     private static TestAiAgent failStub(ThreadSafeMemory memory) {
         return new TestAiAgent("stub-agent", memory) {
-            @Override public CompactResult compact(AiMonitor monitor) {
+            @Override public CompactResult compact(AiMonitor monitor, @org.jspecify.annotations.Nullable String handover) {
                 return CompactResult.failedEmpty(new CompactResult.Stats(0, 0, 0, CompactResult.Stage.NONE, 0, 0,
                         "compact-model", 0, null, true), "empty summary");
             }
@@ -251,7 +252,18 @@ class CompactSessionToolTest {
             @Override public void onChatResponse(SimpleMessage m) {}
             @Override public void onTool(String message) { tools.add(message); }
         };
-        var subject = new CompactSessionTool();
+        var subject = new CompactSessionTool() {
+            @Override public String compactSession(String handover) {
+                super.compactSession(handover);
+                var call = ToolExecutionRequest.builder().id("compact").name(NAME).arguments("{}").build();
+                new org.sterl.llmpeon.compact.HandleToolLoopCompactComponent().handleCompactRound(request,
+                        ChatResponse.builder().aiMessage(AiMessage.from(call)).build(),
+                        List.of(dev.langchain4j.data.message.ToolExecutionResultMessage.from("compact", NAME, "scheduled")), () -> {});
+                return request.getMemory().getCopy().stream()
+                        .filter(dev.langchain4j.data.message.ToolExecutionResultMessage.class::isInstance)
+                        .map(dev.langchain4j.data.message.ToolExecutionResultMessage.class::cast).findFirst().orElseThrow().text();
+            }
+        };
         subject.withToolRequest(ToolLoopRequest.builder()
                 .chatModel(new ConfiguredChatModel(config, cm))
                 .memory(memory)

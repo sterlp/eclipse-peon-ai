@@ -19,5 +19,10 @@ public final class CompactConstants {
      */
     public static final int MIN_COMPACT_MESSAGES = 3;
 
+    public static final int HANDOVER_MIN_CHARS = 100;
+    public static final String TOOL_NAME = "compactSession";
+    public static final String COMPACT_SCHEDULED = "Compact scheduled.";
+    public static final String COMPACT_ALREADY_SCHEDULED = "Compact already scheduled.";
+
     private CompactConstants() {}
 }

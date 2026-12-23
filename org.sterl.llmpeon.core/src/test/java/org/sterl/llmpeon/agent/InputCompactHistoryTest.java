@@ -73,7 +73,7 @@ class InputCompactHistoryTest {
         var beforeCompact = Files.copy(history, dir.resolve("before-compact.jsonl"));
 
         // WHEN
-        agent.compact(monitor -> {});
+        agent.compact(monitor -> {}, null);
 
         // THEN — the compressor was called once; its input has question, file and placeholders, no image data
         assertThat(requests).hasSize(1);

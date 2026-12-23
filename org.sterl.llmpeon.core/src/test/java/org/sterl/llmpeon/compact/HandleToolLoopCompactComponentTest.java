@@ -239,10 +239,10 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — no direct compact, but the hint fires and shows the GATE budget, not the config value
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         var hints = hintMessages(memory);
         assertThat(hints).hasSize(1);
-        assertThat(hints.getFirst().singleText()).contains("155000 tokens of 160000 used");
+        assertThat(hints.getFirst().singleText()).contains("155000 of 160000 tokens used");
     }
 
     // R-CC-18
@@ -263,7 +263,7 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — nothing fires: no compact, no hint, no new message
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         assertThat(memory.size()).isEqualTo(sizeBefore);
         assertThat(hintMessages(memory)).isEmpty();
         assertThat(fallbackMessages(memory)).isEmpty();
@@ -284,7 +284,7 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — nothing: no compact, no message
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         assertThat(memory.size()).isEqualTo(6);
         assertThat(hintMessages(memory)).isEmpty();
         assertThat(fallbackMessages(memory)).isEmpty();
@@ -306,7 +306,7 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — no direct compact (R-CC-8), no message added
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         assertThat(memory.size()).isEqualTo(3);
         assertThat(fallbackMessages(memory)).isEmpty();
     }
@@ -316,7 +316,7 @@ class HandleToolLoopCompactComponentTest {
     @Timeout(10)
     void atBudgetExactlyHintNotDirect() {
         // GIVEN — the counter is EXACTLY at the budget (160000) — the direct gate is strictly
-        // `used > budget`, the band gate is `used > 95 %`
+        // `used > budget`, the band gate is `used > 92 %`
         var memory = seed(new ThreadSafeMemory(), 5);
         setCounter(memory, BUDGET);
         var compactCalls = new AtomicInteger();
@@ -327,7 +327,7 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — no direct compact, but the band fires the hint
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         assertThat(hintMessages(memory)).hasSize(1);
     }
 
@@ -414,17 +414,17 @@ class HandleToolLoopCompactComponentTest {
         // THEN — the fallback lands exactly once (R-CC-15), NOT the COMPACT_HINT
         assertThat(fallbackMessages(memory)).hasSize(1);
         assertThat(hintMessages(memory)).isEmpty();
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
     }
 
-    // R-CC-18.3 — the hint band is 95 % of the RAW config budget (Paul case: 175000 of a 250000
+    // R-CC-18.3 — the hint band is 92 % of the RAW config budget (Paul case: 175000 of a 250000
     // window must NOT hint — the old agent factor fired at 70 %)
     @Test
     @Timeout(10)
-    void hint_band_is_95_percent_of_raw_config() {
-        // GIVEN — budget 250000, the counter sits one token above the 95 % band (237500)
+    void hint_band_is_92_percent_of_raw_config() {
+        // GIVEN — budget 250000, the counter sits one token above the 92 % band (230000)
         var memory = seed(new ThreadSafeMemory(), 5);
-        setCounter(memory, 237501);
+        setCounter(memory, 230001);
         var compactCalls = new AtomicInteger();
         var agent = agent(compactCalls, memory, CompactResult.skippedSmall());
         var req = request(memory, agent, new ArrayList<>(), 250000);
@@ -433,18 +433,18 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — the hint fires and shows the raw config budget
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         var hints = hintMessages(memory);
         assertThat(hints).hasSize(1);
-        assertThat(hints.getFirst().singleText()).contains("237501 tokens of 250000 used");
+        assertThat(hints.getFirst().singleText()).contains("230001 of 250000 tokens used");
 
-        // AND — far below the band (175000 = 70 % of the window): no hint, no compact, no fallback
+        // AND — exactly at the band (230000 = 92 % of the window): no hint, no compact, no fallback
         var memory2 = seed(new ThreadSafeMemory(), 5);
-        setCounter(memory2, 175000);
+        setCounter(memory2, 230000);
         var agent2 = agent(compactCalls, memory2, CompactResult.skippedSmall());
         var req2 = request(memory2, agent2, new ArrayList<>(), 250000);
         new HandleToolLoopCompactComponent().handle(req2, true);
-        verify(agent2, never()).compact(any());
+        verify(agent2, never()).compact(any(), any());
         assertThat(hintMessages(memory2)).isEmpty();
         assertThat(fallbackMessages(memory2)).isEmpty();
     }
@@ -465,7 +465,7 @@ class HandleToolLoopCompactComponentTest {
         new HandleToolLoopCompactComponent().handle(req, true);
 
         // THEN — no compact, no hint
-        verify(agent, never()).compact(any());
+        verify(agent, never()).compact(any(), any());
         assertThat(hintMessages(memory)).isEmpty();
 
         // AND — one token over the raw budget (250001): the direct compact fires
@@ -531,7 +531,7 @@ class HandleToolLoopCompactComponentTest {
         doAnswer(inv -> {
             compactCalls.incrementAndGet();
             throw error.get();
-        }).when(agent).compact(any());
+        }).when(agent).compact(any(), any());
         return agent;
     }
 
@@ -547,7 +547,7 @@ class HandleToolLoopCompactComponentTest {
                     + System.lineSeparator() + "summary"));
             return CompactResult.compacted(new CompactResult.Stats(6, 57000, 10, CompactResult.Stage.NONE,
                     0, 30, "compact-model", 5, 170001, false), "summary");
-        }).when(agent).compact(any());
+        }).when(agent).compact(any(), any());
         return agent;
     }
 
@@ -569,7 +569,7 @@ class HandleToolLoopCompactComponentTest {
                         + System.lineSeparator() + "summary"));
             }
             return compactResult;
-        }).when(agent).compact(any());
+        }).when(agent).compact(any(), any());
         return agent;
     }
 

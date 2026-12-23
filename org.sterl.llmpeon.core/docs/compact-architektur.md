@@ -13,7 +13,8 @@
 > erbt sie ([streaming-display R20](../../org.sterl.llmpeon/docs/streaming-display.md)) · (3) Chat-Rebuild
 > nach Compact allein über `onCompactCompleted(agentName)`, nicht über `DEFERRED`/`onCallStart`
 > ([R-CT-7](compact-lock.md)) — Abschnitt „Turn-Zeit & Chat-Rebuild" unten ·
-> **Fachdocs:** [compact.md](compact.md) (R-CC-1…14, R-CC-18) · [compact-input-budget.md](compact-input-budget.md) (R-CIB-1…6) ·
+> **Δ 2026-12-22 (✅):** Agent-Handover am Rundenende (R-CC-22) — Abschnitt unten ·
+> **Fachdocs:** [compact.md](compact.md) (R-CC-1…14, R-CC-18, R-CC-22) · [compact-input-budget.md](compact-input-budget.md) (R-CIB-1…6) ·
 > **ADRs:** [ADR-0055](../../docs/adr/0055-context-counter-input-not-cost.md) · [ADR-0056](../../docs/adr/0056-compact-component-and-render-modes.md) · [ADR-0070](../../docs/adr/0070-compact-decision-in-one-component.md)
 
 ## Verantwortung & Abgrenzung
@@ -54,7 +55,7 @@ Service spiegelt die Compressor-Events (Request-Start R-CT-5, Streaming R-CT-8) 
 | nutzt | `CompactService` → `ContextTrimComponent` | stage(input, budget) → Outcome |
 | nutzt | `CompactService` → `ConfiguredChatModel` | Compressor-Call (Streaming an den Caller-Monitor — R-CT-8) |
 | nutzt | `CompactService` → `ChatMessageUtil` | `estimateTokens` (Formel) |
-| genutzt von | Trigger: AIChatView-Button, `CompactSessionTool`, `PoDelegateTool`, Auto-Compact | alle funneln `AiAgent.compact(monitor)` |
+| genutzt von | Trigger: AIChatView-Button, Handover-Runde (`HandleToolLoopCompactComponent`), `PoDelegateTool`, Auto-Compact | alle funneln `AiAgent.compact(monitor, handover)` (`null` = Compressor) |
 | genutzt von | Plugin `AIChatView`/`AiAgentStatusModel` | lesen nur `CompactResult` (model) |
 
 Input: `List<ChatMessage>` + Budget + `tokenDiagnosis`-String + `requestTokens/requestIsEstimate` ·
@@ -74,7 +75,7 @@ nicht der Agent. Zwei Zeitpunkte, eine Komponente (dieselbe `used > budget`-Rege
   endet als Fehler aus dem Loop, genau wie ein gescheiterter Modell-Call.
 
 Die Folgen eines Compacts (`reevaluateTokens`, Static-Rebuild) hängen **am Ausführenden**: der
-Direkt-Pfad in der Komponente, der Tool-Pfad in `CompactSessionTool`. Deshalb fällt der Turn-Merker
+Direkt-Pfad und die Handover-Runde (R-CC-22) in der Komponente. Deshalb fällt der Turn-Merker
 `isCompactedThisTurn` samt `ranTool(...)`-Verzweigung ersatzlos weg — ein Ereignis-Merker für eine
 Zustandsfrage.
 
@@ -93,7 +94,7 @@ sequenceDiagram
         L->>D: handle(req)
         D->>M: getTotalTokenUsed()
         alt used > autoCompactAfter (rohe Config; und size > MIN_COMPACT_MESSAGES)
-            D->>A: compact(monitor)
+            D->>A: compact(monitor, null)
             Note over A: Compressor-Call mit der ApiRetry des Turns (API-Fehler → Retry)
             A-->>D: CompactResult
             alt COMPACTED
@@ -110,6 +111,62 @@ sequenceDiagram
         end
     end
 ```
+
+## Agent-Handover am Rundenende (R-CC-22, ✅ 2026-12-22)
+
+**Wer besitzt diesen Vorgang?** `HandleToolLoopCompactComponent` — dieselbe Komponente, die schon
+über Hint und Direkt-Compact entscheidet. `CompactSessionTool` führt nichts mehr aus: es legt nur den
+Auftrag (`handover`) am `ToolLoopRequest` ab; ein zweiter Aufruf in derselben Antwort bekommt
+„already scheduled". `ToolService.appendRound` hat genau einen Abzweig: liegt ein Auftrag vor,
+übergibt es die Runde an die Komponente — sonst weiß der Loop weiter nichts über Compact (ADR-0070).
+
+- **Ein Pfad für jeden Compact:** `agent.compact(monitor, handover)` — `handover` ≥ 100 Zeichen ⇒ kein
+  Compressor, sonst Compressor-Zusammenfassung + kurzer `handover`. Button, Pre-Turn und Direkt-Compact
+  rufen dieselbe Methode mit `null`. Ergebnis immer: `clear()` + **eine** Reinsert-Nutzernachricht.
+- **Rest der Runde:** die übrigen Aufrufe der Antwort (ohne `compactSession`) als KI-Nachricht ohne
+  Text und Thinking, dazu ihre Ergebnisse und die in der Runde eingereihten Nachrichten — über
+  `memory.addResult(...)` wie jede Runde. Keine übrigen Aufrufe ⇒ es bleibt bei der einen Nachricht.
+- **Folgen** (`reevaluateTokens`, Static-Rebuild) trägt die Komponente — nicht mehr das Tool.
+- **Ein eigener `handover` (≥ 100 Zeichen) wird immer genommen:** der `MIN_COMPACT_MESSAGES`-Guard
+  sitzt nur vor dem Compressor-Weg, nie vor dem Handover (UC-CC-9).
+- **Fehlschlag** (nur Compressor-Weg: `FAILED_EMPTY`, `SKIPPED_SMALL`): Memory unverändert, die Runde wird normal
+  angehängt, jedes `compactSession`-Ergebnis trägt den Fehlertext. **Mitfahrer** (Text, der über den
+  Platzhalter hinaus am `compactSession`-Ergebnis hängt — dringende Queue-Nachricht, Runden-Abschluss)
+  wandern bei Erfolg als Folgenachricht hinter die Runde, bei Fehlschlag hinter den Fehlertext.
+  Platzhalter-Texte stehen einmal in `CompactConstants`. **Stop** in der Runde: `runAllTools`
+  wirft, `appendRound` läuft nicht — kein Compact.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant L as ToolService.executeLoop
+    participant T as CompactSessionTool
+    participant D as HandleToolLoopCompactComponent
+    participant A as AiAgent
+    participant M as ThreadSafeMemory
+
+    L->>L: Tools der Antwort in Reihenfolge ausführen
+    L->>T: compactSession(handover)
+    T->>L: Auftrag am ToolLoopRequest ablegen, Platzhalter-Ergebnis
+    L->>L: appendRound: Auftrag vorhanden?
+    alt ja
+        L->>D: Runde übergeben (Antwort, Ergebnisse)
+        D->>A: compact(monitor, handover)
+        A->>M: clear() + 1 Nutzernachricht "Session compacted:" + handover
+        alt COMPACTED
+            D->>M: addResult(KI-Nachricht nur übrige Aufrufe, ohne Thinking + deren Ergebnisse)
+            D->>M: reevaluateTokens()
+            D->>A: buildStaticMessages() → req.staticMessages
+        else FAILED_EMPTY / SKIPPED_SMALL
+            D->>M: addResult(Runde unverändert, compactSession-Ergebnis = Fehlertext)
+        end
+    else nein
+        L->>M: addResult(Runde)
+    end
+    L->>D: handle(req) — Budget/Hint wie bisher
+    L->>A: nächster Modell-Aufruf, Turn läuft weiter
+```
+
 
 ## Turn-Zeit & Chat-Rebuild (Δ 2026-10-27)
 
@@ -161,7 +218,7 @@ sequenceDiagram
     participant L as ConfiguredChatModel
     participant M as ThreadSafeMemory
 
-    T->>A: compact(monitor)
+    T->>A: compact(monitor, handover)
     Note over A: GUARD: working-CAS, size ≥ MIN_COMPACT_MESSAGES<br/>→ sonst SKIPPED_SMALL (Agent entscheidet)
     A->>M: getLastProviderInputTokens() VOR clear (async-state-safety)
     A->>M: getCopy()

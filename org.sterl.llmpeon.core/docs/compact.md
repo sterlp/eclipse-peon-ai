@@ -9,6 +9,7 @@ idPrefix: CC
 > · R-CC-10 **✅ done** (2026-09-26) · R-CC-11…14 **✅ done** (2026-09-26, Nachbau-Review)
 > · R-CC-7 **🚧 in design** (Retry/Fehlerklassen, zusammen mit ApiRetry-Tabelle)
 > · R-CC-18 **✅ done** (Revision 2026-10-28: zustandslos, Fehlschlag → Retry → User; gebaut, Review CONCERNS ohne Blocker)
+> · R-CC-22 **✅ done** (2026-12-22: Hinweis ab 92 %, handover ersetzt die History, genau eine Nachricht)
 > Grundregel ✅ seit 2026-10-19).
 > **Input-Budget-Regeln (Präfix CIB):** eigenes Doc
 > [compact-input-budget.md](compact-input-budget.md) — ✅ done (2026-09-25, Review ACCEPTED).
@@ -392,13 +393,13 @@ es beim erzwungenen Hint). Das ersetzt das bisherige
 Ereignis-Gate (`ranTool(compactSession)` + Turn-Merker) ersatzlos.
 
 - **R-CC-18.1 — Direkt:** `used > autoCompactAfter` (die **rohe** Config; kein Agent-Faktor mehr) **und**
-  Memory > `MIN_COMPACT_MESSAGES` ⇒ `agent.compact(monitor)` **direkt** ausführen (R-CC-8 bleibt scharf);
+  Memory > `MIN_COMPACT_MESSAGES` ⇒ `agent.compact(monitor, null)` **direkt** ausführen (R-CC-8 bleibt scharf);
   danach Zähler re-derived (R-CC-2) und Static neu gebaut. Der Compact meldet sich über die uniforme
   Start-/End-Zeile ([R-CT-8](compact-lock.md), Revision 2026-10-24 — keine eigene „Direct compact for
   …"-Zeile mehr; der Anlass ist aus den Zahlen ablesbar). Das frühe Compacten von Jons Sklaven ist
   **nicht** hier verankert, sondern in der Delegation ([po-agent-jon.md](po-agent-jon.md) R18,
   [ADR-0071](../../docs/adr/0071-compact-policy-owned-by-delegation.md)).
-- **R-CC-18.2 — Hint im Band:** `used > 95 %` **und** ≤ Budget ⇒ Hint wie bisher — R-CC-4-Dedup
+- **R-CC-18.2 — Hint im Band:** `used > 92 %` (seit R-CC-22, vorher 95 %) **und** ≤ Budget ⇒ Hint wie bisher — R-CC-4-Dedup
   unverändert (einer pro Memory; nach erfolgreichem Compact wieder scharf, weil das Memory geleert
   wird).
 - **R-CC-18.3 — Sonst nichts:** kein Text, keine Message, kein Log.
@@ -438,7 +439,7 @@ Ereignis-Gate (`ranTool(compactSession)` + Turn-Merker) ersatzlos.
 
 - GIVEN `used` 170001 und Budget 160000 WHEN der nächste Call ansteht THEN ist compactiert, **bevor**
   der Call rausgeht — der Call trägt die neue, kleine History. *(Test: `directCompactBeforeCall`)*
-- GIVEN `used` 155000 (96,9 % von 160000) WHEN die Runde endet THEN Hint, kein Direkt-Compact.
+- GIVEN `used` 155000 (96,9 % von 160000, über dem 92-%-Band) WHEN die Runde endet THEN Hint, kein Direkt-Compact.
   *(Test: `hintOnlyInTheBandBelowBudget`)*
 - GIVEN `compactSession` lief in dieser Runde erfolgreich WHEN danach geprüft wird THEN greift keine
   weitere Regel — der Speicher ist klein (kein Sonder-Gate mehr nötig). *(Test:
@@ -473,8 +474,8 @@ ungeprüft in den nächsten Provider-Call. Der In-Loop-Hint fängt nur, wer wied
 - **R-CC-20.2 — Entscheidung:** Ab 2026-10-20 (Paul): der Pre-Turn-Compact feuert bei **`used > 95 %`**
   des rohen Budgets (Integer-Mathe `budget * 95 / 100` — exakte, deterministische Schwelle ohne
   Floating-Point), strikt
-  größer — exakt 95 % feuert nicht. Gleiche Schwelle
-  wie der In-Loop-Hint, zwei Fronten, ein Wert: im Tool-Loop weiß das System nicht, was wichtig ist
+  größer — exakt 95 % feuert nicht. Der In-Loop-Hint liegt seit R-CC-22 bei 92 %, davor
+  kompaktiert der Agent selbst: im Tool-Loop weiß das System nicht, was wichtig ist
   (Hint → der Agent compactet selbst), vor dem Turn wissen wir es (die frische Message) — deshalb wird
   da direkt compactiert, kein Hint am Turn-Anfang, für niemanden. Der Zähler ist vorausschauend
   (R-CC-19), eine höhere Schwelle (z. B. 98 %) läge unterhalb der Schätz-Drift — ein 97-%-Turn kann am
@@ -584,6 +585,110 @@ Given das Memory enthält eine KI-Antwort "ok" mit Thinking "prüfe Pfad"
 When der Compact seinen Input aufbereitet
 Then enthält der Input beide KI-Antworten
 ```
+
+### R-CC-22 — Der Agent übergibt selbst: handover ersetzt die History ✅ done (Paul 2026-12-22, gebaut + reviewed 2026-12-22)
+
+Ab **> 92 %** des rohen Budgets (`autoCompactAfter`, Integer-Mathe `budget * 92 / 100`, strikt
+größer) bekommt der Agent nach einer Tool-Runde den Compact-Hinweis: Dauerhaftes zuerst ins Doc,
+Memory oder einen Skill schreiben, dann selbst `compactSession` rufen. Der Parameter heißt
+`handover` (bisher `preserve`). Ein `handover` ab 100 Zeichen (nach trim) **ersetzt** die History —
+kein Compressor-Aufruf. Ist er leer oder kürzer, gilt der Aufruf als defekt: der Compressor fasst
+zusammen wie bisher, der `handover`-Text steht dahinter.
+
+**Neuaufbau — genau eine Nachricht, wie jeder Compact:** die gesamte History wird gelöscht, auch die
+KI-Antwort mit dem `compactSession`-Aufruf (samt Text und Thinking) und sein Ergebnis. Danach steht
+im Memory genau eine Nutzernachricht — die Reinsert-Nachricht mit dem Präfix von heute
+(`Session compacted:`, R-CC-9), den One-Time-Orders des Turns, den Context-Items und dem `handover`.
+Der einzige Unterschied zum Compact ohne `handover`: dort erzeugt der Compressor den Text, hier
+kommt er vom Modell selbst. Der Turn endet nicht, das Modell ist sofort wieder am Zug.
+
+Ruft das Modell in derselben Antwort weitere Werkzeuge, laufen sie in der Reihenfolge der Antwort;
+kompaktiert wird erst am Ende der Runde. Hinter der Reinsert-Nachricht folgen dann eine KI-Nachricht
+**ohne Thinking** nur mit diesen Aufrufen und deren Ergebnisse — egal ob vor oder nach
+`compactSession` gerufen (das Modell kannte keines dieser Ergebnisse, als es den `handover` schrieb).
+Die letzte Nutzernachricht wird nicht mitgeführt — Nutzer-Anweisungen gehören wörtlich in den
+`handover`.
+
+**Ein eigener `handover` wird immer genommen:** die Sperren gelten nur für den Weg zum Compressor
+(Mindestzahl R-CC-8 `MIN_COMPACT_MESSAGES`). Schreibt das Modell einen `handover` ab 100 Zeichen,
+wird immer kompaktiert, auch bei wenigen Messages.
+
+Die Tool-Beschreibung nennt kurz, was in `handover` gehört (Kern aus dem Compressor-Prompt):
+Nutzer-Anweisungen wörtlich (die neueste gilt), Ziel und Entscheidungen samt WARUM, Pfade (Plan,
+Spec, Dateien), was erledigt ist, offene Frage an den Nutzer, nächster konkreter Schritt, teuer
+erarbeitete Fakten (`file:line`, letzte Fehlermeldung wörtlich); was in Dateien steht, nur als Pfad.
+Der Hinweis sagt, dass `handover` das Einzige ist, was bleibt.
+
+Was auf dem `compactSession`-Ergebnis mitfährt (dringende Queue-Nachricht, Runden-Abschluss), geht
+nie verloren: es steht nach dem Compact hinter der Reinsert-Nachricht bzw. hinter dem Fehlertext.
+
+Unverändert: vor dem Turn kompaktiert bei > 95 % der Compressor (R-CC-20) — der Agent kann dort
+kein `handover` schreiben; Jons Teammitglieder kompaktiert vor jedem Auftrag der Compressor bei
+0.7 ([ADR-0071](../../docs/adr/0071-compact-policy-owned-by-delegation.md)), im Loop bekommen sie den
+Hinweis wie jeder Agent; ein Sub-Loop ohne eigenen Agenten (Search) bekommt ab 92 % den
+Fallback „antworte jetzt mit dem, was du hast" (R-CC-15). Ignoriert der Agent den Hinweis, bleibt der
+Direkt-Compact über dem Budget (R-CC-18.1) das Netz — diese Logik ändert sich nicht (Paul 2026-12-22).
+
+**WEIL:** der Agent kennt Absicht, offene Frage und Wortlaut des Nutzers, der Compressor nicht;
+Compressor-Zusammenfassung **und** `preserve` doppeln den Stand und erzeugen Widersprüche
+(gemessen 2026-12-22: eine Paul-Regel stand in beiden Fassungen verschieden). Eine mitgeführte
+Nutzernachricht wüchse von Compact zu Compact oder ginge beim zweiten verloren — der gemessene
+Fehler war eine umformulierte Regel, keine verlorene Nachricht. Für die README und
+die Homepage: unter 64k Kontext ist ein Agent fürs Coding nicht sinnvoll — zwischen Hinweis und
+Budget bleibt sonst zu wenig Platz für die Übergabe.
+
+#### UC-CC-5 — handoverReplacesHistory ✅
+
+```gherkin
+Given das Memory enthält 40 Messages
+When der Agent "compactSession" mit einem handover von 600 Zeichen ruft
+Then läuft kein Compressor-Aufruf
+  And das Memory enthält genau eine Nutzernachricht
+  And diese Nachricht beginnt mit "Session compacted:" und enthält den handover-Text genau einmal
+  And das Memory enthält keinen Aufruf von "compactSession"
+  And der Turn läuft mit dem nächsten Modell-Aufruf weiter
+```
+
+#### UC-CC-6 — shortHandoverFallsBackToCompressor ✅
+
+```gherkin
+Given das Memory enthält 40 Messages
+When der Agent "compactSession" mit dem handover "weiter" ruft
+Then fasst der Compressor die History zusammen
+  And das Memory enthält genau eine Nachricht mit der Zusammenfassung und dem handover-Text "weiter"
+```
+
+#### UC-CC-7 — compactHintAt92Percent ✅
+
+```gherkin
+Given das Budget ist "100000" Tokens
+  And das Memory enthält mehr als 3 Messages
+  And "93000" Tokens sind belegt
+When eine Tool-Runde endet
+Then bekommt der Agent den Compact-Hinweis
+  And es läuft kein Compact
+```
+
+#### UC-CC-8 — chainedToolCallsFollowTheHandover ✅
+
+```gherkin
+Given das Memory enthält 40 Messages
+When das Modell in einer Antwort mit Thinking "diskReadFile", "compactSession" mit einem handover von 600 Zeichen und "diskGrepFiles" ruft
+Then beginnt das Memory mit der Nutzernachricht, die den handover-Text enthält
+  And danach folgt eine KI-Nachricht ohne Thinking nur mit den Aufrufen "diskReadFile" und "diskGrepFiles"
+  And danach folgen deren Ergebnisse in dieser Reihenfolge
+  And das Memory enthält keinen Aufruf von "compactSession"
+```
+
+#### UC-CC-9 — handoverIgnoresMinMessages ✅
+
+```gherkin
+Given das Memory enthält 3 Messages
+When der Agent "compactSession" mit einem handover von 600 Zeichen ruft
+Then läuft kein Compressor-Aufruf
+  And das Memory enthält genau eine Nutzernachricht mit dem handover-Text
+```
+
 
 
 ## Info (2026-09-25, Paul — „China API leak", nur notiert, kein Bau)

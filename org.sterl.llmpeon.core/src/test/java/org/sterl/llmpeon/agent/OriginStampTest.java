@@ -106,7 +106,7 @@ class OriginStampTest {
         var stamps = new Stamps();
 
         // WHEN
-        member.compact(stamps);
+        member.compact(stamps, null);
 
         // THEN — both R-CT-8 lines carry the compacting agent's id
         assertThat(stamps.lines).anyMatch(m -> m.message().startsWith(CompactFeedback.START_PREFIX)

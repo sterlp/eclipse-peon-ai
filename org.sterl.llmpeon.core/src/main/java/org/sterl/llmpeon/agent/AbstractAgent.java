@@ -439,8 +439,8 @@ public abstract class AbstractAgent implements AiAgent {
 
 
     @Override
-    public CompactResult compact(AiMonitor monitor) {
-        return compaction.compact(stamped(monitor));
+    public CompactResult compact(AiMonitor monitor, @org.jspecify.annotations.Nullable String handover) {
+        return compaction.compact(stamped(monitor), handover);
     }
 
     /** Set static context items rendered into the system prompt on every rebuild. */
