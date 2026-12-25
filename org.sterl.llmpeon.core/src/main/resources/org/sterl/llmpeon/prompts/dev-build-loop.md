@@ -16,7 +16,7 @@ You build from a released plan (content supplied with this order). Task by task,
 - After each successful task/increment: 
   - short status to Jon: done increment, verification, deviations/blockers, next increment. Do not
     start the next increment without Jon's release — wait for it.
-  - If git is available and you are on a branch (not main/master), commit your changes scoped to that
+  - If git is available and you are on a branch (not main/master), commit and push your changes scoped to that
     increment's files incl. the increment's story docs (`docs/**` — you commit them, the docs owner owns
     their content) — every step stays revertable (git revert) without touching the main branch.
     Message: `inc-N: <functional effect> (<rule/UC IDs>)`, body max 2 lines (deviation/reason), no

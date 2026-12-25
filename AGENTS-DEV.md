@@ -1,6 +1,6 @@
 # AGENTS-DEV.md — implementing (the HOW)
 
-Base: `AGENTS.md`. System prompt: `developer.md`.
+System prompt: `developer.md`.
 
 ## Skills by trigger
 
@@ -66,6 +66,6 @@ Base: `AGENTS.md`. System prompt: `developer.md`.
 - **Commit = freigegebene Pfadliste** (Paul 2026-11-29, dieses Repo). Enthält ein
   Commit Dateien außerhalb der freigegebenen Pfadliste, wird das **im selben Lauf** gemeldet — nicht
   auf Nachfrage nach einem HEAD, den der PO nicht kennt; History-Rewrite statt Folgte-Commit nur auf
-  Ansage. Trailer: siehe `AGENTS.md`.
+  Ansage.
 - Elegant, expressive modern Java (records, pattern matching, switch expressions, Lombok).
 - Skill-Footer beantworten; falschen Skill im selben Turn fixen.
