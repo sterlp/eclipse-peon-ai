@@ -23,7 +23,7 @@ import org.sterl.llmpeon.shared.WorkspaceGuideline;
 public final class MemoryContextItem implements ContextItem {
 
     private static final Logger log = LoggerFactory.getLogger(MemoryContextItem.class);
-    private static final String HEAD_PREFIX = "context: memory#";
+    private static final String HEAD_PREFIX = "memory#";
     private static final String LABEL = "Agent Memory";
 
     private final MemoryStore store;

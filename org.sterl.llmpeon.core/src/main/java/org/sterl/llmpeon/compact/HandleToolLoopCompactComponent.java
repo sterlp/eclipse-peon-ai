@@ -54,7 +54,8 @@ public class HandleToolLoopCompactComponent {
         var mon = AiMonitor.nullSafety(req.getMonitor());
         var handover = req.compactHandover();
         req.clearPendingCompact();
-        var result = agent.compact(mon, handover);
+        // R-CC-18.5: the handover compressor call rides the TURN's ApiRetry, like the direct path.
+        var result = req.getRetry().call(mon, () -> agent.compact(mon, handover));
         if (result.status() != CompactResult.Status.COMPACTED) {
             var text = result.status() == CompactResult.Status.SKIPPED_SMALL
                     ? "🗜 Not needed only " + memory.size() + " message in context"

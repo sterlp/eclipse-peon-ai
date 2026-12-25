@@ -21,7 +21,7 @@ public class DiskFileContextItem implements ContextItem {
     public ContextInput render() {
         try {
             if (Files.isRegularFile(path)) {
-                return new ContextInput(head(), Files.readString(path));
+                return new ContextInput(label(), Files.readString(path));
             } else {
                 log.debug("Context file not present, skipping: {}", path);
                 return null;
@@ -34,7 +34,7 @@ public class DiskFileContextItem implements ContextItem {
 
     @Override
     public String dedupKey() {
-        return TaggedInput.PREFIX + head();
+        return TaggedInput.PREFIX + ContextInput.headFor(label());
     }
 
     @Override
@@ -42,7 +42,4 @@ public class DiskFileContextItem implements ContextItem {
         return path.toAbsolutePath().normalize().toString();
     }
 
-    private String head() {
-        return "context: " + label();
-    }
 }

@@ -74,11 +74,13 @@ public class WorkspaceMemoryToolTest {
         // THEN
         assertNotNull(d1);
         assertTrue("key must be the block start line: " + d1,
-                d1.startsWith(TaggedInput.PREFIX + "workspace-memory#"));
+                d1.startsWith(TaggedInput.PREFIX + "context: workspace-memory#"));
         assertNotEquals(d1, d2);
 
         // AND: unchanged entries -> same key again (no duplicate on next turn)
         assertEquals(d2, wmt.dedupKey());
+        assertEquals(TaggedInput.PREFIX + wmt.render().head(), d2);
+        assertTrue(wmt.render().head().startsWith("context: workspace-memory#"));
     }
 
     private static void assertContains(String value, String expected) {

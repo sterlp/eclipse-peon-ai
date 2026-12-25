@@ -63,7 +63,7 @@ public class CodegraphContextItem implements ContextItem {
     public String dedupKey() {
         var s = state.get();
         if (s == null || s.kind() != CodegraphConnectionService.Kind.CONNECTED) return null;
-        return TaggedInput.PREFIX + head(s);
+        return TaggedInput.PREFIX + ContextInput.headFor(head(s));
     }
 
     /**
@@ -79,12 +79,12 @@ public class CodegraphContextItem implements ContextItem {
         return new ContextInput(head(s), renderBody(s));
     }
 
-    /** Block head ({@code codegraph: <project> <instrMark>}); the mark is length + hash of the instructions. */
+    /** Context name ({@code codegraph <project> <instrMark>}); the mark is length + hash of the instructions. */
     private String head(CodegraphConnectionService.State s) {
         var name = s.project() == null ? "" : s.project().getName();
         var instr = s.instructions();
         var instrMark = instr == null ? "none" : "#" + instr.length() + "h" + Integer.toHexString(instr.hashCode());
-        return "codegraph: " + name + " " + instrMark;
+        return "codegraph " + name + " " + instrMark;
     }
 
     /** The disk→Eclipse path mapping plus the markdown limit (R-CG-16) — the server instructions

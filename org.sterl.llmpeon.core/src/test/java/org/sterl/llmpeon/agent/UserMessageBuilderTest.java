@@ -35,7 +35,7 @@ class UserMessageBuilderTest {
     // R-TR-11
     @Test
     void buildsOneOrderedMessageWithoutEmptyContents() {
-        var context = List.of(new ContextInput("context: x", "c"));
+        var context = List.of(new ContextInput("x", "c"));
         var input = new UserInput("question", List.of(new TextAttachment("a.txt", "data"), new PictureAttachment(PNG)));
 
         // THEN — context first, then the text, then the attachments' contents, all in ONE message
@@ -64,9 +64,9 @@ class UserMessageBuilderTest {
                 TextContent.from(block("context", "same body")))));
         var calls = new ArrayList<String>();
         Supplier<List<ContextItem>> supplier = () -> List.of(
-                item(calls, "keyed", "//-- Start context: k", new ContextInput("context: k", "new"), null),
-                item(calls, "unkeyed-known", null, new ContextInput("context", "same body"), null),
-                item(calls, "fresh", null, new ContextInput("context: f", "fresh body"), "f-label"),
+                item(calls, "keyed", "//-- Start context: k", new ContextInput("k", "new"), null),
+                item(calls, "unkeyed-known", null, new ContextInput(null, "same body"), null),
+                item(calls, "fresh", null, new ContextInput("f", "fresh body"), "f-label"),
                 item(calls, "empty", null, null, "never-loaded"));
         var loading = new ArrayList<String>();
         AiMonitor monitor = m -> loading.add(m.message());

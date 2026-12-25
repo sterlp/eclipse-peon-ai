@@ -8,7 +8,7 @@
 
 Eine geteilte Kürzungs-Funktion im Core, damit kein Tool-Ergebnis den Kontext sprengt und keine Ausgabe den
 Speicher — an **einer** Stelle, ohne eigenen Lebenszyklus. **WEIL** ein Agent sich mit einem einzigen
-`shellRunCommand` eine minifizierte Datei mit Megabyte-Umfang in den Kontext geholt hat (us4g, 2026-10-13).
+`shellRunCommand` eine minifizierte Datei mit Megabyte-Umfang in den Kontext geholt hat (2026-10-13).
 
 ## SOLL
 

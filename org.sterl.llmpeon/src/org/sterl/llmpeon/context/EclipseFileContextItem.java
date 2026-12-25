@@ -41,7 +41,7 @@ public class EclipseFileContextItem implements ContextItem {
     public String dedupKey() {
         String key = label();
         if (key == null) return null;
-        return TaggedInput.PREFIX + "context: " + key;
+        return TaggedInput.PREFIX + ContextInput.headFor(key);
     }
 
     @Override
@@ -49,7 +49,7 @@ public class EclipseFileContextItem implements ContextItem {
     public ContextInput render() {
         var file = exists();
         if (file == null) return null;
-        return new ContextInput("context: " + JdtUtil.pathOf(file), FileLines.format(IoUtils.readString(file), 1));
+        return new ContextInput(JdtUtil.pathOf(file), FileLines.format(IoUtils.readString(file), 1));
     }
 
     @Nullable

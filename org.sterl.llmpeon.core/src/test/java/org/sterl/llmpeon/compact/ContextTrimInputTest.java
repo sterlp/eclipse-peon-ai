@@ -7,7 +7,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.model.CompactResult.Stage;
-import org.sterl.llmpeon.queuedmessages.UserMessageQueue;
 import org.sterl.llmpeon.tool.ToolService;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -102,7 +101,7 @@ class ContextTrimInputTest {
                 user(pictureHead("/work/tool.png"), image("CCCC")));
 
         // WHEN
-        var outcome = subject.stage(messages, 5200);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(5200));
 
         // THEN — the latest question is the full one (not the old one), file and placeholders survive
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -129,8 +128,8 @@ class ContextTrimInputTest {
         var kept = file("n.txt", "n-body") + NL + placeholder("/work/a.png") + NL;
 
         // WHEN
-        var one = subject.stage(stage1, 3500);
-        var two = subject.stage(stage2, 5000);
+        var one = subject.stage(stage1, TrimBudget.forTarget(3500));
+        var two = subject.stage(stage2, TrimBudget.forTarget(5000));
 
         // THEN stage 1 — the earlier text is gone, file and placeholder stay
         assertThat(one.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -152,11 +151,10 @@ class ContextTrimInputTest {
     // R-CC-9
     // R-TR-11
     @Test
-    void allThreeMarkersStayStateAndNeverClaimTheLastUserSlot() {
+    void bothMarkersStayStateAndNeverClaimTheLastUserSlot() {
         // GIVEN — per marker: the real question first, a long thinking turn, then a message holding the marker
         var markers = List.of(
                 ToolService.COMPACT_HINT + " (now)",
-                UserMessageQueue.QUEUED_MARKER_PREFIX + "queued text",
                 CompactConstants.REINSERT_MARKER + NL + NL + "OLD SUMMARY");
         for (var marker : markers) {
             var messages = List.<ChatMessage>of(
@@ -165,7 +163,7 @@ class ContextTrimInputTest {
                     user(marker));
 
             // WHEN
-            var outcome = subject.stage(messages, 3500);
+            var outcome = subject.stage(messages, TrimBudget.forTarget(3500));
 
             // THEN — the real question stays the full user turn, the marker text is state and falls out
             assertThat(outcome.stage()).as(marker).isEqualTo(Stage.THINK_AND_USER);
@@ -188,19 +186,20 @@ class ContextTrimInputTest {
                 user("NEW-QUESTION"));
 
         // WHEN — a budget no earlier stage can reach
-        var outcome = subject.stage(messages, 1000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(1000));
 
         // THEN — the per-message cap applies to the file block too; the placeholder is cut with it
-        // (disclosed cap 962 chars per message: 25-char file head line + 937 body chars, 16 chars + 946 thinking chars)
+        // cap = (1000 − 38 disclosure/separator tokens − 6 user tokens)×3/2 = 1434:
+        // 25-char file head + 1409 body chars; 16-char AI/thinking head + 1418 body chars.
         assertThat(outcome.stage()).isEqualTo(Stage.PER_MESSAGE);
         assertThat(outcome.estimateAfter()).isLessThanOrEqualTo(1000);
         assertThat(outcome.contextBlocksDropped()).isEqualTo(1);
         assertThat(outcome.input()).isEqualTo(
-                "//-- Start file: big.txt" + NL + "F".repeat(937) + NL
-                + "AI:" + NL + "a" + NL + "THINK:" + NL + "…$ " + "T".repeat(946) + NL
+                "//-- Start file: big.txt" + NL + "F".repeat(1409) + NL
+                + "AI:" + NL + "a" + NL + "THINK:" + NL + "…$ " + "T".repeat(1418) + NL
                 + "USER:" + NL + "NEW-QUESTION" + NL
                 + "session truncated" + NL
-                + "thinking capped 6000 (front), tool results 6000, per-message cap 962" + NL
+                + "thinking capped 6000 (front), tool results 6000, per-message cap 1434" + NL
                 + "context blocks dropped: 1");
     }
 }

@@ -26,7 +26,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
 class OneTimeOrderSnapshotTest {
-    private static final ContextInput ORDER = new ContextInput("context: Using 🧩: review", "Review task");
+    private static final ContextInput ORDER = new ContextInput("Using 🧩: review", "Review task");
 
     private AiDevAgent simpleAgent() {
         var cm = new StreamMock().buildMock(request -> ChatResponse.builder().aiMessage(AiMessage.from("done")).build());
@@ -117,7 +117,7 @@ class OneTimeOrderSnapshotTest {
     void twoOrdersMergeIntoTheNextTurn() {
         var ref = new AtomicReference<AiDevAgent>();
         var rounds = new AtomicInteger();
-        var second = new ContextInput("context: release", "Release task");
+        var second = new ContextInput("release", "Release task");
         var cm = new StreamMock().buildMock(request -> {
             if (rounds.incrementAndGet() == 1) {
                 ref.get().addOneTimeOrder(ORDER);
@@ -248,7 +248,7 @@ class OneTimeOrderSnapshotTest {
     // context-architecture Turn-Schnappschuss
     @Test
     void toolCompactReseedsOrderBeforeSummaryThenToolPair() {
-        var order = new ContextInput("context: Using 🧩: review", "Review the task");
+        var order = new ContextInput("Using 🧩: review", "Review the task");
         var item = new org.sterl.llmpeon.context.SimpleContextItem("project", "Project context");
         var initial = new AtomicReference<List<dev.langchain4j.data.message.Content>>();
         var rounds = new AtomicInteger();

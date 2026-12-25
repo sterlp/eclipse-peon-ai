@@ -31,7 +31,7 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * The window between a turn's last empty {@code pollNext()} and its release of the working flag. An
  * input arriving there is taken by nobody: the running turn has stopped polling, and the newcomer
  * cannot claim the slot either, because the flag is still held. With one {@code done} per turn
- * (aifactory {@code ProjectRuntime#submit}) it waits for an answer <em>and</em> for the end-of-turn
+ * a host waits for an answer <em>and</em> for the end-of-turn
  * event that only a later, unrelated send would ever bring.
  */
 class AbstractAgentQueueReleaseRaceTest {

@@ -53,6 +53,7 @@ public class CodegraphContextItemTest {
     @Test
     public void dedupKey_isBlockStartLine_anyChangeNewKey() {
         var a = item(state(Kind.CONNECTED, "INSTR"));
+        assertEquals("context: codegraph cg-proj #5h" + Integer.toHexString("INSTR".hashCode()), a.render().head());
         var b = item(state(Kind.CONNECTED, "INSTR"));
         assertEquals("same state → same key", a.dedupKey(), b.dedupKey());
         assertEquals("key is the exact block start line",

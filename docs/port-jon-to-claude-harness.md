@@ -81,12 +81,12 @@ eigene Memory. Grund: sie wird mit git versioniert und mit den Docs committet �
 Session-Stand unter Versionskontrolle.
 
 Die Docs-Ablage kann zusätzlich als **Blume-HTML-Site** gebaut und exportiert werden. Das ist im
-mapa-manager-Projekt real aufgesetzt — **maßgeblich ist dessen echte Config, nicht Annahmen.**
+einem Referenzprojekt real aufgesetzt — **maßgeblich ist dessen echte Config, nicht Annahmen.**
 Beispiel `docs-site/blume.config.ts` (Blume-Projekt liegt als Geschwister neben der Docs-Ablage):
 
 ```ts
 export default defineConfig({
-  title: "MaPa Docs",
+  title: "Project Docs",
   content: {
     root: "../docs",          // die Docs-Ablage
     exclude: ["memory.md"],   // memory.md wird NICHT publiziert
@@ -109,7 +109,7 @@ Daraus die zwei Fakten, die den Port betreffen:
 
 Weitere Blume-Konventionen für publizierte Docs (aus den Blume-Referenzdocs des Projekts, nicht erfunden):
 der Seitentitel kommt aus dem Frontmatter `title:` (eigenen H1 im Content vermeiden), und Mermaid ist im
-mapa-Setup über eine eigene Komponente gelöst (`docs-site/components.ts` registriert `MermaidMd`) — also
+Referenz-Setup über eine eigene Komponente gelöst (`docs-site/components.ts` registriert `MermaidMd`) — also
 projekt-spezifisch, nicht als „nur in `.mdx`"-Pauschalregel annehmen.
 
 ## Nacht-Zyklus: Scaffold leitet Agenten/Skills ab

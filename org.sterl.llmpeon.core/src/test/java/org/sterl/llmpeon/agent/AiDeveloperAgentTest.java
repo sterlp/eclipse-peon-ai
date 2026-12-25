@@ -271,7 +271,7 @@ public class AiDeveloperAgentTest {
     void test_inLoopCompact_systemMessageIsRebuilt() {
         // GIVEN — a ContextItem whose render() returns a version counter (SOLL R-ST4)
         var version = new AtomicInteger(0);
-        subject.setStaticContext(List.of(() -> new ContextInput("context", "CTX-VERSION-" + version.incrementAndGet())));
+        subject.setStaticContext(List.of(() -> new ContextInput(null, "CTX-VERSION-" + version.incrementAndGet())));
         for (int i = 0; i < 5; i++) {
             subject.addMessage(UserMessage.from("Foo " + i));
             subject.addMessage(AiMessage.from("Bar " + i));
@@ -326,7 +326,7 @@ public class AiDeveloperAgentTest {
                     public String dedupKey() { return TaggedInput.PREFIX + "context: foo/path/bar.txt"; }
                     @Override
                     public ContextInput render() {
-                        return new ContextInput("context: foo/path/bar.txt", "some nice file text");
+                        return new ContextInput("foo/path/bar.txt", "some nice file text");
                     }
                 },
                 new ContextItem() {

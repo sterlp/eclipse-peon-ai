@@ -149,7 +149,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     @Override
     public String dedupKey() {
         if (entries.isEmpty()) return null;
-        return TaggedInput.PREFIX + "workspace-memory#" + Integer.toHexString(entries.hashCode());
+        return TaggedInput.PREFIX + ContextInput.headFor("workspace-memory#" + Integer.toHexString(entries.hashCode()));
     }
 
     @Override

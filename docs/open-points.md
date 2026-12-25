@@ -3,6 +3,12 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)
+
+- ❓ **Eigenes Feature nach den [Lanes](../org.sterl.llmpeon.core/docs/lanes.md):** startet ein Turn, während eine
+  andere Lane auf demselben Projekt arbeitet, zeigt der Tab „#2 arbeitet auch an <Projekt>". Keine Sperre
+  (Paul 2026-12-24). Spezifizieren, wenn Lanes gebaut sind.
+
 ## 2026-12-19 — Frage-Widget auf gleicher Basis wie die Chat-Eingabe (Jon)
 
 - ⏳ **Kein Mikrofon im Frage-Widget.** Gleiche Basis ja, aber das Mikrofon würde Auftragstext statt

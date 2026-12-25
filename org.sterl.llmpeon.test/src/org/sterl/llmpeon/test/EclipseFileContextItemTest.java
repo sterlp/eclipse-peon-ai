@@ -29,6 +29,9 @@ public class EclipseFileContextItemTest extends AbstractIntegrationTest {
         // THEN — dedup key is the block's exact start line
         assertEquals(TaggedInput.PREFIX + "context: " + workspacePath, item.dedupKey());
         assertEquals(workspacePath, item.label());
+        assertEquals("context: " + workspacePath, item.render().head());
+        assertEquals(TaggedInput.PREFIX + item.render().head(), item.dedupKey());
+        assertEquals("context: env", new org.sterl.llmpeon.context.StaticContextItem().render().head());
         // AND — the render body is the line-numbered content
         assertEquals(FileLines.format("memory content"), item.render().body());
     }

@@ -5,6 +5,27 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **Compact keeps every block that does not come back on its own** (R-TR-3, R-TR-9): only context blocks
+  (`context: …` — AGENTS.md, memory, environment, codegraph, open file) are dropped before the compact; a queued
+  message that arrived during the handover round, web/MCP results and other harness blocks stay and are summarised.
+  Note: a chat history from an older version is summarised once in full on its first compact, and environment,
+  memory and codegraph context may stand in it twice until then. ([docs](org.sterl.llmpeon.core/docs/tagged-results.md))
+- **A short handover retries a transient API error** like every other model call of the turn, instead of ending
+  the turn and losing the tool round. ([docs](org.sterl.llmpeon.core/docs/compact.md))
+- **The compressor always sees your latest message in full** (R-CIB-7), also when it came from the queue — a course
+  correction no longer gets lost in the summary. ([docs](org.sterl.llmpeon.core/docs/compact-input-budget.md))
+- **The compressor input leaves room for the answer** (R-CIB-8): it is trimmed to the budget minus 6,000 tokens
+  (half the budget below 12,000). ([docs](org.sterl.llmpeon.core/docs/compact-input-budget.md))
+
+### Changed
+
+- **Lane messages live in the core** (`lanesList` / `lanesSend`, R-LANE-3) — used by the AI Factory today, ready
+  for multiple chats in the plugin. ([docs](org.sterl.llmpeon.core/docs/lanes.md))
+
 ## [2.20.5] - 23.12.2026
 
 ### Changed

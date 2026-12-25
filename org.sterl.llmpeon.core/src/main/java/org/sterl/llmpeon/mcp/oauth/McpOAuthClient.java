@@ -44,7 +44,7 @@ public final class McpOAuthClient implements AutoCloseable {
         try {
             return send(HttpRequest.newBuilder(allowed(url)).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(Map.of(
-                            "redirect_uris", java.util.List.of(redirect), "client_name", "AI Factory",
+                            "redirect_uris", java.util.List.of(redirect), "client_name", "Peon AI",
                             "token_endpoint_auth_method", "none", "grant_types", java.util.List.of("authorization_code", "refresh_token"),
                             "response_types", java.util.List.of("code"))))));
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {

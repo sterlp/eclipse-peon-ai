@@ -9,7 +9,7 @@ idPrefix: TR
 
 > **Status:** ✅ done (2026-10-18, Branch `story/night-5-2026-10-16`,
 > Review CONCERNS ohne Blocker + Nacharbeit); Typmodell v2 R-TR-10…12 ✅ (2026-11-12, Branch
-> `web-factory-5`). **Code:** `agent/model` (`Input`, `UserInput`, `TaggedInput` + Untertypen),
+> `web-factory-5`); R-TR-3/9 Neufassung ✅ 2026-12-24 (nur `context` fliegt raus). **Code:** `agent/model` (`Input`, `UserInput`, `TaggedInput` + Untertypen),
 > `shared/ChatMessageUtil` (einziger Renderer, uncappt), `context/ContextItem`, `compact/ContextTrimComponent`.
 > **Verwandt:** [context-message-concept.md](context-message-concept.md) · [compact.md](compact.md) ·
 > [icons.md](../../org.sterl.llmpeon/docs/icons.md) · [async-agents.md](async-agents.md)
@@ -22,8 +22,8 @@ Ein Tag im Text macht den Absender sichtbar, ohne die langchain4j-Message-Typen 
 er wird gleichzeitig zum **einzigen** Klassifikationsschlüssel: der Compact filtert und priorisiert
 darüber, statt über `instanceof`.
 
-Nebennutzen: ein reiner Block ist auf den ersten Blick erkennbar und kann vor dem Compact-Input
-komplett entfallen (R-TR-9) — kein head-Matching, keine Inhalts-Deduplizierung nötig.
+Nebennutzen: ein ContextItem ist am Kopf `context: ` erkennbar und kann vor dem Compact-Input
+komplett entfallen (R-TR-9) — keine Inhalts-Deduplizierung nötig.
 
 ## Format
 
@@ -69,8 +69,8 @@ THEN stehen `//-- Start <head>` und `//-- End <head>` **immer** — kein Trim, k
 GIVEN ein Message-Text
 WHEN seine erste Zeile mit `TaggedInput.PREFIX` beginnt **und** seine letzte Zeile mit
      `TaggedInput.SUFFIX`
-THEN ist er ein **reiner** getaggter Block: er bekommt **keinen** zusätzlichen `USER:`/`AI:`-Header
-     und wird vor dem Compact-Input entfernt (R-TR-9).
+THEN ist er ein **reiner** getaggter Block: er bekommt **keinen** zusätzlichen `USER:`/`AI:`-Header;
+     ist er ein ContextItem, wird er vor dem Compact-Input entfernt (R-TR-9).
 
 GIVEN ein Message-Text, der nur *enthält* (z. B. Tool-Result: Absenderzeile + eingebetteter Block)
 WHEN er gerendert oder compactiert wird
@@ -81,12 +81,17 @@ THEN gilt er **nicht** als reiner Block — er bleibt vollständig im Input. Gen
 Die Prüfung ist **zeilenweise** (`startsWith` je Zeile), nicht `endsWith` über den ganzen Text —
 `//-- End <head>` trägt den `head` (R-TR-1).
 
-### R-TR-3 — Jedes `ContextItem` rendert ein `TaggedInput` ✅ (2026-10-18, I2)
+### R-TR-3 — Jedes `ContextItem` rendert ein `TaggedInput` mit Kopf `context: ` ✅ (Kopf-Präfix Paul 2026-12-24)
 
 GIVEN der Turn-Kontext wird gebaut
 WHEN ein `ContextItem` Inhalt liefert
-THEN liefert es ein `TaggedInput` (`ContextInput`) mit `head` = Item-Name; `ContextItem.render()` ist für **alle**
+THEN liefert es ein `TaggedInput` (`ContextInput`) mit `head` = `context: <Item-Name>` (ohne Namen: `context`); `ContextItem.render()` ist für **alle**
      Implementierungen gleich. `null` = das Item hat in diesem Turn nichts beizutragen.
+
+Das Präfix `context: ` setzt der Typ `ContextInput` selbst — ein ContextItem kann keinen anderen Kopf
+bauen. **WEIL** der Compact genau an diesem Präfix erkennt, was frisch wiederkommt (R-TR-9); ein Kopf
+wie `env`, `codegraph:` oder `workspace-memory#` wäre sonst entweder nicht als ContextItem erkennbar
+oder ein anderer Block würde mit entfernt.
 
 ### R-TR-4 — Codegraph rendert nur im CONNECTED-Zustand ✅ (2026-10-18, I2)
 
@@ -144,20 +149,35 @@ WHEN `ChatMessageUtil` ihn rendert
 THEN wird **nichts** gekürzt (kein `toolMessageSize`, kein `thinkCapChars`, kein `maxSize`).
      Kürzen ist alleinige Aufgabe des Compact (Stufen + Disclosure am Ende, R-CIB).
 
-### R-TR-9 — Reine Context-Blöcke fliegen vor dem Compact raus ✅ (2026-10-18, I3)
+### R-TR-9 — Nur ContextItems fliegen vor dem Compact raus ✅ (Neufassung Paul 2026-12-24)
 
-GIVEN eine Message, deren Text ein reiner getaggter Block ist (R-TR-2) — also ein `ContextItem`
-     (Memory-Snapshot, Datei-Kontext, Projekt-/Codegraph-Info), das als **eigenes** `TextContent`
-     angehängt wurde
-WHEN der Compact-Input gebaut wird
-THEN fällt dieser Block **vollständig** weg (nicht kürzen, nicht priorisieren, nicht kollabieren) —
-     nach dem Compact hängt der Turn-Kontext die Items ohnehin frisch an.
-     Die Zahl der entfernten Blöcke wird **genannt** (kein hidden filter).
+Ein reiner Block (R-TR-2), dessen Kopf `context` lautet oder mit `context: ` beginnt (R-TR-3), fällt vor dem Compact-Input
+**vollständig** weg (nicht kürzen, nicht priorisieren, nicht kollabieren) — der Turn-Kontext hängt ihn
+danach frisch an. Die Zahl der entfernten Blöcke wird **genannt** (kein hidden filter).
 
-Kein Keep-first/Rewrite nötig: „reiner Block" ist das Kriterium, `head` ist nur die Absenderzeile —
-mit **einer** Ausnahme: ein Nutzer-Anhang (`head` beginnt mit `file: `) bleibt, er kommt nach dem Compact
-nicht wieder ([R-TR-12](tagged-results.md)). Ein an ein Tool-Result **angehängter** Block ist kein reiner
-Block und bleibt (R-TR-2).
+Jeder andere Block bleibt und wird zusammengefasst wie Nutzer-Text: Nutzer-Anhang `file:` (R-TR-12),
+Queue-Nachricht `queued_user_message`, Web-/MCP-Ergebnis und jeder künftige Harness-Block. Einzige
+weitere Ausnahme: der Bild-Kopf `picture:` geht samt Bild im Platzhalter auf (R-RP-4) und fällt wie bisher
+weg (gezählt) — der Platzhalter nennt den Pfad schon. **WEIL** nur ContextItems frisch wiederkommen —
+alles andere wäre nach dem Compact verloren (gemessen 2026-12-24: eine Queue-Nachricht, die während der
+Handover-Runde ankam, stand als reiner Block im Verlauf und wäre beim nächsten Compact ungelesen
+verschwunden). Ein an ein Tool-Result **angehängter** Block ist kein reiner Block und bleibt (R-TR-2).
+In den Kürzungsstufen ([R-CIB-4](compact-input-budget.md)) zählt ein solcher Block wie Nutzer-Text.
+Auch One-Time-Orders (Skill/Command) sind ContextInputs und fallen weg, wie in
+[context-architecture.md](context-architecture.md) beschrieben.
+
+#### UC-TR-1: Der Compact entfernt nur ContextItems
+
+```gherkin
+Given das Gedächtnis hält den reinen Block "context: memory"
+  And den reinen Block "queued_user_message" mit dem Text "bitte auch die Tests"
+  And den reinen Block "file: notes.txt"
+When der Compact-Input gebaut wird
+Then ist der Block "context: memory" entfernt
+  And der Compact-Input enthält "bitte auch die Tests"
+  And der Compact-Input enthält den Block "file: notes.txt"
+  And der Compact-Input nennt "context blocks dropped: 1"
+```
 
 ## Typmodell v2 (Paul 2026-11-12) — alles im Package `agent/model`
 
