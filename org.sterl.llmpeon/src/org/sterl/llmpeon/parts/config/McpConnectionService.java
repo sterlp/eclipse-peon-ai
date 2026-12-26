@@ -1,27 +1,28 @@
 package org.sterl.llmpeon.parts.config;
 
 import java.time.Clock;
-import java.util.Set;
-import java.util.HashSet;
-import java.util.concurrent.ConcurrentHashMap;
-import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.core.runtime.MultiStatus;
-import org.eclipse.swt.program.Program;
-import org.sterl.llmpeon.mcp.oauth.InMemoryMcpTokenStore;
-import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
-import org.sterl.llmpeon.mcp.oauth.McpToken;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
-
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.MultiStatus;
+import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.swt.program.Program;
 import org.sterl.llmpeon.mcp.CodegraphServerFactory;
 import org.sterl.llmpeon.mcp.McpServerConfig;
 import org.sterl.llmpeon.mcp.McpService;
+import org.sterl.llmpeon.mcp.oauth.InMemoryMcpTokenStore;
+import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
+import org.sterl.llmpeon.mcp.oauth.McpToken;
 import org.sterl.llmpeon.mcp.oauth.OAuthProbe;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.tool.ToolService;
@@ -31,87 +32,187 @@ public class McpConnectionService {
     private final Consumer<Boolean> onStateChange;
     private final Map<String, ServerState> servers = new ConcurrentHashMap<>();
     private volatile McpApplied lastApplied;
-    private long generation;
-    private final ThreadLocal<ServerState> loginState = new ThreadLocal<>();
+    private volatile long generation;
+    private volatile long refreshGeneration;
+    private final ThreadLocal<Long> connectGeneration = new ThreadLocal<>();
+    private final ThreadLocal<Long> transitionDisconnect = new ThreadLocal<>();
+    private final ThreadLocal<LoginContext> loginState = new ThreadLocal<>();
     private final ThreadLocal<Boolean> ownSave = new ThreadLocal<>();
+    private final ReentrantLock registryLock = new ReentrantLock();
+    private final Map<ToolService, Map<String, McpService>> registryAdoptions = new IdentityHashMap<>();
     private final Set<String> asked = new HashSet<>();
     private LoginPrompter prompter = (name, answer) -> answer.accept(false);
     private final Job refresh = Job.create("Refreshing MCP logins", monitor -> {
-        refreshTokens();
-        if (!monitor.isCanceled()) scheduleRefresh();
+        long expectedGeneration = refreshGeneration;
+        refreshTokens(expectedGeneration);
+        if (!monitor.isCanceled() && isGenerationCurrent(expectedGeneration)) scheduleRefresh(expectedGeneration);
     });
 
     public synchronized void setLoginPrompter(LoginPrompter prompter) { this.prompter = prompter; }
+
     public synchronized boolean loginRequired(String name) {
         var state = servers.get(name);
         return state != null && state.loginRequired;
     }
+
     protected void performLogin(String name) throws Exception {
-        var owner = loginState.get();
-        var job = new McpLoginJob(owner.logins, url -> {
+        var context = loginState.get();
+        if (context == null) return;
+        var job = new McpLoginJob(context.state.logins, url -> {
             if (!Program.launch(url)) throw new IllegalStateException("Cannot open login browser");
         });
+        boolean current;
         synchronized (this) {
-            if (servers.get(name) != owner) { job.close(); return; }
-            owner.loginJob = job;
+            current = isCurrentLocked(context);
+            if (current) {
+                context.job = job;
+                context.state.loginJob = job;
+            }
+        }
+        if (!current) {
+            job.close();
+            return;
         }
         try (job) { job.login(name); }
     }
-    protected java.util.List<String> refreshDue() {
-        return servers.values().stream().flatMap(s -> s.logins.refreshDue().stream()).toList();
+
+    protected List<String> refreshDue() {
+        List<ServerState> snapshot;
+        synchronized (this) { snapshot = List.copyOf(servers.values()); }
+        return snapshot.stream().flatMap(s -> s.logins.refreshDue().stream()).toList();
     }
+
     protected void saveToken(String name, McpToken token) {
-        loginState.get().tokens.save(name, token, "saved");
+        var context = loginState.get();
+        if (context == null) return;
+        synchronized (this) {
+            if (context.state.loginContext == context && isCurrentLocked(context)) {
+                context.state.tokens.save(name, token, "saved");
+            }
+        }
     }
+
     protected void scheduleLogin(Runnable task) { Job.create("MCP browser login", monitor -> { task.run(); }).schedule(); }
-    private void scheduleRefresh() { refresh.schedule(30000); }
+
+    private void scheduleRefresh(long expectedGeneration) {
+        synchronized (this) {
+            if (generation != expectedGeneration) return;
+            refreshGeneration = expectedGeneration;
+        }
+        refresh.schedule(30000);
+    }
+
     public void refreshTokens() {
-        for (String name : refreshDue()) {
+        long expectedGeneration;
+        synchronized (this) { expectedGeneration = generation; }
+        refreshTokens(expectedGeneration);
+    }
+
+    private void refreshTokens(long expectedGeneration) {
+        if (!isGenerationCurrent(expectedGeneration)) return;
+        List<String> names = refreshDue();
+        if (!isGenerationCurrent(expectedGeneration)) return;
+        for (String name : names) {
             ServerState state;
+            McpApplied applied;
             synchronized (this) {
+                if (generation != expectedGeneration) return;
+                applied = lastApplied;
+                if (!isCurrentLocked(applied, expectedGeneration)) return;
                 state = servers.get(name);
-                if (state == null) continue;
+                if (state == null || !applied.servers().contains(state.config)) continue;
                 state.error = null;
             }
+            if (!isCurrent(state, expectedGeneration, applied)) continue;
             detach(name, state);
-            connectServer(state);
-            notifyConnectionState();
+            if (!isCurrent(state, expectedGeneration, applied)) continue;
+            connectServer(state, expectedGeneration, applied);
+            if (isCurrent(state, expectedGeneration, applied)) notifyConnectionState();
         }
     }
+
     public void login(String name) {
         ServerState state;
+        long expectedGeneration;
+        McpApplied applied;
         synchronized (this) {
+            expectedGeneration = generation;
+            applied = lastApplied;
+            if (!isCurrentLocked(applied, expectedGeneration)) return;
             state = servers.get(name);
-            if (state == null || state.waiting) return;
-            state.waiting = true;
+            if (state == null) return;
         }
+        login(state, expectedGeneration, applied);
+    }
+
+    private void login(ServerState state, long expectedGeneration, McpApplied applied) {
+        var context = new LoginContext(state, expectedGeneration, applied);
+        synchronized (this) {
+            if (!isCurrentLocked(state, expectedGeneration, applied) || state.waitingGeneration == expectedGeneration) return;
+            state.waitingGeneration = expectedGeneration;
+            state.loginContext = context;
+            state.tokens.delete(state.config.name());
+        }
+        if (!isCurrent(state, expectedGeneration, applied)) return;
         notifyConnectionState();
-        scheduleLogin(() -> {
-            try {
-                loginState.set(state);
-                performLogin(name);
-                synchronized (this) {
-                    if (servers.get(name) != state) { state.tokens.delete(name); return; }
-                    state.error = null;
-                    state.loginRequired = false;
+        if (!isCurrent(state, expectedGeneration, applied)) return;
+        scheduleLogin(() -> runLogin(context));
+    }
+
+    private void runLogin(LoginContext context) {
+        loginState.set(context);
+        try {
+            if (!isCurrent(context)) {
+                discardLogin(context);
+                return;
+            }
+            performLogin(context.state.config.name());
+            if (!isCurrent(context)) {
+                discardLogin(context);
+                return;
+            }
+            synchronized (this) {
+                if (isCurrentLocked(context)) {
+                    context.state.error = null;
+                    context.state.loginRequired = false;
                 }
-                connectServer(state);
-                scheduleRefresh();
-            } catch (Exception failure) {
-                String error;
-                synchronized (this) {
-                    state.error = "MCP server '" + name + "' failed to login: OAuth2 login did not complete";
-                    error = state.error;
-                }
+            }
+            if (!isCurrent(context)) {
+                discardLogin(context);
+                return;
+            }
+            connectServer(context.state, context.generation, context.applied);
+            if (isCurrent(context)) scheduleRefresh(context.generation);
+        } catch (Exception failure) {
+            if (!isCurrent(context)) {
+                discardLogin(context);
+                return;
+            }
+            String error = "MCP server '" + context.state.config.name()
+                    + "' failed to login: OAuth2 login did not complete";
+            synchronized (this) {
+                if (isCurrentLocked(context)) context.state.error = error;
+            }
+            if (isCurrent(context)) {
                 Platform.getLog(McpConnectionService.class).log(
                         new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, error));
-            } finally {
-                loginState.remove();
-                synchronized (this) { state.waiting = false; }
-                notifyConnectionState();
             }
-        });
+        } finally {
+            loginState.remove();
+            synchronized (this) {
+                if (context.state.waitingGeneration == context.generation) context.state.waitingGeneration = -1;
+            }
+            if (isCurrent(context)) notifyConnectionState();
+        }
     }
+
+    private void discardLogin(LoginContext context) {
+        synchronized (this) {
+            if (context.state.loginContext == context) context.state.tokens.delete(context.state.config.name());
+        }
+        if (context.job != null) context.job.close();
+    }
+
     private boolean notifyConnectionState() {
         boolean connected;
         synchronized (this) {
@@ -134,19 +235,35 @@ public class McpConnectionService {
             return emptyIntentOn() ? new McpApplied(servers, false) : this;
         }
     }
+
     private static class ServerState {
         final McpServerConfig config;
         volatile McpService service;
         volatile McpLoginJob loginJob;
         volatile String error;
         volatile boolean loginRequired;
-        volatile boolean waiting;
-        boolean connecting;
+        volatile long connectingGeneration = -1;
+        volatile long waitingGeneration = -1;
+        volatile LoginContext loginContext;
         final InMemoryMcpTokenStore tokens = new InMemoryMcpTokenStore();
         final McpOAuthLogins logins;
+
         ServerState(McpServerConfig config) {
             this.config = config;
             logins = new McpOAuthLogins(name -> config, tokens, Clock.systemUTC());
+        }
+    }
+
+    private static final class LoginContext {
+        final ServerState state;
+        final long generation;
+        final McpApplied applied;
+        volatile McpLoginJob job;
+
+        LoginContext(ServerState state, long generation, McpApplied applied) {
+            this.state = state;
+            this.generation = generation;
+            this.applied = applied;
         }
     }
 
@@ -167,9 +284,7 @@ public class McpConnectionService {
     }
 
     private void persistRawIntent(boolean enabled) {
-        if (McpPreferenceInitializer.isMcpEnabled() != enabled) {
-            setMcpEnabledPreference(enabled);
-        }
+        if (McpPreferenceInitializer.isMcpEnabled() != enabled) setMcpEnabledPreference(enabled);
     }
 
     protected void setMcpEnabledPreference(boolean enabled) {
@@ -191,14 +306,18 @@ public class McpConnectionService {
         var stored = desiredState();
         boolean persistOff = stored.emptyIntentOn();
         var desired = stored.normalized();
+        long appliedGeneration;
         synchronized (this) {
             if (desired.equals(lastApplied) && !persistOff) return;
             resetChangedServers(lastApplied, desired);
             lastApplied = desired;
-            generation++;
+            appliedGeneration = ++generation;
         }
         if (persistOff) persistRawIntent(false);
-        applyState(desired);
+        synchronized (this) {
+            if (generation != appliedGeneration) return;
+        }
+        applyState(desired, appliedGeneration);
     }
 
     private void resetChangedServers(McpApplied previous, McpApplied desired) {
@@ -206,9 +325,7 @@ public class McpConnectionService {
             var configured = desired.servers().stream()
                     .filter(c -> c.name().equals(state.config.name()))
                     .findFirst().orElse(null);
-            if (configured == null || !configured.equals(state.config)) {
-                resetServerState(state);
-            }
+            if (configured == null || !configured.equals(state.config)) resetServerState(state);
         }
         if (previous == null) return;
         for (var old : previous.servers()) {
@@ -229,10 +346,9 @@ public class McpConnectionService {
     }
 
     public void toggle(boolean enabled) {
-        McpApplied desired;
+        var desired = desiredState(enabled).normalized();
         long toggleGeneration;
         synchronized (this) {
-            desired = desiredState(enabled).normalized();
             lastApplied = desired;
             toggleGeneration = ++generation;
         }
@@ -240,100 +356,164 @@ public class McpConnectionService {
         synchronized (this) {
             if (generation != toggleGeneration) return;
         }
-        applyState(desired);
+        applyState(desired, toggleGeneration);
     }
 
     public void mcpPreferencesSaved() {
         var stored = desiredState();
         boolean persistOff = stored.emptyIntentOn();
         var desired = stored.normalized();
+        long savedGeneration;
         synchronized (this) {
             resetChangedServers(lastApplied, desired);
             lastApplied = desired;
-            generation++;
+            savedGeneration = ++generation;
             servers.values().forEach(state -> {
                 if (state.service == null) {
                     asked.remove(state.config.name());
                     state.error = null;
                     state.loginRequired = false;
-                    state.waiting = false;
+                    state.waitingGeneration = -1;
                 }
             });
         }
         if (persistOff) persistRawIntent(false);
-        applyState(desired);
+        synchronized (this) {
+            if (generation != savedGeneration) return;
+        }
+        applyState(desired, savedGeneration);
     }
 
-    private void applyState(McpApplied desired) {
-        if (desired.enabled()) connect();
-        else disconnect();
+    private void applyState(McpApplied desired, long expectedGeneration) {
+        if (!desired.enabled()) {
+            disconnectForTransition(expectedGeneration);
+            return;
+        }
+        List<ServerState> removed;
+        synchronized (this) {
+            if (generation != expectedGeneration || !desired.equals(lastApplied)) return;
+            removed = new ArrayList<>();
+            for (var entry : new ArrayList<>(servers.entrySet())) {
+                var state = entry.getValue();
+                boolean configured = desired.servers().stream()
+                        .anyMatch(c -> c.name().equals(state.config.name()) && c.equals(state.config));
+                if (!configured && servers.remove(entry.getKey(), state)) removed.add(state);
+            }
+        }
+        for (var state : removed) detach(state.config.name(), state);
+        synchronized (this) {
+            if (generation != expectedGeneration || !desired.equals(lastApplied)) return;
+        }
+        connect();
     }
 
     public IStatus connectServers() {
+        Long expectedGeneration = connectGeneration.get();
+        if (expectedGeneration == null) {
+            synchronized (this) { expectedGeneration = generation; }
+        }
+        return connectServers(expectedGeneration);
+    }
+
+    private IStatus connectServers(long expectedGeneration) {
         var stored = desiredState();
-        if (stored.enabled()) {
-            synchronized (this) { lastApplied = stored; }
-        }
-        var configured = stored.servers().stream()
-                .filter(s -> !CodegraphServerFactory.NAME.equals(s.name())).toList();
-        var removed = new ArrayList<ServerState>();
+        McpApplied applied;
         synchronized (this) {
-            for (String name : new ArrayList<>(servers.keySet())) {
-                var current = servers.get(name);
-                if (configured.stream().noneMatch(current.config::equals)) {
-                    servers.remove(name);
-                    removed.add(current);
-                }
+            if (generation != expectedGeneration) return skipped();
+            applied = lastApplied;
+            if (applied == null && stored.enabled()) {
+                lastApplied = stored;
+                applied = stored;
             }
+            if (!stored.enabled() || applied == null || !applied.enabled() || !stored.equals(applied)) return skipped();
         }
-        for (var current : removed) detach(current.config.name(), current);
+        return connectServers(expectedGeneration, applied);
+    }
+
+    private IStatus connectServers(long expectedGeneration, McpApplied applied) {
+        var configured = applied.servers().stream()
+                .filter(s -> !CodegraphServerFactory.NAME.equals(s.name())).toList();
         var problems = new ArrayList<IStatus>();
         for (var config : configured) {
             ServerState state;
             synchronized (this) {
-                if (!McpPreferenceInitializer.loadServers().contains(config)) continue;
-                state = servers.computeIfAbsent(config.name(), ignored -> new ServerState(config));
+                if (!isCurrentLocked(applied, expectedGeneration)) return skipped();
+                state = servers.get(config.name());
+                if (state == null) {
+                    state = new ServerState(config);
+                    servers.put(config.name(), state);
+                } else if (!state.config.equals(config)) {
+                    return skipped();
+                }
             }
             if (state.service != null) continue;
-            if (state.error == null) connectServer(state);
-            if (state.error != null) problems.add(new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
+            if (state.error == null) connectServer(state, expectedGeneration, applied);
+            if (!isCurrent(state, expectedGeneration, applied)) return skipped();
+            if (state.error != null) {
+                problems.add(new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
+            }
         }
-        boolean connected = notifyConnectionState();
-        for (var state : servers.values()) {
+        if (!isCurrent(applied, expectedGeneration)) return skipped();
+        notifyConnectionState();
+        if (!isCurrent(applied, expectedGeneration)) return skipped();
+
+        List<ServerState> states;
+        synchronized (this) { states = List.copyOf(servers.values()); }
+        for (var state : states) {
             boolean prompt;
+            LoginPrompter currentPrompter;
             synchronized (this) {
-                prompt = servers.get(state.config.name()) == state && state.loginRequired && asked.add(state.config.name());
-                if (prompt) state.waiting = true;
+                if (!isCurrentLocked(state, expectedGeneration, applied)) return skipped();
+                prompt = state.loginRequired && asked.add(state.config.name());
+                if (prompt) state.waitingGeneration = expectedGeneration;
+                currentPrompter = prompter;
             }
-            if (prompt) {
-                notifyConnectionState();
-                prompter.ask(state.config.name(), accepted -> {
-                    synchronized (this) {
-                        if (servers.get(state.config.name()) != state) return;
-                        state.waiting = false;
-                    }
-                    if (!accepted) notifyConnectionState();
-                    if (accepted) login(state.config.name());
-                });
-            }
+            if (!prompt) continue;
+            if (!isCurrent(state, expectedGeneration, applied)) return skipped();
+            notifyConnectionState();
+            if (!isCurrent(state, expectedGeneration, applied)) return skipped();
+            currentPrompter.ask(state.config.name(), accepted -> {
+                if (!isCurrent(state, expectedGeneration, applied)) return;
+                synchronized (this) {
+                    if (!isCurrentLocked(state, expectedGeneration, applied)) return;
+                    if (state.waitingGeneration == expectedGeneration) state.waitingGeneration = -1;
+                }
+                if (!accepted) {
+                    if (isCurrent(state, expectedGeneration, applied)) notifyConnectionState();
+                } else {
+                    login(state, expectedGeneration, applied);
+                }
+            });
         }
+        if (!isCurrent(applied, expectedGeneration)) return skipped();
         if (!problems.isEmpty()) return new MultiStatus(
                 PeonConstants.PLUGIN_ID, 0, problems.toArray(IStatus[]::new),
                 String.join("; ", problems.stream().map(IStatus::getMessage).toList()), null);
-        return PeonConstants.okStatus(connected ? "MCP connected to "
-                + servers.values().stream().filter(s -> s.service != null).count() + " server(s)"
+        int connectedCount;
+        synchronized (this) {
+            connectedCount = (int) servers.values().stream().filter(s -> s.service != null).count();
+        }
+        return PeonConstants.okStatus(connectedCount > 0
+                ? "MCP connected to " + connectedCount + " server(s)"
                 : "MCP disconnected (no servers configured)");
+    }
+
+    private IStatus skipped() {
+        return PeonConstants.okStatus("connect skipped");
     }
 
     protected String diagnose(McpServerConfig config) { return new OAuthProbe().diagnose(config); }
 
-    private void connectServer(ServerState state) {
+    private void connectServer(ServerState state, long expectedGeneration, McpApplied applied) {
         synchronized (this) {
-            if (servers.get(state.config.name()) != state || state.connecting || state.service != null) return;
-            state.connecting = true;
+            if (!isCurrentLocked(state, expectedGeneration, applied)
+                    || state.connectingGeneration == expectedGeneration || state.service != null) return;
+            state.connectingGeneration = expectedGeneration;
         }
         McpService service = null;
+        boolean adoptedToState = false;
         try {
+            if (!isCurrent(state, expectedGeneration, applied)) return;
             var config = state.config;
             var token = state.tokens.find(config.name()).orElse(null);
             if (token != null && token.accessToken() != null) {
@@ -342,45 +522,168 @@ public class McpConnectionService {
                 config = new McpServerConfig(config.name(), config.type(), config.url(), "", config.protocolVersion(),
                         config.command(), config.args(), config.envVars(), config.workingDirectory(), headers);
             }
+            if (!isCurrent(state, expectedGeneration, applied)) return;
             service = createMcpService(List.of(config));
+            if (!isCurrent(state, expectedGeneration, applied)) {
+                closeService(service);
+                return;
+            }
             service.connect();
-            boolean current;
+            if (!isCurrent(state, expectedGeneration, applied)) {
+                closeService(service);
+                return;
+            }
             synchronized (this) {
-                current = servers.get(state.config.name()) == state
-                        && McpPreferenceInitializer.loadServers().contains(state.config);
-                if (current) {
-                    for (var registry : toolServices) registry.adoptMcpGroup("mcp-" + state.config.name(), service);
+                if (isCurrentLocked(state, expectedGeneration, applied)) {
                     state.service = service;
+                    adoptedToState = true;
                 }
             }
-            if (!current) service.disconnect();
+            if (!adoptedToState) {
+                closeService(service);
+                return;
+            }
+            if (!adoptService(state, service, expectedGeneration, applied)) {
+                boolean close;
+                synchronized (this) {
+                    close = state.service == service;
+                    if (close) state.service = null;
+                }
+                if (close) closeService(service);
+                return;
+            }
         } catch (Exception failure) {
             if (service != null) {
-                try { service.disconnect(); } catch (Exception ignored) {}
+                boolean close;
+                synchronized (this) {
+                    if (state.service == service) {
+                        state.service = null;
+                        close = true;
+                    } else {
+                        close = !adoptedToState;
+                    }
+                }
+                if (adoptedToState) rollbackAdoption(state, service, toolServices);
+                if (close) closeService(service);
             }
+            if (!isCurrent(state, expectedGeneration, applied)) return;
             String reason = OAuthProbe.unauthorized(failure) ? diagnose(state.config) : failure.getMessage();
-            state.loginRequired = reason != null && reason.startsWith("OAuth2 login required");
+            if (!isCurrent(state, expectedGeneration, applied)) return;
+            boolean loginRequired = reason != null && reason.startsWith("OAuth2 login required");
             var token = state.tokens.find(state.config.name()).orElse(null);
             if (token != null) {
                 for (String secret : new String[] {token.accessToken(), token.refreshToken(), token.clientSecret()}) {
                     if (secret != null && !secret.isEmpty() && reason != null) reason = reason.replace(secret, "[REDACTED]");
                 }
             }
-            state.error = "MCP server '" + state.config.name() + "' failed to connect: " + reason;
+            String error = "MCP server '" + state.config.name() + "' failed to connect: " + reason;
+            synchronized (this) {
+                if (isCurrentLocked(state, expectedGeneration, applied)) {
+                    state.loginRequired = loginRequired;
+                    state.error = error;
+                }
+            }
         } finally {
-            synchronized (this) { state.connecting = false; }
+            synchronized (this) {
+                if (state.connectingGeneration == expectedGeneration) state.connectingGeneration = -1;
+            }
         }
     }
 
+    private boolean adoptService(ServerState state, McpService service, long expectedGeneration, McpApplied applied) {
+        List<ToolService> attempted = new ArrayList<>();
+        String group = "mcp-" + state.config.name();
+        for (var registry : toolServices) {
+            if (!isCurrent(state, expectedGeneration, applied)) {
+                rollbackAdoption(state, service, attempted);
+                return false;
+            }
+            attempted.add(registry);
+            registryLock.lock();
+            try {
+                if (!isCurrent(state, expectedGeneration, applied)) {
+                    rollbackAdoption(state, service, attempted);
+                    return false;
+                }
+                registryAdoptions.computeIfAbsent(registry, ignored -> new java.util.HashMap<>()).put(group, service);
+            } finally {
+                registryLock.unlock();
+            }
+            registry.adoptMcpGroup(group, service);
+            registryLock.lock();
+            try {
+                if (!isCurrent(state, expectedGeneration, applied) || adoptedService(registry, group) != service) {
+                    rollbackAdoption(state, service, attempted);
+                    return false;
+                }
+            } finally {
+                registryLock.unlock();
+            }
+        }
+        return true;
+    }
+
+    private void rollbackAdoption(ServerState state, McpService service, List<ToolService> registries) {
+        registryLock.lock();
+        try {
+            String group = "mcp-" + state.config.name();
+            for (var registry : registries) {
+                var owners = registryAdoptions.get(registry);
+                if (owners != null && owners.get(group) == service) {
+                    registry.disconnectMcp(group);
+                    owners.remove(group);
+                }
+            }
+        } finally {
+            registryLock.unlock();
+        }
+    }
+
+    private McpService adoptedService(ToolService registry, String group) {
+        var owners = registryAdoptions.get(registry);
+        return owners == null ? null : owners.get(group);
+    }
+
+    private void disconnectAdopted(ToolService registry, String name, McpService service) {
+        if (service == null) return;
+        String group = "mcp-" + name;
+        var owners = registryAdoptions.get(registry);
+        if (owners != null && owners.get(group) == service) {
+            registry.disconnectMcp(group);
+            owners.remove(group);
+        }
+    }
+
+    private void closeService(McpService service) {
+        try { service.disconnect(); } catch (Exception ignored) {}
+    }
+
     public void connect() {
-        Job.create("Connecting MCP servers", monitor -> { return connectServers(); }).schedule();
+        long expectedGeneration;
+        synchronized (this) { expectedGeneration = generation; }
+        Job.create("Connecting MCP servers", monitor -> {
+            connectGeneration.set(expectedGeneration);
+            try { return connectServers(); } finally { connectGeneration.remove(); }
+        }).schedule();
+    }
+
+    private void disconnectForTransition(long expectedGeneration) {
+        transitionDisconnect.set(expectedGeneration);
+        try { disconnect(); } finally { transitionDisconnect.remove(); }
     }
 
     public void disconnect() {
+        Long expectedGeneration = transitionDisconnect.get();
+        if (expectedGeneration != null) disconnect(expectedGeneration, false);
+        else disconnect(0, true);
+    }
+
+    private void disconnect(long expectedGeneration, boolean advanceGeneration) {
         refresh.cancel();
         List<ServerState> removed;
         synchronized (this) {
-            generation++;
+            if (advanceGeneration) generation++;
+            else if (generation != expectedGeneration) return;
             removed = List.copyOf(servers.values());
             servers.clear();
         }
@@ -389,17 +692,52 @@ public class McpConnectionService {
     }
 
     private void detach(String name, ServerState state) {
-        if (state.loginJob != null) state.loginJob.close();
+        McpLoginJob loginJob;
         McpService service;
-        synchronized (this) {
-            var current = servers.get(name);
-            if (current == null || current == state) {
-                for (var registry : toolServices) registry.disconnectMcp("mcp-" + name);
+        registryLock.lock();
+        try {
+            synchronized (this) {
+                loginJob = state.loginJob;
+                if (loginJob != null) state.loginJob = null;
+                service = state.service;
+                if (service != null) state.service = null;
             }
-            service = state.service;
-            state.service = null;
+            for (var registry : toolServices) disconnectAdopted(registry, name, service);
+        } finally {
+            registryLock.unlock();
         }
-        if (service != null) service.disconnect();
+        if (loginJob != null) loginJob.close();
+        if (service != null) closeService(service);
+    }
+
+    private boolean isGenerationCurrent(long expectedGeneration) {
+        synchronized (this) { return generation == expectedGeneration; }
+    }
+
+    private boolean isCurrent(McpApplied applied, long expectedGeneration) {
+        synchronized (this) { return isCurrentLocked(applied, expectedGeneration); }
+    }
+
+    private boolean isCurrentLocked(McpApplied applied, long expectedGeneration) {
+        return generation == expectedGeneration && applied != null && applied.enabled() && applied.equals(lastApplied);
+    }
+
+    private boolean isCurrent(ServerState state, long expectedGeneration, McpApplied applied) {
+        synchronized (this) { return isCurrentLocked(state, expectedGeneration, applied); }
+    }
+
+    private boolean isCurrentLocked(ServerState state, long expectedGeneration, McpApplied applied) {
+        return isCurrentLocked(applied, expectedGeneration)
+                && servers.get(state.config.name()) == state
+                && applied.servers().contains(state.config);
+    }
+
+    private boolean isCurrent(LoginContext context) {
+        synchronized (this) { return isCurrentLocked(context); }
+    }
+
+    private boolean isCurrentLocked(LoginContext context) {
+        return isCurrentLocked(context.state, context.generation, context.applied);
     }
 
     public static boolean hasConfiguredServers() { return !McpPreferenceInitializer.loadServers().isEmpty(); }

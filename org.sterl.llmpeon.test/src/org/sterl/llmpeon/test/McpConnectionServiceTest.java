@@ -234,10 +234,10 @@ public class McpConnectionServiceTest {
         assertSame(service.createdFakes.get(0), po.adopted.get("mcp-docs"));
     }
 
-    /** ADR-0069: GIVEN connected C1 WHEN the config changes to C2 and connectServers() runs
+    /** ADR-0069: GIVEN connected C1 WHEN the config changes to C2 and applyConfig() runs
      *  THEN all-or-nothing replace — old closed once, new connected once and adopted. */
     @Test
-    public void givenConnected_whenConfigChangesThenConnectServers_thenOldServiceClosedNewAdoptedOnce() {
+    public void givenConnected_whenConfigChangesThenApplyConfig_thenOldServiceClosedNewAdoptedOnce() throws Exception {
         // GIVEN: connected with C1
         var c1 = List.of(server("ctx"));
         givenMcpConfig(c1, true);
@@ -247,10 +247,11 @@ public class McpConnectionServiceTest {
         service.connectServers();
         var fake1 = service.createdFakes.get(0);
 
-        // WHEN the config changes to C2 and connectServers() runs again
+        // WHEN the config changes to C2 and the transition path applies it
         var c2 = List.of(server("context7"));
         givenMcpConfig(c2, true);
-        service.connectServers();
+        service.applyConfig();
+        awaitMcpJobs();
 
         // THEN: the old service was closed by the owner, the new one connected once + adopted
         assertEquals(2, service.createdFakes.size());
@@ -287,11 +288,9 @@ public class McpConnectionServiceTest {
         assertEquals(1, fake1.disconnectCalls);
     }
 
-    /** ADR-0069 (defensive seam): GIVEN connected WHEN connectServers() runs directly with
-     *  an empty list THEN detach-first still applies — old service closed once, registries
-     *  detached, state false, and the status tells the truth. */
+    /** R-CG-14: a worker must not detach on a disabled/empty entry; only the transition path may do that. */
     @Test
-    public void givenConnected_whenConnectServersWithEmptyList_thenDetachedAndClosed() {
+    public void givenConnected_whenConnectServersWithEmptyList_thenSkippedWithoutDetach() {
         // GIVEN: connected with one server
         var c1 = List.of(server("ctx"));
         givenMcpConfig(c1, true);
@@ -306,13 +305,13 @@ public class McpConnectionServiceTest {
         givenMcpConfig(List.of(), true);
         var status = service.connectServers();
 
-        // THEN: old service closed once, both registries detached, state false reported
-        assertEquals(1, fake1.disconnectCalls);
-        assertTrue("shared registry must be disconnected", shared.disconnected);
-        assertTrue("po registry must be disconnected", po.disconnected);
-        assertEquals(List.of(true, false), states);
-        // AND: the status is honest about the empty config
-        assertTrue("status: " + status.getMessage(), status.getMessage().contains("disconnected"));
+        // THEN: the entry is a no-op; detach/close belongs to applyConfig()
+        assertEquals(0, fake1.disconnectCalls);
+        assertFalse("shared registry must stay attached", shared.disconnected);
+        assertFalse("po registry must stay attached", po.disconnected);
+        assertEquals(List.of(true), states);
+        assertTrue("status: " + status.getMessage(), status.isOK());
+        assertEquals("connect skipped", status.getMessage());
     }
 
     /** ADR-0069 (CONCERNS-1): GIVEN a user server whose connect() throws WHEN connectServers()
@@ -648,6 +647,87 @@ public class McpConnectionServiceTest {
         assertTrue(status.getMessage().contains("boom"));
     }
 
+    @Test
+    public void givenDisabledConfig_whenConnectServers_thenSkippedWithoutSpawn() {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var states = new ArrayList<Boolean>();
+        var service = new SeamRecordingService(List.of(), states::add);
+
+        var status = service.connectServers();
+
+        assertTrue(status.isOK());
+        assertEquals("connect skipped", status.getMessage());
+        assertEquals(0, service.createdFakes.size());
+        assertEquals(List.of(), states);
+    }
+
+    @Test
+    public void givenOverlappingConnectJobs_whenNewerConfigArrives_thenOlderIsIgnored() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var states = new CopyOnWriteArrayList<Boolean>();
+        var registry = new RecordingToolService();
+        var service = new SeamRecordingService(List.of(registry), states::add);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        service.connectAction = () -> {
+            if (entered.getCount() > 0) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new RuntimeException("connect release timeout");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }
+        };
+        try {
+            service.connect();
+            assertTrue("first connect did not start", entered.await(5, TimeUnit.SECONDS));
+            givenMcpConfig(List.of(server("context7")), true);
+            service.applyConfig();
+        } finally {
+            release.countDown();
+        }
+        awaitMcpJobs();
+
+        assertEquals(2, service.createdFakes.size());
+        var older = service.createdFakes.get(0);
+        var newer = service.createdFakes.get(1);
+        assertEquals(1, older.disconnectCalls);
+        assertSame(newer, registry.adopted.get("mcp-context7"));
+        assertNull(registry.adopted.get("mcp-ctx"));
+        assertFalse("stale worker must not publish a disconnected state", states.contains(false));
+    }
+
+    @Test
+    public void givenConfigChangesDuringRegistryAdoption_thenNewerServiceStaysAdopted() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var registry = new RemovingRegistry();
+        var service = new SeamRecordingService(List.of(registry), state -> {}) {
+            @Override public void connect() { connectServers(); }
+        };
+        var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            var connecting = executor.submit(service::connectServers);
+            assertTrue("registry adoption did not start", registry.entered.await(5, TimeUnit.SECONDS));
+
+            var changed = new McpServerConfig("ctx", McpServerConfig.McpTransportType.HTTP,
+                    "https://ctx-new.example.com/mcp", "", "", "", "", "", "");
+            givenMcpConfig(List.of(changed), true);
+            service.applyConfig();
+            var newer = service.createdFakes.get(1);
+            assertSame(newer, registry.adopted.get("mcp-ctx"));
+
+            registry.release.countDown();
+            connecting.get(5, TimeUnit.SECONDS);
+
+            assertSame(newer, registry.adopted.get("mcp-ctx"));
+        } finally {
+            registry.release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     private void savePreferences(McpPreferenceView view, List<McpServerConfig> servers) throws Exception {
         var field = McpPreferenceView.class.getDeclaredField("servers");
         field.setAccessible(true);
@@ -661,6 +741,30 @@ public class McpConnectionServiceTest {
     private McpServerConfig server(String name) {
         return new McpServerConfig(name, McpServerConfig.McpTransportType.HTTP,
                 "https://" + name + ".example.com/mcp", "", "", "", "", "", "");
+    }
+
+    private static class RemovingRegistry extends ToolService {
+        final Map<String, McpService> adopted = new java.util.concurrent.ConcurrentHashMap<>();
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger adoptions = new AtomicInteger();
+
+        RemovingRegistry() { super(false); }
+
+        @Override public void adoptMcpGroup(String group, McpService service) {
+            adopted.put(group, service);
+            if (adoptions.getAndIncrement() == 0) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("registry release timeout");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+            }
+        }
+
+        @Override public void disconnectMcp(String group) { adopted.remove(group); }
     }
 
     /**
@@ -693,8 +797,9 @@ public class McpConnectionServiceTest {
      * fakes — connectServers()/disconnect()/applyConfig() run the REAL flow.
      */
     private static class SeamRecordingService extends McpConnectionService {
-        final List<FakeMcpService> createdFakes = new ArrayList<>();
+        final List<FakeMcpService> createdFakes = new CopyOnWriteArrayList<>();
         RuntimeException nextConnectFailure;
+        Runnable connectAction = () -> {};
         final Map<String, RuntimeException> failures = new HashMap<>();
 
         SeamRecordingService(List<ToolService> toolServices, java.util.function.Consumer<Boolean> onStateChange) {
@@ -705,6 +810,7 @@ public class McpConnectionServiceTest {
         public McpService createMcpService(List<McpServerConfig> servers) {
             var fake = new FakeMcpService(servers);
             fake.failure = failures.getOrDefault(servers.get(0).name(), nextConnectFailure);
+            fake.connectAction = connectAction;
             createdFakes.add(fake);
             return fake;
         }
@@ -742,6 +848,7 @@ public class McpConnectionServiceTest {
     private static class FakeMcpService extends McpService {
         final List<McpServerConfig> configured;
         RuntimeException failure;
+        Runnable connectAction = () -> {};
         int connectCalls;
         int disconnectCalls;
 
@@ -753,6 +860,7 @@ public class McpConnectionServiceTest {
         @Override
         public void connect() {
             connectCalls++;
+            connectAction.run();
             if (failure != null) throw failure;
         }
 
