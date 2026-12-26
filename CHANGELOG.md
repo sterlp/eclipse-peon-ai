@@ -5,7 +5,7 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
-## [Unreleased]
+## [2.20.6] - 26.12.2026
 
 ### Fixed
 
