@@ -31,6 +31,7 @@ public class McpConnectionService {
     private final Consumer<Boolean> onStateChange;
     private final Map<String, ServerState> servers = new ConcurrentHashMap<>();
     private volatile McpApplied lastApplied;
+    private long generation;
     private final ThreadLocal<ServerState> loginState = new ThreadLocal<>();
     private final Set<String> asked = new HashSet<>();
     private LoginPrompter prompter = (name, answer) -> answer.accept(false);
@@ -73,7 +74,7 @@ public class McpConnectionService {
             }
             detach(name, state);
             connectServer(state);
-            synchronized (this) { publishState(); }
+            notifyConnectionState();
         }
     }
     public void login(String name) {
@@ -82,8 +83,8 @@ public class McpConnectionService {
             state = servers.get(name);
             if (state == null || state.waiting) return;
             state.waiting = true;
-            publishState();
         }
+        notifyConnectionState();
         scheduleLogin(() -> {
             try {
                 loginState.set(state);
@@ -96,22 +97,27 @@ public class McpConnectionService {
                 connectServer(state);
                 scheduleRefresh();
             } catch (Exception failure) {
+                String error;
                 synchronized (this) {
                     state.error = "MCP server '" + name + "' failed to login: OAuth2 login did not complete";
-                    Platform.getLog(McpConnectionService.class).log(
-                            new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
+                    error = state.error;
                 }
+                Platform.getLog(McpConnectionService.class).log(
+                        new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, error));
             } finally {
                 loginState.remove();
-                synchronized (this) { state.waiting = false; publishState(); }
+                synchronized (this) { state.waiting = false; }
+                notifyConnectionState();
             }
         });
     }
-    private boolean publishState() {
-        boolean enabled = servers.values().stream().anyMatch(s -> s.service != null || s.waiting);
-        McpPreferenceInitializer.setMcpEnabled(enabled);
-        onStateChange.accept(enabled);
-        return enabled;
+    private boolean notifyConnectionState() {
+        boolean connected;
+        synchronized (this) {
+            connected = servers.values().stream().anyMatch(s -> s.service != null);
+        }
+        onStateChange.accept(connected);
+        return connected;
     }
 
     private record McpApplied(List<McpServerConfig> servers, boolean enabled) {}
@@ -139,29 +145,42 @@ public class McpConnectionService {
     }
 
     private McpApplied desiredState() {
+        return desiredState(McpPreferenceInitializer.isMcpEnabled());
+    }
+
+    private McpApplied desiredState(boolean enabled) {
         var configured = McpPreferenceInitializer.loadServers();
-        return new McpApplied(configured, !configured.isEmpty() && McpPreferenceInitializer.isMcpEnabled());
+        return new McpApplied(configured, !configured.isEmpty() && enabled);
     }
 
     public void applyConfig() {
         var desired = desiredState();
         synchronized (this) {
+            if (desired.equals(lastApplied)) return;
             asked.clear();
-            boolean failed = servers.values().stream().anyMatch(s -> s.error != null);
             servers.values().forEach(s -> s.error = null);
-            if (failed && !desired.servers().isEmpty()) desired = new McpApplied(desired.servers(), true);
-            if (desired.equals(lastApplied) && !failed) return;
+            lastApplied = desired;
+            generation++;
         }
         applyState(desired);
     }
 
     public void toggle(boolean enabled) {
-        McpPreferenceInitializer.setMcpEnabled(enabled);
-        applyState(desiredState());
+        McpApplied desired;
+        long toggleGeneration;
+        synchronized (this) {
+            desired = desiredState(enabled);
+            lastApplied = desired;
+            toggleGeneration = ++generation;
+        }
+        McpPreferenceInitializer.setMcpEnabled(desired.enabled());
+        synchronized (this) {
+            if (generation != toggleGeneration) return;
+        }
+        applyState(desired);
     }
 
     private void applyState(McpApplied desired) {
-        lastApplied = desired;
         if (desired.enabled()) connect();
         else disconnect();
     }
@@ -191,21 +210,21 @@ public class McpConnectionService {
             if (state.error == null) connectServer(state);
             if (state.error != null) problems.add(new Status(IStatus.ERROR, PeonConstants.PLUGIN_ID, state.error));
         }
-        boolean connected = publishState();
+        boolean connected = notifyConnectionState();
         for (var state : servers.values()) {
             boolean prompt;
             synchronized (this) {
                 prompt = servers.get(state.config.name()) == state && state.loginRequired && asked.add(state.config.name());
+                if (prompt) state.waiting = true;
             }
             if (prompt) {
-                state.waiting = true;
-                publishState();
+                notifyConnectionState();
                 prompter.ask(state.config.name(), accepted -> {
                     synchronized (this) {
                         if (servers.get(state.config.name()) != state) return;
                         state.waiting = false;
-                        if (!accepted) publishState();
                     }
+                    if (!accepted) notifyConnectionState();
                     if (accepted) login(state.config.name());
                 });
             }
@@ -273,10 +292,12 @@ public class McpConnectionService {
         refresh.cancel();
         List<ServerState> removed;
         synchronized (this) {
+            generation++;
             removed = List.copyOf(servers.values());
             servers.clear();
         }
         for (var state : removed) detach(state.config.name(), state);
+        notifyConnectionState();
     }
 
     private void detach(String name, ServerState state) {

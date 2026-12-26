@@ -94,7 +94,8 @@ public class AIChatView implements EclipseAiMonitor {
     private final PeonAiService aiService = new PeonAiService(
         this::doSendMessage,
         file -> EclipseUtil.runInUiThread(parent, () -> EclipseUtil.openInEditor(file)),
-        enabled -> EclipseUtil.runInUiThread(parent, () -> statusLine.setMcpEnabled(enabled)),
+        connected -> EclipseUtil.runInUiThread(parent,
+                () -> statusLine.setMcpEnabled(McpConnectionService.isEnabled())),
         () -> EclipseUtil.runInUiThread(parent, this::refreshAgentUI),
         LlmPreferenceInitializer.buildWithDefaults().build(),
         this::showQuestion
@@ -495,8 +496,9 @@ public class AIChatView implements EclipseAiMonitor {
 
     private void applyMcpConfig() {
         var servers = McpPreferenceInitializer.loadServers();
-        statusLine.setMcpAvailable(!servers.isEmpty());
-        statusLine.setMcpEnabled(McpConnectionService.isEnabled());
+        boolean hasServers = !servers.isEmpty();
+        statusLine.setMcpAvailable(hasServers);
+        statusLine.setMcpEnabled(hasServers && McpPreferenceInitializer.isMcpEnabled());
         aiService.applyMcpConfig();
     }
 

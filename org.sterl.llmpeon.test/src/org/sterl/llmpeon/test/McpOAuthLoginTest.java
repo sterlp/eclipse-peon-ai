@@ -125,6 +125,19 @@ public class McpOAuthLoginTest {
         assertTrue(McpConnectionService.isEnabled());
     }
 
+    @Test public void givenOAuth401WhenToggledOnAndLoginDeclinedThenIntentStaysOn() {
+        McpPreferenceInitializer.saveServers(List.of(new McpServerConfig("arc1", null, "https://arc1.example/mcp")));
+        McpPreferenceInitializer.setMcpEnabled(false);
+        service.deferred = true;
+
+        service.toggle(true);
+        assertNotNull(answer);
+        answer.accept(false);
+
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(List.of(false, false, false), states);
+    }
+
     @Test public void changedServerDiscardsOpenLoginToken() {
         service.deferred = true;
         service.connectServers();

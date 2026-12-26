@@ -5,14 +5,21 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -36,6 +43,10 @@ public class McpConnectionServiceTest {
     private IEclipsePreferences node;
     private String originalServers;
     private String originalEnabled;
+    private final List<Boolean> preferenceStates = new CopyOnWriteArrayList<>();
+    private final List<McpConnectionService> preferenceServices = new ArrayList<>();
+    private IPreferenceChangeListener preferenceListener;
+    private final AtomicInteger enabledPreferenceWrites = new AtomicInteger();
 
     @Before
     public void setUp() {
@@ -45,7 +56,13 @@ public class McpConnectionServiceTest {
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
+        if (preferenceListener != null) {
+            node.removePreferenceChangeListener(preferenceListener);
+            preferenceListener = null;
+        }
+        for (var service : preferenceServices) service.disconnect();
+        awaitMcpJobs();
         if (originalServers == null) node.remove(PeonConstants.PREF_MCP_SERVERS);
         else node.put(PeonConstants.PREF_MCP_SERVERS, originalServers);
         if (originalEnabled == null) node.remove(PeonConstants.PREF_MCP_ENABLED);
@@ -56,6 +73,38 @@ public class McpConnectionServiceTest {
     private void givenMcpConfig(List<McpServerConfig> servers, boolean enabled) {
         McpPreferenceInitializer.saveServers(servers);
         McpPreferenceInitializer.setMcpEnabled(enabled);
+    }
+
+    private PreferenceService newPreferenceService() {
+        var service = new PreferenceService(preferenceStates::add);
+        preferenceServices.add(service);
+        return service;
+    }
+
+    private void recordEnabledPreferenceChanges(McpConnectionService service, boolean applyConfig) {
+        enabledPreferenceWrites.set(0);
+        preferenceListener = event -> {
+            if (!PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())) return;
+            enabledPreferenceWrites.incrementAndGet();
+            if (applyConfig) service.applyConfig();
+        };
+        node.addPreferenceChangeListener(preferenceListener);
+    }
+
+    private static void awaitMcpJobs() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            boolean connecting = false;
+            for (Job job : Job.getJobManager().find(null)) {
+                if ("Connecting MCP servers".equals(job.getName())) {
+                    connecting = true;
+                    break;
+                }
+            }
+            if (!connecting) return;
+            Thread.sleep(10);
+        }
+        fail("MCP connect jobs did not finish within 5 s");
     }
 
     @Test
@@ -321,6 +370,79 @@ public class McpConnectionServiceTest {
         service.disconnect();
     }
 
+    @Test
+    public void givenExternalEnabledPreference_whenSet_thenLiveApplied() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        recordEnabledPreferenceChanges(service, true);
+
+        McpPreferenceInitializer.setMcpEnabled(true);
+        awaitMcpJobs();
+
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+
+        McpPreferenceInitializer.setMcpEnabled(false);
+        awaitMcpJobs();
+
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(List.of(false, true, false), preferenceStates);
+    }
+
+    @Test
+    public void givenToggleWithInlineListener_thenSingleConnectAndSinglePrefWrite() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        recordEnabledPreferenceChanges(service, true);
+
+        service.toggle(true);
+        awaitMcpJobs();
+
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(1, enabledPreferenceWrites.get());
+    }
+
+    @Test
+    public void givenConnectionStateChange_thenNoPreferenceWrite() {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.nextConnectFailure = new RuntimeException("boom");
+        recordEnabledPreferenceChanges(service, false);
+
+        var status = service.connectServers();
+
+        assertFalse(status.isOK());
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(0, enabledPreferenceWrites.get());
+        assertEquals(List.of(false), preferenceStates);
+    }
+
+    @Test
+    public void givenToggleOffAfterFailure_thenStaysOffAndUnchangedApplyNoReconnect() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        assertEquals(1, service.createdFakes.size());
+        McpPreferenceInitializer.setMcpEnabled(true);
+        recordEnabledPreferenceChanges(service, true);
+        service.connectServersCalls.set(0);
+
+        service.toggle(false);
+        awaitMcpJobs();
+        service.applyConfig();
+        awaitMcpJobs();
+
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(0, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+    }
+
     private McpServerConfig server(String name) {
         return new McpServerConfig(name, McpServerConfig.McpTransportType.HTTP,
                 "https://" + name + ".example.com/mcp", "", "", "", "", "", "");
@@ -370,6 +492,20 @@ public class McpConnectionServiceTest {
             fake.failure = failures.getOrDefault(servers.get(0).name(), nextConnectFailure);
             createdFakes.add(fake);
             return fake;
+        }
+    }
+
+    private static class PreferenceService extends SeamRecordingService {
+        final AtomicInteger connectServersCalls = new AtomicInteger();
+
+        PreferenceService(java.util.function.Consumer<Boolean> states) {
+            super(List.of(), states);
+        }
+
+        @Override
+        public IStatus connectServers() {
+            connectServersCalls.incrementAndGet();
+            return super.connectServers();
         }
     }
 
