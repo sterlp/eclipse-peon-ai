@@ -5,14 +5,21 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -22,6 +29,7 @@ import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
+import org.sterl.llmpeon.parts.config.McpPreferenceView;
 import org.sterl.llmpeon.tool.ToolService;
 
 /**
@@ -36,6 +44,9 @@ public class McpConnectionServiceTest {
     private IEclipsePreferences node;
     private String originalServers;
     private String originalEnabled;
+    private final List<Boolean> preferenceStates = new CopyOnWriteArrayList<>();
+    private final List<McpConnectionService> preferenceServices = new ArrayList<>();
+    private IPreferenceChangeListener preferenceListener;
 
     @Before
     public void setUp() {
@@ -45,7 +56,13 @@ public class McpConnectionServiceTest {
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
+        if (preferenceListener != null) {
+            node.removePreferenceChangeListener(preferenceListener);
+            preferenceListener = null;
+        }
+        for (var service : preferenceServices) service.disconnect();
+        awaitMcpJobs();
         if (originalServers == null) node.remove(PeonConstants.PREF_MCP_SERVERS);
         else node.put(PeonConstants.PREF_MCP_SERVERS, originalServers);
         if (originalEnabled == null) node.remove(PeonConstants.PREF_MCP_ENABLED);
@@ -56,6 +73,38 @@ public class McpConnectionServiceTest {
     private void givenMcpConfig(List<McpServerConfig> servers, boolean enabled) {
         McpPreferenceInitializer.saveServers(servers);
         McpPreferenceInitializer.setMcpEnabled(enabled);
+    }
+
+    private PreferenceService newPreferenceService() {
+        var service = new PreferenceService(preferenceStates::add);
+        preferenceServices.add(service);
+        return service;
+    }
+
+    private void recordPreferenceChanges(McpConnectionService service, boolean applyConfig) {
+        preferenceListener = event -> {
+            if (applyConfig && (PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())
+                    || PeonConstants.PREF_MCP_SERVERS.equals(event.getKey()))) {
+                service.applyConfig();
+            }
+        };
+        node.addPreferenceChangeListener(preferenceListener);
+    }
+
+    private static void awaitMcpJobs() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            boolean connecting = false;
+            for (Job job : Job.getJobManager().find(null)) {
+                if ("Connecting MCP servers".equals(job.getName())) {
+                    connecting = true;
+                    break;
+                }
+            }
+            if (!connecting) return;
+            Thread.sleep(10);
+        }
+        fail("MCP connect jobs did not finish within 5 s");
     }
 
     @Test
@@ -185,10 +234,10 @@ public class McpConnectionServiceTest {
         assertSame(service.createdFakes.get(0), po.adopted.get("mcp-docs"));
     }
 
-    /** ADR-0069: GIVEN connected C1 WHEN the config changes to C2 and connectServers() runs
+    /** ADR-0069: GIVEN connected C1 WHEN the config changes to C2 and applyConfig() runs
      *  THEN all-or-nothing replace — old closed once, new connected once and adopted. */
     @Test
-    public void givenConnected_whenConfigChangesThenConnectServers_thenOldServiceClosedNewAdoptedOnce() {
+    public void givenConnected_whenConfigChangesThenApplyConfig_thenOldServiceClosedNewAdoptedOnce() throws Exception {
         // GIVEN: connected with C1
         var c1 = List.of(server("ctx"));
         givenMcpConfig(c1, true);
@@ -198,10 +247,11 @@ public class McpConnectionServiceTest {
         service.connectServers();
         var fake1 = service.createdFakes.get(0);
 
-        // WHEN the config changes to C2 and connectServers() runs again
+        // WHEN the config changes to C2 and the transition path applies it
         var c2 = List.of(server("context7"));
         givenMcpConfig(c2, true);
-        service.connectServers();
+        service.applyConfig();
+        awaitMcpJobs();
 
         // THEN: the old service was closed by the owner, the new one connected once + adopted
         assertEquals(2, service.createdFakes.size());
@@ -238,11 +288,9 @@ public class McpConnectionServiceTest {
         assertEquals(1, fake1.disconnectCalls);
     }
 
-    /** ADR-0069 (defensive seam): GIVEN connected WHEN connectServers() runs directly with
-     *  an empty list THEN detach-first still applies — old service closed once, registries
-     *  detached, state false, and the status tells the truth. */
+    /** R-CG-14: a worker must not detach on a disabled/empty entry; only the transition path may do that. */
     @Test
-    public void givenConnected_whenConnectServersWithEmptyList_thenDetachedAndClosed() {
+    public void givenConnected_whenConnectServersWithEmptyList_thenSkippedWithoutDetach() {
         // GIVEN: connected with one server
         var c1 = List.of(server("ctx"));
         givenMcpConfig(c1, true);
@@ -257,13 +305,13 @@ public class McpConnectionServiceTest {
         givenMcpConfig(List.of(), true);
         var status = service.connectServers();
 
-        // THEN: old service closed once, both registries detached, state false reported
-        assertEquals(1, fake1.disconnectCalls);
-        assertTrue("shared registry must be disconnected", shared.disconnected);
-        assertTrue("po registry must be disconnected", po.disconnected);
-        assertEquals(List.of(true, false), states);
-        // AND: the status is honest about the empty config
-        assertTrue("status: " + status.getMessage(), status.getMessage().contains("disconnected"));
+        // THEN: the entry is a no-op; detach/close belongs to applyConfig()
+        assertEquals(0, fake1.disconnectCalls);
+        assertFalse("shared registry must stay attached", shared.disconnected);
+        assertFalse("po registry must stay attached", po.disconnected);
+        assertEquals(List.of(true), states);
+        assertTrue("status: " + status.getMessage(), status.isOK());
+        assertEquals("connect skipped", status.getMessage());
     }
 
     /** ADR-0069 (CONCERNS-1): GIVEN a user server whose connect() throws WHEN connectServers()
@@ -321,9 +369,402 @@ public class McpConnectionServiceTest {
         service.disconnect();
     }
 
+    @Test
+    public void givenExternalEnabledPreference_whenSet_thenLiveApplied() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        recordPreferenceChanges(service, true);
+
+        McpPreferenceInitializer.setMcpEnabled(true);
+        awaitMcpJobs();
+
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+
+        McpPreferenceInitializer.setMcpEnabled(false);
+        awaitMcpJobs();
+
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(List.of(false, true, false), preferenceStates);
+    }
+
+    @Test
+    public void givenToggleWithInlineListener_thenSingleConnectAndSinglePrefWrite() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        recordPreferenceChanges(service, true);
+
+        service.toggle(true);
+        awaitMcpJobs();
+
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.connectServersCalls.get());
+        assertEquals(1, service.enabledWrites.get());
+    }
+
+    @Test
+    public void givenConnectionStateChange_thenNoPreferenceWrite() {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.nextConnectFailure = new RuntimeException("boom");
+        recordPreferenceChanges(service, false);
+
+        var status = service.connectServers();
+
+        assertFalse(status.isOK());
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(0, service.enabledWrites.get());
+        assertEquals(List.of(false), preferenceStates);
+    }
+
+    @Test
+    public void givenToggleOffAfterFailure_thenStaysOffAndUnchangedApplyNoReconnect() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        assertEquals(1, service.createdFakes.size());
+        McpPreferenceInitializer.setMcpEnabled(true);
+        recordPreferenceChanges(service, true);
+        service.connectServersCalls.set(0);
+
+        service.toggle(false);
+        awaitMcpJobs();
+        service.applyConfig();
+        awaitMcpJobs();
+
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(0, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+    }
+
+    @Test
+    public void givenEmptyServersWithLegacyIntentOn_whenApplied_thenOffPersistedOnceWithoutConnect() throws Exception {
+        // GIVEN an empty server list with a legacy persisted On intent
+        givenMcpConfig(List.of(), true);
+        var service = newPreferenceService();
+        recordPreferenceChanges(service, true);
+
+        // WHEN the initial config is applied
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN the intent is normalized to Off exactly once and nothing connects
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertFalse(McpConnectionService.isEnabled());
+        assertEquals(1, service.enabledWrites.get());
+        assertEquals(0, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenLastServerExternallyRemovedAndReadded_thenIntentStaysOffWithoutReconnect() throws Exception {
+        // GIVEN a connected server whose raw intent is On
+        var ctx = server("ctx");
+        givenMcpConfig(List.of(ctx), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        recordPreferenceChanges(service, true);
+        preferenceStates.clear();
+        int connects = service.connectServersCalls.get();
+
+        // WHEN the last server is removed externally
+        McpPreferenceInitializer.saveServers(List.of());
+        awaitMcpJobs();
+
+        // THEN the service disconnects and persists Off once
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.enabledWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(List.of(false), preferenceStates);
+
+        // WHEN the server is added again externally
+        McpPreferenceInitializer.saveServers(List.of(ctx));
+        awaitMcpJobs();
+
+        // THEN the old On intent is not restored and no new connection is started
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.enabledWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+        assertFalse(preferenceStates.contains(true));
+    }
+
+    @Test
+    public void givenSaveWithEmptyServers_thenIntentOffOnce() throws Exception {
+        // GIVEN an empty preference page and a legacy persisted On intent
+        givenMcpConfig(List.of(), true);
+        var service = newPreferenceService();
+        recordPreferenceChanges(service, true);
+        var view = new McpPreferenceView();
+
+        // WHEN the real save path runs twice
+        assertTrue(view.performOk());
+        awaitMcpJobs();
+        assertTrue(view.performOk());
+        awaitMcpJobs();
+
+        // THEN only the first save persists Off and no connect is started
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.enabledWrites.get());
+        assertEquals(0, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenAlreadyOff_whenRepeatedApplySaveAndToggleOff_thenNoWriterCalls() throws Exception {
+        // GIVEN an already disabled empty configuration
+        givenMcpConfig(List.of(), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        var view = new McpPreferenceView();
+
+        // WHEN apply, save and toggle-off are repeated
+        assertTrue(view.performOk());
+        assertTrue(view.performOk());
+        service.toggle(false);
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN no preference writer is invoked at all
+        assertEquals(0, service.enabledWrites.get());
+    }
+
+    @Test
+    public void givenSaveThrows_thenGuardClearedNoSignalOrReset() throws Exception {
+        // GIVEN an inactive server with a retained connection error
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        assertEquals(1, service.createdFakes.size());
+        var failure = new RuntimeException("save failed");
+
+        // WHEN the save action throws
+        try {
+            service.saveMcpPreferences(() -> { throw failure; });
+            fail("save exception must propagate");
+        } catch (RuntimeException e) {
+            assertSame(failure, e);
+        }
+        awaitMcpJobs();
+
+        // THEN no save signal/reset/apply happens and the error survives a follow-up connect
+        assertEquals(1, service.createdFakes.size());
+        var status = service.connectServers();
+        assertFalse(status.isOK());
+        assertTrue(status.getMessage().contains("boom"));
+        assertEquals(1, service.createdFakes.size());
+
+        // WHEN a real config change is applied afterwards, the cleared guard must not block it
+        givenMcpConfig(List.of(server("context7")), true);
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN exactly the changed server is connected
+        assertEquals(2, service.createdFakes.size());
+        assertEquals("context7", service.createdFakes.get(1).configured.get(0).name());
+    }
+
+    @Test
+    public void givenChangedSaveWithInlineListener_thenSingleSaveApply() throws Exception {
+        // GIVEN an applied config and a synchronous preference listener
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        int connects = service.connectServersCalls.get();
+        recordPreferenceChanges(service, true);
+        var view = new McpPreferenceView();
+
+        // WHEN a changed server list is saved through the real preference page
+        savePreferences(view, List.of(server("context7")));
+        awaitMcpJobs();
+
+        // THEN the inline event and the save signal produce only one apply/connect
+        assertEquals(connects + 1, service.connectServersCalls.get());
+        assertEquals(List.of(server("context7")), McpPreferenceInitializer.loadServers());
+    }
+
+    @Test
+    public void givenPerformOkRemovingConnectedServerWithInlineListener_thenSingleDisconnectFalseNotifyAndOffWrite() throws Exception {
+        // GIVEN a connected server and a synchronous preference listener
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        var connected = service.createdFakes.get(0);
+        assertEquals(1, connected.connectCalls);
+        recordPreferenceChanges(service, true);
+        preferenceStates.clear();
+        int connects = service.connectServersCalls.get();
+        int writes = service.enabledWrites.get();
+        var view = new McpPreferenceView();
+
+        // WHEN the real save path removes the last server
+        savePreferences(view, List.of());
+        awaitMcpJobs();
+
+        // THEN one apply disconnects once, reports false once and persists Off once
+        assertEquals(1, service.disconnects.get());
+        assertEquals(1, connected.disconnectCalls);
+        assertEquals(List.of(false), preferenceStates);
+        assertEquals(writes + 1, service.enabledWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenUnchangedConfigAfterFailure_whenApplyConfig_thenNoReconnectOrReset() throws Exception {
+        // GIVEN an applied config whose server connection failed
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        int connects = service.connectServersCalls.get();
+
+        // WHEN the unchanged config is applied again
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN neither a reconnect nor another service creation happens
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
+
+        // WHEN a follow-up connect runs, the retained error must prevent another attempt
+        var status = service.connectServers();
+
+        // THEN no new fake is created and the original failure remains visible
+        assertEquals(1, service.createdFakes.size());
+        assertFalse(status.isOK());
+        assertTrue(status.getMessage().contains("boom"));
+    }
+
+    @Test
+    public void givenDisabledConfig_whenConnectServers_thenSkippedWithoutSpawn() {
+        givenMcpConfig(List.of(server("ctx")), false);
+        var states = new ArrayList<Boolean>();
+        var service = new SeamRecordingService(List.of(), states::add);
+
+        var status = service.connectServers();
+
+        assertTrue(status.isOK());
+        assertEquals("connect skipped", status.getMessage());
+        assertEquals(0, service.createdFakes.size());
+        assertEquals(List.of(), states);
+    }
+
+    @Test
+    public void givenOverlappingConnectJobs_whenNewerConfigArrives_thenOlderIsIgnored() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var states = new CopyOnWriteArrayList<Boolean>();
+        var registry = new RecordingToolService();
+        var service = new SeamRecordingService(List.of(registry), states::add);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        service.connectAction = () -> {
+            if (entered.getCount() > 0) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new RuntimeException("connect release timeout");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }
+        };
+        try {
+            service.connect();
+            assertTrue("first connect did not start", entered.await(5, TimeUnit.SECONDS));
+            givenMcpConfig(List.of(server("context7")), true);
+            service.applyConfig();
+        } finally {
+            release.countDown();
+        }
+        awaitMcpJobs();
+
+        assertEquals(2, service.createdFakes.size());
+        var older = service.createdFakes.get(0);
+        var newer = service.createdFakes.get(1);
+        assertEquals(1, older.disconnectCalls);
+        assertSame(newer, registry.adopted.get("mcp-context7"));
+        assertNull(registry.adopted.get("mcp-ctx"));
+        assertFalse("stale worker must not publish a disconnected state", states.contains(false));
+    }
+
+    @Test
+    public void givenConfigChangesDuringRegistryAdoption_thenNewerServiceStaysAdopted() throws Exception {
+        givenMcpConfig(List.of(server("ctx")), true);
+        var registry = new RemovingRegistry();
+        var service = new SeamRecordingService(List.of(registry), state -> {}) {
+            @Override public void connect() { connectServers(); }
+        };
+        var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            var connecting = executor.submit(service::connectServers);
+            assertTrue("registry adoption did not start", registry.entered.await(5, TimeUnit.SECONDS));
+
+            var changed = new McpServerConfig("ctx", McpServerConfig.McpTransportType.HTTP,
+                    "https://ctx-new.example.com/mcp", "", "", "", "", "", "");
+            givenMcpConfig(List.of(changed), true);
+            service.applyConfig();
+            var newer = service.createdFakes.get(1);
+            assertSame(newer, registry.adopted.get("mcp-ctx"));
+
+            registry.release.countDown();
+            connecting.get(5, TimeUnit.SECONDS);
+
+            assertSame(newer, registry.adopted.get("mcp-ctx"));
+        } finally {
+            registry.release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    private void savePreferences(McpPreferenceView view, List<McpServerConfig> servers) throws Exception {
+        var field = McpPreferenceView.class.getDeclaredField("servers");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var viewServers = (List<McpServerConfig>) field.get(view);
+        viewServers.clear();
+        viewServers.addAll(servers);
+        assertTrue(view.performOk());
+    }
+
     private McpServerConfig server(String name) {
         return new McpServerConfig(name, McpServerConfig.McpTransportType.HTTP,
                 "https://" + name + ".example.com/mcp", "", "", "", "", "", "");
+    }
+
+    private static class RemovingRegistry extends ToolService {
+        final Map<String, McpService> adopted = new java.util.concurrent.ConcurrentHashMap<>();
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger adoptions = new AtomicInteger();
+
+        RemovingRegistry() { super(false); }
+
+        @Override public void adoptMcpGroup(String group, McpService service) {
+            adopted.put(group, service);
+            if (adoptions.getAndIncrement() == 0) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("registry release timeout");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+            }
+        }
+
+        @Override public void disconnectMcp(String group) { adopted.remove(group); }
     }
 
     /**
@@ -356,8 +797,9 @@ public class McpConnectionServiceTest {
      * fakes — connectServers()/disconnect()/applyConfig() run the REAL flow.
      */
     private static class SeamRecordingService extends McpConnectionService {
-        final List<FakeMcpService> createdFakes = new ArrayList<>();
+        final List<FakeMcpService> createdFakes = new CopyOnWriteArrayList<>();
         RuntimeException nextConnectFailure;
+        Runnable connectAction = () -> {};
         final Map<String, RuntimeException> failures = new HashMap<>();
 
         SeamRecordingService(List<ToolService> toolServices, java.util.function.Consumer<Boolean> onStateChange) {
@@ -368,8 +810,37 @@ public class McpConnectionServiceTest {
         public McpService createMcpService(List<McpServerConfig> servers) {
             var fake = new FakeMcpService(servers);
             fake.failure = failures.getOrDefault(servers.get(0).name(), nextConnectFailure);
+            fake.connectAction = connectAction;
             createdFakes.add(fake);
             return fake;
+        }
+    }
+
+    private static class PreferenceService extends SeamRecordingService {
+        final AtomicInteger connectServersCalls = new AtomicInteger();
+        final AtomicInteger enabledWrites = new AtomicInteger();
+        final AtomicInteger disconnects = new AtomicInteger();
+
+        PreferenceService(java.util.function.Consumer<Boolean> states) {
+            super(List.of(), states);
+        }
+
+        @Override
+        public void disconnect() {
+            disconnects.incrementAndGet();
+            super.disconnect();
+        }
+
+        @Override
+        protected void setMcpEnabledPreference(boolean enabled) {
+            enabledWrites.incrementAndGet();
+            super.setMcpEnabledPreference(enabled);
+        }
+
+        @Override
+        public IStatus connectServers() {
+            connectServersCalls.incrementAndGet();
+            return super.connectServers();
         }
     }
 
@@ -377,6 +848,7 @@ public class McpConnectionServiceTest {
     private static class FakeMcpService extends McpService {
         final List<McpServerConfig> configured;
         RuntimeException failure;
+        Runnable connectAction = () -> {};
         int connectCalls;
         int disconnectCalls;
 
@@ -388,6 +860,7 @@ public class McpConnectionServiceTest {
         @Override
         public void connect() {
             connectCalls++;
+            connectAction.run();
             if (failure != null) throw failure;
         }
 
