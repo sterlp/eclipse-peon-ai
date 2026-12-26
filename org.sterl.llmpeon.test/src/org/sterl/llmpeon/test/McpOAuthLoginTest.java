@@ -17,6 +17,7 @@ import org.sterl.llmpeon.mcp.oauth.McpToken;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
+import org.sterl.llmpeon.parts.config.McpPreferenceView;
 import org.sterl.llmpeon.tool.ToolService;
 
 public class McpOAuthLoginTest {
@@ -61,12 +62,30 @@ public class McpOAuthLoginTest {
         assertEquals(2, service.created.size());
         assertNull(registry.groups.get("mcp-arc1"));
     }
-    @Test public void savingPrefsAsksAgain() {
+    @Test public void savingPrefsAsksAgain() throws Exception {
         service.connectServers();
+        var docs = registry.groups.get("mcp-docs");
         answer.accept(false);
-        service.applyConfig();
+
+        savePreferences();
+
         assertEquals(List.of("arc1", "arc1"), questions);
         assertEquals(3, service.created.size());
+        assertSame(docs, registry.groups.get("mcp-docs"));
+        assertEquals(0, docs.closed);
+    }
+
+    @Test public void nonSaveServerKeyWriteDoesNotResetLoginPrompt() throws Exception {
+        service.connectServers();
+        answer.accept(false);
+        int created = service.created.size();
+        int asked = questions.size();
+
+        McpPreferenceInitializer.saveServers(McpPreferenceInitializer.loadServers());
+        service.applyConfig();
+
+        assertEquals(asked, questions.size());
+        assertEquals(created, service.created.size());
     }
     @Test public void loginConnectsOnlyThatServer() {
         service.connectServers();
@@ -173,6 +192,16 @@ public class McpOAuthLoginTest {
             release.countDown();
             executor.shutdownNow();
         }
+    }
+
+    private void savePreferences() throws Exception {
+        var view = new McpPreferenceView();
+        var field = McpPreferenceView.class.getDeclaredField("servers");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var viewServers = (List<McpServerConfig>) field.get(view);
+        viewServers.addAll(McpPreferenceInitializer.loadServers());
+        assertTrue(view.performOk());
     }
 
     private static class Service extends McpConnectionService {

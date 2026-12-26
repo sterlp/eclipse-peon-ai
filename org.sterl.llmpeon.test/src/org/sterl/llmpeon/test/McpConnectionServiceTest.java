@@ -29,6 +29,7 @@ import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
+import org.sterl.llmpeon.parts.config.McpPreferenceView;
 import org.sterl.llmpeon.tool.ToolService;
 
 /**
@@ -81,12 +82,16 @@ public class McpConnectionServiceTest {
         return service;
     }
 
-    private void recordEnabledPreferenceChanges(McpConnectionService service, boolean applyConfig) {
+    private void recordPreferenceChanges(McpConnectionService service, boolean applyConfig) {
         enabledPreferenceWrites.set(0);
         preferenceListener = event -> {
-            if (!PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())) return;
-            enabledPreferenceWrites.incrementAndGet();
-            if (applyConfig) service.applyConfig();
+            if (PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())) {
+                enabledPreferenceWrites.incrementAndGet();
+            }
+            if (applyConfig && (PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())
+                    || PeonConstants.PREF_MCP_SERVERS.equals(event.getKey()))) {
+                service.applyConfig();
+            }
         };
         node.addPreferenceChangeListener(preferenceListener);
     }
@@ -375,7 +380,7 @@ public class McpConnectionServiceTest {
         givenMcpConfig(List.of(server("ctx")), false);
         var service = newPreferenceService();
         service.applyConfig();
-        recordEnabledPreferenceChanges(service, true);
+        recordPreferenceChanges(service, true);
 
         McpPreferenceInitializer.setMcpEnabled(true);
         awaitMcpJobs();
@@ -397,7 +402,7 @@ public class McpConnectionServiceTest {
         givenMcpConfig(List.of(server("ctx")), false);
         var service = newPreferenceService();
         service.applyConfig();
-        recordEnabledPreferenceChanges(service, true);
+        recordPreferenceChanges(service, true);
 
         service.toggle(true);
         awaitMcpJobs();
@@ -412,7 +417,7 @@ public class McpConnectionServiceTest {
         givenMcpConfig(List.of(server("ctx")), true);
         var service = newPreferenceService();
         service.nextConnectFailure = new RuntimeException("boom");
-        recordEnabledPreferenceChanges(service, false);
+        recordPreferenceChanges(service, false);
 
         var status = service.connectServers();
 
@@ -430,7 +435,7 @@ public class McpConnectionServiceTest {
         service.connectServers();
         assertEquals(1, service.createdFakes.size());
         McpPreferenceInitializer.setMcpEnabled(true);
-        recordEnabledPreferenceChanges(service, true);
+        recordPreferenceChanges(service, true);
         service.connectServersCalls.set(0);
 
         service.toggle(false);
@@ -441,6 +446,100 @@ public class McpConnectionServiceTest {
         assertFalse(McpPreferenceInitializer.isMcpEnabled());
         assertEquals(0, service.connectServersCalls.get());
         assertEquals(1, service.createdFakes.size());
+    }
+
+    @Test
+    public void givenEmptyServersWithLegacyIntentOn_whenApplied_thenOffPersistedOnceWithoutConnect() throws Exception {
+        // GIVEN an empty server list with a legacy persisted On intent
+        givenMcpConfig(List.of(), true);
+        var service = newPreferenceService();
+        recordPreferenceChanges(service, true);
+
+        // WHEN the initial config is applied
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN the intent is normalized to Off exactly once and nothing connects
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertFalse(McpConnectionService.isEnabled());
+        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(0, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenLastServerExternallyRemovedAndReadded_thenIntentStaysOffWithoutReconnect() throws Exception {
+        // GIVEN a connected server whose raw intent is On
+        var ctx = server("ctx");
+        givenMcpConfig(List.of(ctx), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        recordPreferenceChanges(service, true);
+        preferenceStates.clear();
+        int connects = service.connectServersCalls.get();
+
+        // WHEN the last server is removed externally
+        McpPreferenceInitializer.saveServers(List.of());
+        awaitMcpJobs();
+
+        // THEN the service disconnects and persists Off once
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(List.of(false), preferenceStates);
+
+        // WHEN the server is added again externally
+        McpPreferenceInitializer.saveServers(List.of(ctx));
+        awaitMcpJobs();
+
+        // THEN the old On intent is not restored and no new connection is started
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+        assertFalse(preferenceStates.contains(true));
+    }
+
+    @Test
+    public void givenSaveWithEmptyServers_thenIntentOffOnce() throws Exception {
+        // GIVEN an empty preference page and a legacy persisted On intent
+        givenMcpConfig(List.of(), true);
+        var service = newPreferenceService();
+        recordPreferenceChanges(service, true);
+        var view = new McpPreferenceView();
+
+        // WHEN the real save path runs twice
+        assertTrue(view.performOk());
+        awaitMcpJobs();
+        assertTrue(view.performOk());
+        awaitMcpJobs();
+
+        // THEN only the first save persists Off and no connect is started
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(0, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenUnchangedConfigAfterFailure_whenApplyConfig_thenNoReconnectOrReset() throws Exception {
+        // GIVEN an applied config whose server connection failed
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        int connects = service.connectServersCalls.get();
+
+        // WHEN the unchanged config is applied again
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN neither a reconnect nor another service creation happens
+        assertEquals(connects, service.connectServersCalls.get());
+        assertEquals(1, service.createdFakes.size());
+        assertTrue(McpPreferenceInitializer.isMcpEnabled());
     }
 
     private McpServerConfig server(String name) {

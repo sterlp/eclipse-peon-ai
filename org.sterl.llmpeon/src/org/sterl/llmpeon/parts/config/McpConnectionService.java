@@ -120,7 +120,19 @@ public class McpConnectionService {
         return connected;
     }
 
-    private record McpApplied(List<McpServerConfig> servers, boolean enabled) {}
+    private record McpApplied(List<McpServerConfig> servers, boolean rawEnabled) {
+        boolean enabled() {
+            return !servers.isEmpty() && rawEnabled;
+        }
+
+        boolean emptyIntentOn() {
+            return servers.isEmpty() && rawEnabled;
+        }
+
+        McpApplied normalized() {
+            return emptyIntentOn() ? new McpApplied(servers, false) : this;
+        }
+    }
     private static class ServerState {
         final McpServerConfig config;
         volatile McpService service;
@@ -150,18 +162,27 @@ public class McpConnectionService {
 
     private McpApplied desiredState(boolean enabled) {
         var configured = McpPreferenceInitializer.loadServers();
-        return new McpApplied(configured, !configured.isEmpty() && enabled);
+        return new McpApplied(configured, enabled);
+    }
+
+    private void persistRawIntent(boolean enabled) {
+        if (McpPreferenceInitializer.isMcpEnabled() != enabled) {
+            McpPreferenceInitializer.setMcpEnabled(enabled);
+        }
     }
 
     public void applyConfig() {
-        var desired = desiredState();
+        var stored = desiredState();
+        boolean persistOff = stored.emptyIntentOn();
+        var desired = stored.normalized();
         synchronized (this) {
-            if (desired.equals(lastApplied)) return;
+            if (desired.equals(lastApplied) && !persistOff) return;
             asked.clear();
             servers.values().forEach(s -> s.error = null);
             lastApplied = desired;
             generation++;
         }
+        if (persistOff) persistRawIntent(false);
         applyState(desired);
     }
 
@@ -169,14 +190,34 @@ public class McpConnectionService {
         McpApplied desired;
         long toggleGeneration;
         synchronized (this) {
-            desired = desiredState(enabled);
+            desired = desiredState(enabled).normalized();
             lastApplied = desired;
             toggleGeneration = ++generation;
         }
-        McpPreferenceInitializer.setMcpEnabled(desired.enabled());
+        persistRawIntent(desired.rawEnabled());
         synchronized (this) {
             if (generation != toggleGeneration) return;
         }
+        applyState(desired);
+    }
+
+    public void mcpPreferencesSaved() {
+        var stored = desiredState();
+        boolean persistOff = stored.emptyIntentOn();
+        var desired = stored.normalized();
+        synchronized (this) {
+            lastApplied = desired;
+            generation++;
+            asked.clear();
+            servers.values().forEach(state -> {
+                if (state.service == null) {
+                    state.error = null;
+                    state.loginRequired = false;
+                    state.waiting = false;
+                }
+            });
+        }
+        if (persistOff) persistRawIntent(false);
         applyState(desired);
     }
 
@@ -186,7 +227,11 @@ public class McpConnectionService {
     }
 
     public IStatus connectServers() {
-        var configured = McpPreferenceInitializer.loadServers().stream()
+        var stored = desiredState();
+        if (stored.enabled()) {
+            synchronized (this) { lastApplied = stored; }
+        }
+        var configured = stored.servers().stream()
                 .filter(s -> !CodegraphServerFactory.NAME.equals(s.name())).toList();
         var removed = new ArrayList<ServerState>();
         synchronized (this) {

@@ -203,6 +203,8 @@ public class McpPreferenceView extends PreferencePage implements IWorkbenchPrefe
     @Override
     public boolean performOk() {
         McpPreferenceInitializer.saveServers(servers);
+        var service = connection.get();
+        if (service != null) service.mcpPreferencesSaved();
         return true;
     }
 
