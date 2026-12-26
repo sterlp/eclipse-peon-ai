@@ -248,6 +248,7 @@ public class McpConnectionService {
         boolean persistOff = stored.emptyIntentOn();
         var desired = stored.normalized();
         synchronized (this) {
+            resetChangedServers(lastApplied, desired);
             lastApplied = desired;
             generation++;
             servers.values().forEach(state -> {

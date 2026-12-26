@@ -592,6 +592,34 @@ public class McpConnectionServiceTest {
     }
 
     @Test
+    public void givenPerformOkRemovingConnectedServerWithInlineListener_thenSingleDisconnectFalseNotifyAndOffWrite() throws Exception {
+        // GIVEN a connected server and a synchronous preference listener
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        assertEquals(1, service.createdFakes.size());
+        var connected = service.createdFakes.get(0);
+        assertEquals(1, connected.connectCalls);
+        recordPreferenceChanges(service, true);
+        preferenceStates.clear();
+        int connects = service.connectServersCalls.get();
+        int writes = service.enabledWrites.get();
+        var view = new McpPreferenceView();
+
+        // WHEN the real save path removes the last server
+        savePreferences(view, List.of());
+        awaitMcpJobs();
+
+        // THEN one apply disconnects once, reports false once and persists Off once
+        assertEquals(1, service.disconnects.get());
+        assertEquals(1, connected.disconnectCalls);
+        assertEquals(List.of(false), preferenceStates);
+        assertEquals(writes + 1, service.enabledWrites.get());
+        assertEquals(connects, service.connectServersCalls.get());
+    }
+
+    @Test
     public void givenUnchangedConfigAfterFailure_whenApplyConfig_thenNoReconnectOrReset() throws Exception {
         // GIVEN an applied config whose server connection failed
         givenMcpConfig(List.of(server("ctx")), true);
@@ -685,9 +713,16 @@ public class McpConnectionServiceTest {
     private static class PreferenceService extends SeamRecordingService {
         final AtomicInteger connectServersCalls = new AtomicInteger();
         final AtomicInteger enabledWrites = new AtomicInteger();
+        final AtomicInteger disconnects = new AtomicInteger();
 
         PreferenceService(java.util.function.Consumer<Boolean> states) {
             super(List.of(), states);
+        }
+
+        @Override
+        public void disconnect() {
+            disconnects.incrementAndGet();
+            super.disconnect();
         }
 
         @Override

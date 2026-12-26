@@ -91,6 +91,27 @@ public class McpOAuthLoginTest {
         assertEquals(0, docs.closed);
     }
 
+    @Test public void changedConnectedOAuthServer_whenSaved_thenFollowUpConnectPromptsAgain() throws Exception {
+        service.connectServers();
+        answer.accept(true);
+        var docs = registry.groups.get("mcp-docs");
+        assertNotNull(registry.groups.get("mcp-arc1"));
+        assertEquals(List.of("arc1"), questions);
+
+        var changedArc = new McpServerConfig("arc1", null, "https://arc1-new.example/mcp");
+        service.deferConnect = true;
+        savePreferences(List.of(
+                new McpServerConfig("docs", null, "https://docs.example/mcp"), changedArc));
+        service.deferConnect = false;
+        service.connectServers();
+
+        assertEquals(List.of("arc1", "arc1"), questions);
+        assertSame(docs, registry.groups.get("mcp-docs"));
+        assertEquals(0, docs.closed);
+        assertTrue(service.created.stream().anyMatch(f -> f.config.equals(changedArc)
+                && !f.config.headers().containsKey("Authorization")));
+    }
+
     @Test public void nonSaveServerKeyWriteDoesNotResetLoginPrompt() throws Exception {
         service.connectServers();
         answer.accept(false);
@@ -213,12 +234,16 @@ public class McpOAuthLoginTest {
     }
 
     private void savePreferences() throws Exception {
+        savePreferences(McpPreferenceInitializer.loadServers());
+    }
+
+    private void savePreferences(List<McpServerConfig> servers) throws Exception {
         var view = new McpPreferenceView();
         var field = McpPreferenceView.class.getDeclaredField("servers");
         field.setAccessible(true);
         @SuppressWarnings("unchecked")
         var viewServers = (List<McpServerConfig>) field.get(view);
-        viewServers.addAll(McpPreferenceInitializer.loadServers());
+        viewServers.addAll(servers);
         assertTrue(view.performOk());
     }
 
@@ -227,6 +252,7 @@ public class McpOAuthLoginTest {
         final List<String> logins = new ArrayList<>();
         List<String> changed = List.of();
         boolean deferred;
+        boolean deferConnect;
         Runnable pending;
         Runnable connectAction = () -> {};
         Service(Registry registry, Consumer<Boolean> states) { super(List.of(registry), states); }
@@ -241,7 +267,7 @@ public class McpOAuthLoginTest {
             saveToken(name, new McpToken("private-token", "private-refresh", Instant.now().plusSeconds(3600), "client", "secret"));
         }
         @Override protected void scheduleLogin(Runnable task) { if (deferred) pending = task; else task.run(); }
-        @Override public void connect() { connectServers(); }
+        @Override public void connect() { if (!deferConnect) connectServers(); }
         @Override protected List<String> refreshDue() { var result = changed; changed = List.of(); return result; }
     }
     private static class Fake extends McpService {
