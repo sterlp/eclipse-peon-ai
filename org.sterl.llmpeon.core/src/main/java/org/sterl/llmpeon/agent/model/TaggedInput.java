@@ -24,13 +24,15 @@ public abstract sealed class TaggedInput implements Input
 
     /** Head prefixes the readers classify by (R-TR-2/7) — the only place these literals live. */
     static final String FILE_HEAD = "file: ";
+    public static final String CONTEXT_HEAD = "context";
+    public static final String CONTEXT_PREFIX = "context: ";
     public static final String WEB_HEAD = "web: ";
     static final String PICTURE_HEAD = "picture: ";
     static final String TOOL_PICTURE_BODY = "added by the picture tool, not typed by the user";
     static final String USER_PICTURE_BODY = "attached by the user";
 
     /** What a pure block is, read from its head alone — the memory keeps no Java type (R-TR-10). */
-    public enum Kind { UNTAGGED, FILE, PICTURE, HARNESS }
+    public enum Kind { UNTAGGED, FILE, PICTURE, CONTEXT, HARNESS }
 
     /** R-TR-6/12: the static system prompt text; no code fence, no trailing LN — like the block itself. */
     public static final String INFO =
@@ -96,6 +98,7 @@ public abstract sealed class TaggedInput implements Input
         if (head.isEmpty()) return Kind.UNTAGGED;
         if (head.get().startsWith(FILE_HEAD)) return Kind.FILE;
         if (head.get().startsWith(PICTURE_HEAD)) return Kind.PICTURE;
+        if (head.get().equals(CONTEXT_HEAD) || head.get().startsWith(CONTEXT_PREFIX)) return Kind.CONTEXT;
         return Kind.HARNESS;
     }
 

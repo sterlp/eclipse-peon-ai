@@ -26,7 +26,7 @@ class InputModelTest {
     // R-TR-1
     @Test
     void contextTextRendersOneSymmetricBlock() {
-        List<Content> contents = new ContextInput("context: memory", "x").toContents();
+        List<Content> contents = new ContextInput("memory", "x").toContents();
 
         assertThat(contents).containsExactly(
                 TextContent.from("//-- Start context: memory" + NL + "x" + NL + "//-- End context: memory"));

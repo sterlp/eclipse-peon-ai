@@ -25,6 +25,7 @@ Tool-Call und manchmal eine falsche Entscheidung.
 | **Review** | Review-Agent (`reviewPlanAgent`), read-only im Code, Verdict ACCEPTED/CONCERNS/REJECTED | Reviewer, QA-Agent, Peon-Review, Da Dok |
 | **Scaffold** | Built-in-Agent, der Agents/Skills/Commands anlegt und pflegt | Peon-Scaffold, Config-Agent, Housekeeper |
 | **Compact** | Sub-Agent-Loop, der die History verdichtet (`compactSession`); sein Name erscheint als Absender-Stempel im Chat | Compressor, Summarizer, Da Scribe |
+| **Lane** | Ein Gespräch mit eigenen Agenten, Kontext, Queue und Verlauf, das neben anderen läuft — im Plugin ein Chat-Tab, in der Fabrik ein Projekt; Lanes erreichen sich nur über Nachrichten ([Lanes](../org.sterl.llmpeon.core/docs/lanes.md)). Nicht die urgent/normal-„Lane" der Queue | Tab-Session, Chat-Instanz |
 | **Custom Agent** | Nutzerdefinierter Agent aus `AGENT.md` mit Frontmatter | User-Agent, eigener Agent |
 
 ## Domäne — Arbeitsweise
@@ -68,7 +69,8 @@ entschieden · 🔒 geklärt.
 |---|---|---|
 | **Static Context** | Der System-Prompt-Anteil: Env (Datum, OS, Datei-Regeln). **Kein** Projekt, kein Memory | System-Kontext, Preamble |
 | **Turn Context** | Pro Turn in die History gehängt: gewähltes Projekt, Workspace-Memory, Dateien | dynamischer Kontext, Laufzeit-Kontext |
-| **ContextItem** | Der Typ, der beides trägt (`render()`, dedupKey) | Kontext-Block, Snippet |
+| **ContextItem** | Etwas vom Harness, das als Datei existiert und automatisch geladen wird (AGENTS*.md, Memory, Docs-Index); der Typ trägt `render()` und dedupKey. Der Compact entfernt es, der Turn-Kontext hängt es danach frisch an ([R-TR-9](../org.sterl.llmpeon.core/docs/tagged-results.md)) | Kontext-Block, Snippet |
+| **Tagged Item** | Jeder Block `//-- Start <head>` … `//-- End <head>`, mit dem wir dem LLM Metadaten geben (Herkunft, Vertrauen): Datei-Anhang, Bild, Queue-Nachricht, Web-/MCP-Ergebnis, ContextItem. Jedes ContextItem ist ein Tagged Item, nicht umgekehrt | Tag, Harness-Block |
 | **Compact** | Verdichten der History — siehe Agenten-Tabelle (Stempel-Name `Compact`) | Compress, Zusammenfassen, Summarize |
 | **Workspace Memory** | Der projektlokale Merkspeicher (memory*-Tools) | Guidelines, Notizen |
 

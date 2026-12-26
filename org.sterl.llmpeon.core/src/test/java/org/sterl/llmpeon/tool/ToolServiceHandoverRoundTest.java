@@ -108,6 +108,22 @@ class ToolServiceHandoverRoundTest {
         }
     }
 
+    @Test
+    void shortHandoverCompressorRetriesTransientApiError() {
+        var fixture = new Fixture(List.of(
+                call("compact", CompactSessionTool.NAME, "{\"handover\":\"Next step\"}"),
+                call("a", "missingA", "{}")), false);
+        fixture.retryCompressor = true;
+        fixture.agent.addMessage(UserMessage.from("Original follow-up"));
+        org.assertj.core.api.Assertions.assertThatCode(fixture::run).doesNotThrowAnyException();
+        assertThat(fixture.compactStatus).isEqualTo(org.sterl.llmpeon.model.CompactResult.Status.COMPACTED);
+        assertThat(fixture.compressorCalls.get()).isEqualTo(2);
+        assertThat(fixture.agent.getMemory().getCopy().stream()
+                .filter(ToolExecutionResultMessage.class::isInstance)
+                .map(ToolExecutionResultMessage.class::cast)
+                .map(ToolExecutionResultMessage::id)).containsExactly("a");
+    }
+
     private static ToolExecutionRequest call(String id, String name, String arguments) {
         return ToolExecutionRequest.builder().id(id).name(name).arguments(arguments).build();
     }
@@ -134,6 +150,10 @@ class ToolServiceHandoverRoundTest {
         List<ChatMessage> next;
         int tokensBeforeFresh;
         Integer providerBeforeFresh;
+        boolean retryCompressor;
+        boolean compressing;
+        final AtomicInteger compressorCalls = new AtomicInteger();
+        org.sterl.llmpeon.model.CompactResult.Status compactStatus;
 
         Fixture(List<ToolExecutionRequest> calls, boolean followUp) {
             this(calls, followUp, false);
@@ -143,6 +163,12 @@ class ToolServiceHandoverRoundTest {
             var rounds = new AtomicInteger();
             var model = new ConfiguredChatModel(LlmConfig.builder().model("main").autoCompactAfter(0).build(),
                     new StreamMock().buildMock(r -> {
+                        if (compressing && retryCompressor) {
+                            if (compressorCalls.incrementAndGet() == 1) {
+                                throw new dev.langchain4j.exception.HttpException(503, "temporarily unavailable");
+                            }
+                            return ChatResponse.builder().aiMessage(AiMessage.from("Compressed history")).build();
+                        }
                         if (rounds.incrementAndGet() == 1) {
                             return ChatResponse.builder().aiMessage(AiMessage.builder().text("discard text")
                                     .thinking("discard thinking").toolExecutionRequests(calls).build())
@@ -158,13 +184,21 @@ class ToolServiceHandoverRoundTest {
                 @Override public void queuedInputsCommitted() { committed.incrementAndGet(); super.queuedInputsCommitted(); }
                 @Override public org.sterl.llmpeon.model.CompactResult compact(AiMonitor monitor, String handover) {
                     if (failure) return org.sterl.llmpeon.model.CompactResult.failedEmpty(null, "empty");
-                    return super.compact(monitor, handover);
+                    compressing = true;
+                    try {
+                        var result = super.compact(monitor, handover);
+                        compactStatus = result.status();
+                        return result;
+                    } finally {
+                        compressing = false;
+                    }
                 }
             };
             agent.getMemory().add(UserMessage.from("old history"));
             agent.getMemory().add(AiMessage.from("old answer"));
             request = ToolLoopRequest.builder().chatModel(model).memory(agent.getMemory())
-                    .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig)).monitor(AiMonitor.NULL_MONITOR).build();
+                    .owner(LoopOwner.of(agent, LlmConfig::devAgentConfig)).monitor(AiMonitor.NULL_MONITOR)
+                    .retry(new org.sterl.llmpeon.streaming.ApiRetry(10)).build();
             if (followUp) request.appendAfterResults(UserMessage.from("follow-up"));
         }
 

@@ -7,7 +7,7 @@ import dev.langchain4j.data.message.UserMessage;
 
 /**
  * https://github.com/sterlp/eclipse-peon-ai/issues/163
- * <tool_call> <function=Read> <parameter=file_path> /Users/sterlp/dev/workset/peon-ai/aifactory/peon-plan/review-findings.md </parameter> <parameter=limit> 5 </parameter> </function> </tool_call>
+ * <tool_call> <function=Read> <parameter=file_path> /home/user/project/peon-plan/review-findings.md </parameter> <parameter=limit> 5 </parameter> </function> </tool_call>
  */
 public class RescueToolComponent {
 

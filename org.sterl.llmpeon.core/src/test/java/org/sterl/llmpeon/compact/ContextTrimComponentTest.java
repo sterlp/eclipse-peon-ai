@@ -86,7 +86,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(ai("result", thinking));
 
         // WHEN
-        var outcome = subject.stage(messages, 3200);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(3200));
 
         // THEN — thinking is front-capped at 9000: the anchor marks the dropped head, the end stays
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -106,7 +106,7 @@ class ContextTrimComponentTest {
                 ai("a2", "T".repeat(15000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 4000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4000));
 
         // THEN — the last real user message stays full, the earlier one is dropped (state-only, no state)
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -124,7 +124,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(earlier, ai("ok", "T".repeat(15000)), user("current question"));
 
         // WHEN
-        var outcome = subject.stage(messages, 3200);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(3200));
 
         // THEN — only the state (context item) of the earlier message survives, its real text is dropped
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -141,7 +141,7 @@ class ContextTrimComponentTest {
                 user(ToolService.COMPACT_HINT + " (now)"));
 
         // WHEN
-        var outcome = subject.stage(messages, 3500);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(3500));
 
         // THEN — the hint is state (constant exclusion), the earlier real message is the full one
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -155,7 +155,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(ai("a1", "T".repeat(15000)), toolResult("read", "y".repeat(3000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 4200);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4200));
 
         // THEN — stage 1 runs without a user reduction target; AI text and (uncapped) tools stay full
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -178,7 +178,7 @@ class ContextTrimComponentTest {
                 toolResult("write", "R".repeat(12000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 7000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(7000));
 
         // THEN — thinking, tool arguments and tool results are all capped at 6000 (R-CIB-4.3, F3)
         assertThat(outcome.stage()).isEqualTo(Stage.TOOL_RESULTS);
@@ -191,19 +191,19 @@ class ContextTrimComponentTest {
     // ---------- final stage ----------
 
     @Test
-    void finalStage_capsEachMessageToRestTokensTimes3OverN() {
+    void finalStage_capsOtherMessagesToRestTokensTimes3OverNMinusOne() {
         // GIVEN — three messages, none of the earlier stages fits a 1000-token budget
         var messages = List.<ChatMessage>of(ai("a", "T".repeat(12000)), toolResult("write", "R".repeat(12000)),
-                user("q " + "U".repeat(3000)));
+                user("q " + "U".repeat(600)));
 
         // WHEN
-        var outcome = subject.stage(messages, 1000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(1000));
 
-        // THEN — the per-message cap (restTokens×3/n) is applied to every finished render:
-        // no 2000-char run of any filler survives (stage 2 alone would leave 6000-char runs),
-        // but the content heads are still there
+        // THEN — restTokens×3/(n−1) caps the other renders; the last user stays full.
+        // The smaller user fixture leaves room for the content heads.
+        // Stage 2 alone would leave 6000-char runs.
         assertThat(outcome.stage()).isEqualTo(Stage.PER_MESSAGE);
-        assertThat(outcome.input()).doesNotContain("T".repeat(2000)).doesNotContain("R".repeat(2000)).doesNotContain("U".repeat(2000));
+        assertThat(outcome.input()).doesNotContain("T".repeat(2000)).doesNotContain("R".repeat(2000)).contains("U".repeat(600));
         assertThat(outcome.input()).contains("T".repeat(900)).contains("TOOL RESULT:").contains("USER:\nq U");
     }
 
@@ -211,19 +211,19 @@ class ContextTrimComponentTest {
     void finalStage_estimateStaysWithinBudget_guaranteed() {
         // GIVEN — fixtures and budgets where only the final stage can fit
         var multi = List.<ChatMessage>of(ai("a", "T".repeat(12000)), toolResult("write", "R".repeat(12000)),
-                user("q " + "U".repeat(3000)));
+                user("q"));
         var single = List.<ChatMessage>of(toolResult("big", "Z".repeat(50000)));
 
         // WHEN/THEN — for every budget the final estimate never exceeds it (R-CIB-4.4 termination
         // guarantee; mutation of the ×3 inverse (e.g. back to ×7/2) must turn this red)
         for (var budget : List.of(100, 500, 1000, 4000)) {
-            var outcome = subject.stage(multi, budget);
+            var outcome = subject.stage(multi, TrimBudget.forTarget(budget));
             assertThat(outcome.stage()).as("multi, budget %d".formatted(budget)).isEqualTo(Stage.PER_MESSAGE);
             assertThat(outcome.estimateAfter()).as("multi, budget %d".formatted(budget))
                     .isLessThanOrEqualTo(budget);
         }
         for (var budget : List.of(100, 500, 1000)) {
-            var outcome = subject.stage(single, budget);
+            var outcome = subject.stage(single, TrimBudget.forTarget(budget));
             assertThat(outcome.stage()).as("single, budget %d".formatted(budget)).isEqualTo(Stage.PER_MESSAGE);
             assertThat(outcome.estimateAfter()).as("single, budget %d".formatted(budget))
                     .isLessThanOrEqualTo(budget);
@@ -236,7 +236,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(toolResult("big", "Z".repeat(50000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 500);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(500));
 
         // THEN — the message is capped, the compact still delivers
         assertThat(outcome.stage()).isEqualTo(Stage.PER_MESSAGE);
@@ -301,7 +301,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(ai("a", "T".repeat(15000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 3200);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(3200));
 
         // THEN — "session truncated" + one caps line, exactly once, at the input end (R-CIB-5);
         // no per-message "(trimmed)" tags in compact mode
@@ -326,7 +326,7 @@ class ContextTrimComponentTest {
                 ai("a", "T".repeat(15000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 4000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4000));
 
         // THEN — the reinsert marker message is state (constant exclusion), the later question is the
         // full last real user message
@@ -347,7 +347,7 @@ class ContextTrimComponentTest {
                 ai("a", "T".repeat(15000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 4000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4000));
 
         // THEN — the re-seed never claims the last-real-user slot, so its marker block (and with it
         // the old summary) falls out of the staged input while the context text stays (R-CC-9)
@@ -424,7 +424,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(toolResult("write", "R".repeat(9000)), user("q"));
 
         // WHEN
-        var outcome = subject.stage(messages, 2500);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(2500));
 
         // THEN — the block is classified by its TOOL RESULT: prefix (no instanceof, R-TR-7):
         // the header survives, the body after the "result:\n" marker is head-capped at 6000
@@ -438,11 +438,11 @@ class ContextTrimComponentTest {
     void perMessageStage_sizesCapAgainstKLine_staysWithinBudget() {
         // GIVEN — a pure context block and a 12k tool result; stage 1 (4k tokens) and stage 2
         // (2k tokens) both exceed the 1500-token budget, so the per-message stage wins
-        var block = new ContextInput("codegraph: peon-ai #a1b2", "cg-body").toString();
+        var block = new ContextInput("codegraph peon-ai #a1b2", "cg-body").toString();
         var messages = List.<ChatMessage>of(UserMessage.from(block), toolResult("codegraph", "R".repeat(12000)));
 
         // WHEN
-        var outcome = subject.stage(messages, 1500);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(1500));
 
         // THEN — the block is gone from the input, K is disclosed on its own line, and the cap is
         // sized against that line (R-CIB-4.4 fixed point): estimate never exceeds the budget
@@ -454,6 +454,26 @@ class ContextTrimComponentTest {
         assertThat(outcome.estimateAfter()).isLessThanOrEqualTo(1500);
     }
 
+
+    // UC-TR-1
+    @Test
+    void onlyContextBlocksAreDropped() {
+        var context = "//-- Start context: memory\nmemory body\n//-- End context: memory";
+        var queued = "//-- Start queued_user_message\nbitte auch die Tests\n//-- End queued_user_message";
+        var file = "//-- Start file: notes.txt\nnotes body\n//-- End file: notes.txt";
+        var outcome = subject.stage(List.of(UserMessage.from(context), UserMessage.from(queued), UserMessage.from(file)), 0);
+        assertThat(outcome.input()).isEqualTo(queued + "\n" + file + "\nsession truncated\ncontext blocks dropped: 1");
+        assertThat(outcome.contextBlocksDropped()).isEqualTo(1);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"queued_user_message", "async result: Plan"})
+    void harnessBlocksStay(String head) {
+        var block = TaggedInput.PREFIX + head + "\nretained body\n" + TaggedInput.SUFFIX + head;
+        var outcome = subject.stage(List.of(UserMessage.from(block)), 0);
+        assertThat(outcome.input()).isEqualTo(block);
+        assertThat(outcome.contextBlocksDropped()).isZero();
+    }
 
     // ---------- helpers ----------
 
@@ -479,7 +499,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(user("real-question " + "B".repeat(2000)), ai("a", "T".repeat(15000)), picture);
 
         // WHEN
-        var outcome = subject.stage(messages, 4000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4000));
 
         // THEN
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);
@@ -495,7 +515,7 @@ class ContextTrimComponentTest {
         var messages = List.<ChatMessage>of(user("real-question " + "B".repeat(2000)), ai("a", "T".repeat(15000)), a, b);
 
         // WHEN
-        var outcome = subject.stage(messages, 4000);
+        var outcome = subject.stage(messages, TrimBudget.forTarget(4000));
 
         // THEN — both placeholders reach the summary input, the question stays
         assertThat(outcome.stage()).isEqualTo(Stage.THINK_AND_USER);

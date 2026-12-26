@@ -63,7 +63,8 @@ public class CompactService {
      * {@link CompactResult} carrying the summary (R-CC-14) — the caller emits the start/end lines
      * and re-seeds the memory.
      *
-     * The staging budget is the config's {@code autoCompactAfter} (R-CIB-1) — not a parameter.
+     * The raw staging budget is the config's {@code autoCompactAfter} (R-CIB-1) — not a parameter.
+     * The stager truncates to budget minus reserve (R-CIB-8).
      *
      * @param requestTokens R-CC-12: the last provider-reported input tokens, captured by the
      *                      caller BEFORE its memory clear — {@code null} when never reported

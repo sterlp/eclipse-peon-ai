@@ -9,7 +9,6 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.agent.model.TaggedInput;
 import org.sterl.llmpeon.model.CompactResult;
-import org.sterl.llmpeon.queuedmessages.UserMessageQueue;
 import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.shared.StringUtil;
 import org.sterl.llmpeon.tool.ToolService;
@@ -29,7 +28,8 @@ import dev.langchain4j.data.message.UserMessage;
  * dedup on the joined renders (LinkedHashSet, keep-first, before any caps — R-CIB-2) → estimate
  * (chars/3, R-CIB-1) → stage 1 (thinking 9000 front-cap, only the last real user message full)
  * → re-estimate → stage 2 (tool results/arguments + thinking 6000) → re-estimate → final stage
- * (per-message cap = restTokens×3/n, head-keep, termination guaranteed). The stage caps classify
+ * (other messages capped to restTokens×3/(n−1), last real user uncapped — R-CIB-7).
+ * The budget bound holds only when the last user render plus disclosure fits. The stage caps classify
  * on the tag prefixes only (R-TR-7) — no instanceof. The disclosure ("session truncated" + one
  * caps line) is appended once at the input end when something was capped or collapsed; the
  * "context blocks dropped: K" line rides along as its own line, budget-independent, only when
@@ -53,6 +53,15 @@ public class ContextTrimComponent {
                           long droppedChars, int duplicatesCollapsed, int contextBlocksDropped,
                           List<MessageStat> messages) {}
 
+    static final int COMPRESSOR_ANSWER_RESERVE = 6000;
+    static final int RESERVE_HALF_BELOW = 2 * COMPRESSOR_ANSWER_RESERVE;
+
+    static int targetTokens(int budget) {
+        int reserve = budget < RESERVE_HALF_BELOW ? budget / 2 : COMPRESSOR_ANSWER_RESERVE;
+        return budget - reserve;
+    }
+
+    /** Stages against the raw compact budget minus the compressor reserve (R-CIB-8). */
     public Outcome stage(List<ChatMessage> messages, int budgetTokens) {
         // ONE render implementation (R-TR-8): the per-message blocks, uncapped. Pure context
         // blocks fly out BEFORE the compact input (R-TR-9, counted — a filter, not a cap);
@@ -81,8 +90,9 @@ public class ContextTrimComponent {
             return outcome(entries, uncapped(entries), CompactResult.Stage.NONE, duplicatesCollapsed,
                     contextBlocksDropped, estimateBefore, null);
         }
-        // Under budget: nothing is truncated — except dedup, which must be disclosed, not silent (F4).
-        if (estimateBefore <= budgetTokens) {
+        int target = targetTokens(budgetTokens);
+        // Under target (budget − reserve, R-CIB-8): nothing is truncated — except dedup, which must be disclosed, not silent (F4).
+        if (estimateBefore <= target) {
             var caps = duplicatesCollapsed > 0 ? capsLine(CompactResult.Stage.NONE, 0, duplicatesCollapsed) : null;
             return outcome(entries, uncapped(entries), CompactResult.Stage.NONE, duplicatesCollapsed,
                     contextBlocksDropped, estimateBefore, caps);
@@ -93,7 +103,7 @@ public class ContextTrimComponent {
         // Stage 1 (R-CIB-4.1): think front-capped at 9000, only the last real user message full,
         // tools uncapped (capped in stage 2), earlier user messages state-only.
         var stage1 = staged(entries, STAGE1_THINK_CAP, 0, lastRealUser);
-        if (estimate(stage1) <= budgetTokens) {
+        if (estimate(stage1) <= target) {
             return outcome(entries, stage1, CompactResult.Stage.THINK_AND_USER, duplicatesCollapsed,
                     contextBlocksDropped, estimateBefore,
                     capsLine(CompactResult.Stage.THINK_AND_USER, 0, duplicatesCollapsed));
@@ -101,18 +111,21 @@ public class ContextTrimComponent {
 
         // Stage 2 (R-CIB-4.3): tool results + tool arguments + thinking capped at 6000.
         var stage2 = staged(entries, STAGE2_CAP, STAGE2_CAP, lastRealUser);
-        if (estimate(stage2) <= budgetTokens) {
+        if (estimate(stage2) <= target) {
             return outcome(entries, stage2, CompactResult.Stage.TOOL_RESULTS, duplicatesCollapsed,
                     contextBlocksDropped, estimateBefore,
                     capsLine(CompactResult.Stage.TOOL_RESULTS, 0, duplicatesCollapsed));
         }
 
-        // Final stage (R-CIB-4.4): per-message cap = restTokens×3/n, head-keep. Termination
-        // guaranteed: sum ≤ n·capChars → estimate ≤ restTokens + overhead = budget.
+        // R-CIB-7: reserve the full last user render before capping the other messages.
         int n = Math.max(1, nonEmptyCount(stage2));
-        int cap = perMessageCap(budgetTokens, n, duplicatesCollapsed, contextBlocksDropped,
-                perMessageCap(budgetTokens, n, duplicatesCollapsed, contextBlocksDropped, 0));
-        var finalCapped = stage2.stream().map(c -> new Capped(c.entry(), StringUtil.trimToLength(c.render(), cap))).toList();
+        int lastUserTokens = stage2.stream().filter(c -> c.entry().message() == lastRealUser)
+                .mapToInt(c -> ChatMessageUtil.estimateTokens(c.entry().uncapped())).sum();
+        int cappedCount = Math.max(1, n - (lastRealUser == null ? 0 : 1));
+        int cap = perMessageCap(target, n, cappedCount, lastUserTokens, duplicatesCollapsed, contextBlocksDropped,
+                perMessageCap(target, n, cappedCount, lastUserTokens, duplicatesCollapsed, contextBlocksDropped, 0));
+        var finalCapped = stage2.stream().map(c -> new Capped(c.entry(), c.entry().message() == lastRealUser
+                ? c.entry().uncapped() : StringUtil.trimToLength(c.render(), cap))).toList();
         return outcome(entries, finalCapped, CompactResult.Stage.PER_MESSAGE, duplicatesCollapsed,
                 contextBlocksDropped, estimateBefore,
                 capsLine(CompactResult.Stage.PER_MESSAGE, cap, duplicatesCollapsed));
@@ -138,9 +151,8 @@ public class ContextTrimComponent {
         int dropped = 0;
         for (var b : blocks) {
             if (b.startsWith(ChatMessageUtil.SYSTEM_PREFIX)) continue;
-            // R-TR-12: a user's file attachment never comes back after the compact — it is no context block
-            if (TaggedInput.kindOf(b) == TaggedInput.Kind.FILE) { kept.add(b); continue; }
-            if (TaggedInput.isTagged(b)) { dropped++; continue; }
+            var kind = TaggedInput.kindOf(b);
+            if (kind == TaggedInput.Kind.CONTEXT || kind == TaggedInput.Kind.PICTURE) { dropped++; continue; }
             kept.add(b);
         }
         return new BlockDrop(List.copyOf(kept), dropped);
@@ -237,8 +249,8 @@ public class ContextTrimComponent {
 
     /**
      * Real user text = ANY untagged TextContent that is no marker (context-message-concept.md,
-     * R-TR-11) — recognised by tag, never by position. Compact hint, queued marker and reinsert
-     * marker are state, referenced via their named constants (ADR-0056.4) — never literals.
+     * R-TR-11) — recognised by tag, never by position. Compact hint and reinsert marker are
+     * state; queued messages are real user text (R-CIB-7).
      * The reinsert case is live production, not history only: since ADR-0076 the compact's single
      * re-seed message ends on the marker block, so it never claims the "last real user message"
      * slot and its old summary drops out of the staged input from stage 1 on
@@ -252,7 +264,6 @@ public class ContextTrimComponent {
     private static boolean isRealUserText(String text) {
         if (StringUtil.hasNoValue(text) || TaggedInput.isTagged(text)) return false;
         return !text.startsWith(ToolService.COMPACT_HINT)
-                && !text.startsWith(UserMessageQueue.QUEUED_MARKER_PREFIX)
                 && !text.startsWith(CompactConstants.REINSERT_MARKER);
     }
 
@@ -261,14 +272,16 @@ public class ContextTrimComponent {
      * tokens→chars via {@link ChatMessageUtil#tokensToChars(int)}. The R-TR-9 drop line is part
      * of the disclosure it sizes against. The outer pass makes it a fixed point: the final
      * disclosure (digits of {@code cap} ≤ digits of the inner cap) is no longer than the one the
-     * cap was computed against → the final estimate never exceeds the budget.
+     * cap was computed against. The last real user render is reserved and never capped; the
+     * budget bound therefore requires that render plus disclosure to fit.
      */
-    private int perMessageCap(int budgetTokens, int n, int duplicatesCollapsed, int contextBlocksDropped, int capForDisclosure) {
+    private int perMessageCap(int budgetTokens, int n, int cappedCount, int lastUserTokens,
+                              int duplicatesCollapsed, int contextBlocksDropped, int capForDisclosure) {
         var nl = System.lineSeparator();
         var kLine = contextBlocksDropped > 0 ? nl + CONTEXT_BLOCKS_DROPPED + contextBlocksDropped : "";
         var disclosure = DISCLOSURE_MARKER + nl + capsLine(CompactResult.Stage.PER_MESSAGE, capForDisclosure, duplicatesCollapsed) + kLine;
-        int restTokens = Math.max(0, budgetTokens - ChatMessageUtil.estimateTokens(disclosure + nl.repeat(n)));
-        return ChatMessageUtil.tokensToChars(restTokens) / n;
+        int restTokens = Math.max(0, budgetTokens - ChatMessageUtil.estimateTokens(disclosure + nl.repeat(n)) - lastUserTokens);
+        return ChatMessageUtil.tokensToChars(restTokens) / cappedCount;
     }
 
     /**

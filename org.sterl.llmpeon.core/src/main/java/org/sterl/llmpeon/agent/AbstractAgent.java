@@ -365,7 +365,7 @@ public abstract class AbstractAgent implements AiAgent {
      * <p>
      * Releasing without that atomicity left an input that arrived between the last
      * {@code pollNext()} and {@code working.set(false)} waiting for a turn that had already ended: no
-     * answer, and with one {@code done} per turn (aifactory {@code ProjectRuntime#submit}) no
+     * answer, and for a host awaiting one {@code done} signal per turn, no
      * end-of-turn event either — it waited until an unrelated send picked it up.
      *
      * @return the entry this turn still has to answer; {@code null} means the slot was released

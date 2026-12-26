@@ -45,6 +45,11 @@ class ContextInputRenderingTest {
         assertThat(plain.render().head()).isEqualTo("context");
         assertThat(plain.render().body()).isEqualTo("plain");
 
+        var store = org.mockito.Mockito.mock(org.sterl.llmpeon.memory.guideline.MemoryStore.class);
+        org.mockito.Mockito.when(store.read()).thenReturn(java.util.List.of());
+        var memory = new org.sterl.llmpeon.memory.guideline.MemoryContextItem(store).render();
+        assertThat(memory.head()).matches("context: memory#[0-9a-f-]+:2");
+
         // AND — a file that is not there still means "nothing to inject"
         assertThat(new DiskFileContextItem(tmp.resolve("missing.md")).render()).isNull();
     }

@@ -20,13 +20,12 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * {@link FileLlmConfigStore}: whole-file rewrite, deterministic bytes, atomic and owner-only write.
  *
- * <p><b>No {@code UC-WP-*} marker on any test here — deliberately.</b> This is a core component and
- * {@code aifactory/docs/config.md} is a factory feature doc, so the {@code UC-WP-*} use cases
- * are carried by the factory tests that use this store, not by this class; an invented marker would
- * be a false anchor ({@code AGENTS-DEV.md} marker rule).</p>
+ * <p>This is a core component. Use cases from a host app's config feature doc are covered by
+ * the host's tests that use this store, not by this class; an invented use-case marker here would
+ * be a false anchor.</p>
  *
  * <p>Every path lives in a {@link TempDir} — nothing here may read or write {@code ~/.peon},
- * {@code ~/.aifactory}, {@code $HOME} or {@code /}.</p>
+ * a host-specific config directory, {@code $HOME} or {@code /}.</p>
  */
 class FileLlmConfigStoreTest {
 

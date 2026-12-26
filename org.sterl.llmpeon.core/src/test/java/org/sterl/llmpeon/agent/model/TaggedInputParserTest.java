@@ -13,6 +13,12 @@ import org.sterl.llmpeon.agent.model.TaggedInput.Kind;
 @Timeout(1)
 class TaggedInputParserTest {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"context, CONTEXT", "context: x, CONTEXT", "contextual, HARNESS", "context:x, HARNESS", "env, HARNESS", "context: Using 🧩: review, CONTEXT"})
+    void contextKind(String head, Kind expected) {
+        assertThat(TaggedInput.kindOf("//-- Start " + head + "\nbody\n//-- End " + head)).isEqualTo(expected);
+    }
+
     private static final String NL = System.lineSeparator();
 
     // R-TR-2
@@ -29,7 +35,7 @@ class TaggedInputParserTest {
                 "//-- Start picture:x" + NL + "x" + NL + "//-- End picture:x");
 
         assertThat(blocks.stream().map(TaggedInput::kindOf).toList()).containsExactly(
-                Kind.FILE, Kind.PICTURE, Kind.HARNESS, Kind.HARNESS, Kind.HARNESS, Kind.HARNESS);
+                Kind.FILE, Kind.PICTURE, Kind.CONTEXT, Kind.HARNESS, Kind.HARNESS, Kind.HARNESS);
         assertThat(blocks.stream().map(TaggedInput::headOf).toList()).containsExactly(
                 Optional.of("file: a.txt"), Optional.of("picture: b.png"), Optional.of("context: memory"),
                 Optional.of("queued_user_message"), Optional.of("file:x"), Optional.of("picture:x"));

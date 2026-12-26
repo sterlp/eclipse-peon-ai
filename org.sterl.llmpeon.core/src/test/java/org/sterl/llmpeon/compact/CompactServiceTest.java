@@ -102,7 +102,7 @@ class CompactServiceTest {
     void diagnosticBlockListsPerMessageDropsWhenCapped() {
         // GIVEN — a tool-heavy history that reaches stage 2 (6000-char caps), capturing log
         var log = new CapturingLog();
-        var engine = engineWithSummary(log, 7000);
+        var engine = engineWithSummary(log, TrimBudget.forTarget(7000));
         var messages = toolHeavyMessages();
 
         // WHEN
@@ -161,9 +161,9 @@ class CompactServiceTest {
                 UserMessage.from("q " + "U".repeat(3000)));
 
         // WHEN/THEN — info for stage 1, warn for stage 2, error for the final stage (R-CIB-6)
-        assertThat(resultLevel(stage1, 3200)).isSameAs(CapturingLog.Level.INFO);
-        assertThat(resultLevel(stage2, 7000)).isSameAs(CapturingLog.Level.WARN);
-        assertThat(resultLevel(finalStage, 1000)).isSameAs(CapturingLog.Level.ERROR);
+        assertThat(resultLevel(stage1, TrimBudget.forTarget(3200))).isSameAs(CapturingLog.Level.INFO);
+        assertThat(resultLevel(stage2, TrimBudget.forTarget(7000))).isSameAs(CapturingLog.Level.WARN);
+        assertThat(resultLevel(finalStage, TrimBudget.forTarget(1000))).isSameAs(CapturingLog.Level.ERROR);
     }
 
     /** Runs one compact with a capturing log; the level of the single "Compact result:" line (fails if missing/duplicated). */

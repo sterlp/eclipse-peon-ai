@@ -346,7 +346,7 @@ class AbstractAgentTest {
         });
         var agent = new AiDevAgent(new ConfiguredChatModel(config, mockModel), new ToolService());
         var content = new AtomicReference<>("old context");
-        agent.setStaticContext(List.of((ContextItem) () -> new ContextInput("context", content.get())));
+        agent.setStaticContext(List.of((ContextItem) () -> new ContextInput(null, content.get())));
 
         // WHEN — call 1 builds the system prompt with the old content
         agent.call("first", monitor -> {});
@@ -994,7 +994,7 @@ class AbstractAgentTest {
         var renderCount = new AtomicInteger();
         agent.setStaticContext(List.of((ContextItem) () -> {
             renderCount.incrementAndGet();
-            return new ContextInput("context", "persistent context");
+            return new ContextInput(null, "persistent context");
         }));
 
         agent.call("test", monitor -> {});
@@ -1294,7 +1294,7 @@ class AbstractAgentTest {
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
                 renderCount.incrementAndGet();
-                return new ContextInput("context: C:/x/memory.md", content.get());
+                return new ContextInput("C:/x/memory.md", content.get());
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: C:/x/memory.md"; }
         };
@@ -1328,7 +1328,7 @@ class AbstractAgentTest {
         var agent = new AiDevAgent(new ConfiguredChatModel(config, mockModel), new ToolService());
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
-                return new ContextInput("context: /proj/docs/memory.md", "memory content");
+                return new ContextInput("/proj/docs/memory.md", "memory content");
             }
             @Override public String label() { return "/proj/docs/memory.md"; }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: /proj/docs/memory.md"; }
@@ -1397,14 +1397,14 @@ class AbstractAgentTest {
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
                 renderCount.incrementAndGet();
-                return new ContextInput("context: /proj/docs/memory.md", "file content body");
+                return new ContextInput("/proj/docs/memory.md", "file content body");
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: /proj/docs/memory.md"; }
         };
 
         // Pre-add the block to memory (already injected before)
         agent.addMessage(UserMessage.from(
-                new ContextInput("context: /proj/docs/memory.md", "file content body").toString()));
+                new ContextInput("/proj/docs/memory.md", "file content body").toString()));
         agent.setTurnContextSupplier(() -> List.of(keyed));
 
         // WHEN — a turn runs restoreTurnContext without clearing memory
@@ -1431,7 +1431,7 @@ class AbstractAgentTest {
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
                 renderCount.incrementAndGet();
-                return new ContextInput("context: C:/x/memory.md", "file content body");
+                return new ContextInput("C:/x/memory.md", "file content body");
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: C:/x/memory.md"; }
         };
@@ -1463,7 +1463,7 @@ class AbstractAgentTest {
         var agent = new AiDevAgent(new ConfiguredChatModel(config, mockModel), new ToolService());
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
-                return new ContextInput("context: /proj/docs/memory.md", "file content body");
+                return new ContextInput("/proj/docs/memory.md", "file content body");
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: /proj/docs/memory.md"; }
         };
@@ -1494,7 +1494,7 @@ class AbstractAgentTest {
         AtomicReference<String> key = new AtomicReference<>("/projA/docs/memory.md");
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
-                return new ContextInput("context: " + key.get(), "file content body");
+                return new ContextInput(key.get(), "file content body");
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: " + key.get(); }
         };
@@ -1545,7 +1545,7 @@ class AbstractAgentTest {
         var mockModel = streamMock.buildMock(r -> ChatResponse.builder()
                 .aiMessage(AiMessage.aiMessage("OK")).build());
         var agent = new AiDevAgent(new ConfiguredChatModel(config, mockModel), new ToolService());
-        var block = new ContextInput("context: /proj/docs/memory.md", "memory content");
+        var block = new ContextInput("/proj/docs/memory.md", "memory content");
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() { return block; }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: /proj/docs/memory.md"; }
@@ -1574,7 +1574,7 @@ class AbstractAgentTest {
         ContextItem keyed = new ContextItem() {
             @Override public ContextInput render() {
                 renderCount.incrementAndGet();
-                return new ContextInput("context: /proj/docs/memory.md", "memory content");
+                return new ContextInput("/proj/docs/memory.md", "memory content");
             }
             @Override public String dedupKey() { return TaggedInput.PREFIX + "context: /proj/docs/memory.md"; }
         };

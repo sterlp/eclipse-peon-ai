@@ -23,7 +23,7 @@ public class SimpleContextItem implements ContextItem {
 
     @Override
     public ContextInput render() {
-        return new ContextInput(label == null ? "context" : "context: " + label, text);
+        return new ContextInput(label, text);
     }
 
     @Override

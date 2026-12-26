@@ -80,14 +80,14 @@ class ContextItemTest {
 
     @Test
     void label_defaultReturnsNull() {
-        ContextItem item = () -> new ContextInput("context", "content");
+        ContextItem item = () -> new ContextInput(null, "content");
         assertThat(item.label()).isNull();
     }
 
     @Test
     void label_overrideReturnsCustomValue() {
         ContextItem item = new ContextItem() {
-            @Override public ContextInput render() { return new ContextInput("context", "content"); }
+            @Override public ContextInput render() { return new ContextInput(null, "content"); }
             @Override public String label() { return "my-label"; }
         };
         assertThat(item.label()).isEqualTo("my-label");

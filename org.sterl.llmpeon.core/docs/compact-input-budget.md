@@ -4,7 +4,7 @@ idPrefix: CIB
 
 # Compressor-Input-Budget (R-CIB) — budgetierter Compact-Input
 
-> **Status:** R-CIB-1…6 **✅ done** (2026-09-25, Review ACCEPTED).
+> **Status:** R-CIB-1…6 **✅ done** (2026-09-25, Review ACCEPTED) · R-CIB-7/8 **✅ done** (Paul 2026-12-25, reviewed).
 > **Einstiegs-Doc:** [compact.md](compact.md) (Zähler & Result, Präfix CC) ·
 > **ADR:** [ADR-0056](../../docs/adr/0056-compact-component-and-render-modes.md) ·
 > **Architektur:** [compact-architektur.md](compact-architektur.md).
@@ -74,7 +74,7 @@ monitorlosen Pfad mehr — der Caller-Monitor ist Pflichtparameter (R-CT-5/R-CT-
 
 ### R-CIB-4 — Stufen-Kürzung über Budget ✅ done
 
-Trigger: `estimate > autoCompactAfter`. Re-Estimate (`ChatMessageUtil.estimateTokens`) nach
+Trigger: `estimate > Ziel` (Ziel = Budget − Reserve, R-CIB-8). Re-Estimate (`ChatMessageUtil.estimateTokens`) nach
 jeder Stufe. Gilt **nur im Compacter** — der Live-Context an das LLM wird nicht verändert
 (kein Live-Think-Stripping, bewusst verworfen). Logic = pure Funktion
 `(Memory-Snapshot, Budget) → (Input-String, Disclosure, Stats)` im `compact`-Package
@@ -93,12 +93,12 @@ jeder Stufe. Gilt **nur im Compacter** — der Live-Context an das LLM wird nich
    ([context-message-concept.md](context-message-concept.md), [tagged-results.md](tagged-results.md)
    R-TR-11). **`file:`-Blöcke** (R-TR-12) bleiben in **jeder** User-Message erhalten, auch in
    früheren — ein Anhang kommt nie wieder; Bilder werden Platzhalter. Der Cap der Endstufe gilt für
-   sie wie für alles andere.
-   **Ausgeschlossen von „letzte":** `COMPACT_HINT`, Queued-Marker, System-Nachrichten —
-   Hint/Marker werden als **Konstanten** referenziert (nie verstreute String-Literale), damit
+   sie wie für alles andere — außer in der letzten echten User-Message (R-CIB-7).
+   **Ausgeschlossen von „letzte":** `COMPACT_HINT`, Reinsert-Marker, System-Nachrichten — eine
+   Queue-Nachricht zählt als echter User-Text (R-CIB-7). Hint/Marker werden als **Konstanten** referenziert (nie verstreute String-Literale), damit
    der Ausschluss robust bleibt (Review F1: der Hint liegt real als UserMessage in der Memory).
    AI-Text voll.
-2. **Re-Estimate** nach dem Join (`System.lineSeparator`) — estimate ≤ Budget → fertig.
+2. **Re-Estimate** nach dem Join (`System.lineSeparator`) — estimate ≤ Ziel → fertig.
 3. **Stufe 2 — Tool-Results, Tool-Arguments, Thinking auf 6000:** immer noch drüber → Cap 6000
    (Zeichen) auf alle drei (Arguments gehören dazu, F3 — sonst wandern 200k-Write-Args ungecappt
    bis zur Endstufe). **Log warn.**
@@ -111,13 +111,14 @@ jeder Stufe. Gilt **nur im Compacter** — der Live-Context an das LLM wird nich
    GIVEN ein Tool-Result mit 20k-Body, der `result:` enthält WHEN Stufe 2 läuft THEN ist der Block
    bei 6000 gekappt (nicht ungekappt). *(Test:
    `ContextTrimComponentTest#toolResultBodyContainingMarkerIsStillCapped`)*
-4. **Endstufe — dynamisches Per-Message-Cap:** immer noch drüber → Cap je Message =
-   `capChars = restTokens × 3 / n` (Token→Zeichen mit dem ×3-Estimator, F5), n ≥ 1
-   geclampt (`AiCompressorAgent.call` ist public und umgeht den `< 3`-Guard) → garantiert
-   Terminierung (Summe ≤ n·cap → estimate ≤ Rest). Ersetzt fixe 3000-Stufe und „Text-only"-Stufe.
+4. **Endstufe — dynamisches Per-Message-Cap:** immer noch drüber → die letzte echte User-Message
+   bleibt voll (R-CIB-7), ihre Schätzung geht vom Ziel ab; jede andere Message bekommt
+   `capChars = restTokens × 3 / (n − 1)` (Token→Zeichen mit dem ×3-Estimator, F5; ohne echte
+   User-Message `/ n`), Teiler ≥ 1 geclampt. Garantie `estimate ≤ Ziel`, solange die letzte
+   User-Message samt Disclosure ins Ziel passt. Ersetzt fixe 3000-Stufe und „Text-only"-Stufe.
    **Log error.**
 
-Konsequenz: unter Budget wird **gar nicht** gekürzt — auch ein einzelnes großes Tool-Result
+Konsequenz: unter dem Ziel wird **gar nicht** gekürzt — auch ein einzelnes großes Tool-Result
 nicht (es passt ja). Der statische 4000er-Blanko-Cap fällt weg.
 
 ### R-CIB-5 — Disclosure: einmal am Ende ✅ done
@@ -147,10 +148,52 @@ gegen die der Endstufen-Cap gerechnet wird).
   LLM versteht im nächsten Turn, was passiert ist. `CompactResult` wurde dafür vom Enum zum
   **Record** mit den Zahlen erweitert (Review F9; alle `compact()`-Caller per Grep verifiziert).
 
+### R-CIB-7 — Der Compressor bekommt die letzte Nutzernachricht immer voll ✅ done
+
+Die letzte Nutzernachricht mit echtem Text geht in **jeder** Stufe ungekürzt an den Compressor, auch
+in der Endstufe — ohne Notbremse; deren Per-Message-Cap verteilt nur das Rest-Budget nach Abzug dieser
+Nachricht auf die übrigen. Eine Queue-Nachricht ist eine Nutzernachricht wie jede andere: ihr Marker
+`[Queued Message] (HH:mm):` schließt sie **nicht** aus. Frühere Nutzernachrichten, direkt oder aus der
+Queue, bleiben wie in R-CIB-4 Stufe 1 nur State. **WEIL** die letzte Nutzernachricht der aktuelle
+Auftrag ist, oft eine Kurskorrektur aus der Queue; ohne sie fasst der Compressor den alten Kurs
+zusammen, und der Agent arbeitet nach dem Compact am falschen Ziel weiter. Die Schätzung (Zeichen / 3)
+liegt über den echten Tokens; die Reserve aus R-CIB-8 trägt deshalb auch eine lange letzte Nachricht.
+Restrisiko, bewusst hingenommen (Paul 2026-12-25): eine riesige eingefügte Nachricht geht voll an den
+Compressor.
+
+#### UC-CIB-1: Die Kurskorrektur aus der Queue überlebt den Compact
+
+```gherkin
+Given der Nutzer hat "Baue Feature A" gesendet
+  And danach startet die Queue-Nachricht "Nimm B statt A" einen eigenen Turn
+  And der Verlauf liegt über dem Budget des Compressors
+When der Compact läuft
+Then enthält der Compressor-Input "Nimm B statt A" vollständig
+  And von "Baue Feature A" bleiben nur Dateien und Bild-Platzhalter
+```
+
+### R-CIB-8 — Der Compressor-Input lässt Platz für die Antwort ✅ done
+
+Ziel der Kürzung (R-CIB-4) ist **Budget − 6000 Tokens**, nicht das volle Budget; bei einem Budget unter
+12000 ist die Reserve das halbe Budget. Liegt der Input schon unter dem Ziel, wird nichts gekürzt. Ein
+Compact bei 95 % kürzt deshalb bei Budgets unter 120k ein wenig — gewollt. **WEIL** der Compressor Platz
+für Compress-Prompt und Antwort braucht, sonst scheitert er genau dann, wenn er gebraucht wird. Für
+Coding empfehlen wir ohnehin mindestens 64k Budget (Homepage „Compact").
+
+#### UC-CIB-2: Die Kürzung zielt auf Budget minus Reserve
+
+```gherkin
+Given das Budget ist "64000" Tokens
+  And der geschätzte Compressor-Input ist "60000" Tokens
+When der Compressor-Input gebaut wird
+Then ist der geschätzte Input höchstens "58000" Tokens
+  And die Disclosure "session truncated" steht am Ende
+```
+
 ## BDD
 
 ```
-GIVEN History unter Budget (estimate ≤ autoCompactAfter)
+GIVEN History unter dem Ziel (estimate ≤ Budget − Reserve, R-CIB-8)
 WHEN der Compressor baut seinen Input
 THEN keine Message wird gekürzt
 AND reine Context-Blöcke (TaggedInput, [tagged-results.md](tagged-results.md) R-TR-9) sind entfernt
@@ -165,26 +208,26 @@ THEN wird nie gekürzt, egal wie groß der Estimate ist
 AND reine Context-Blöcke sind trotzdem entfernt (Filter ≠ Kürzung) und als K genannt
 AND es gibt nur das Entry-Log
 
-GIVEN estimate > autoCompactAfter, Stufe 1 reicht (Re-Estimate ≤ Budget)
+GIVEN estimate > Ziel, Stufe 1 reicht (Re-Estimate ≤ Ziel)
 WHEN Stufe 1 läuft
 THEN Thinking ist auf 9000 Zeichen gecappt, Front-Cap mit $-Anker — das Ende (Konklusion) bleibt
 AND die letzte User-Message mit echtem User-Text (ungetaggter TextContent, samt file:-Blöcken) ist voll, frühere nur State
     (State = alles außer dem echten Text; ihre Context-Blöcke sind zu diesem Zeitpunkt bereits als K
     gedroppt, [tagged-results.md](tagged-results.md) R-TR-9)
-AND die letzte User-Message ist NICHT der COMPACT_HINT / Queued-Marker (Konstanten-Ausschluss)
+AND die letzte User-Message ist NICHT der COMPACT_HINT / Reinsert-Marker (Konstanten-Ausschluss)
 AND AI-Text ist unverändert
 AND der Input endet mit "session truncated" + Cap-Zeile (einmal, am Ende)
 AND Log-Level = info
 
-GIVEN estimate bleibt nach Stufe 1 über Budget
+GIVEN estimate bleibt nach Stufe 1 über dem Ziel
 WHEN Stufe 2 läuft (Cap 6000 auf Tool-Results + Tool-Arguments + Thinking)
-THEN estimate ist danach ≤ Budget oder die Endstufe greift
+THEN estimate ist danach ≤ Ziel oder die Endstufe greift
 AND es gibt ein warn-Log mit Stufe + Zahlen
 
-GIVEN estimate bleibt auch nach Stufe 2 über Budget
+GIVEN estimate bleibt auch nach Stufe 2 über dem Ziel
 WHEN die Endstufe läuft
-THEN jede Message ist auf restTokens × 3 / n Zeichen gecappt (n ≥ 1)
-AND estimate ist danach ≤ Budget (garantiert — Mutation: Divisor/Konvertierung mutieren → rot)
+THEN bleibt die letzte echte User-Message voll (R-CIB-7), jede andere ist auf restTokens × 3 / (n − 1) Zeichen gecappt
+AND estimate ist danach ≤ Ziel, solange die letzte User-Message samt Disclosure ins Ziel passt (Mutation: Divisor/Konvertierung mutieren → rot)
 AND es gibt ein error-Log mit Stufe + Zahlen
 
 GIVEN Context-Blöcke wurden gedroppt (K > 0) UND die Endstufe läuft
@@ -193,11 +236,11 @@ THEN geht die `context blocks dropped: K`-Zeile in die Disclosure ein, gegen die
      gerechnet wird (Fixed Point; sonst sprengt die Zeile das Budget um ihre eigene Länge)
 AND der fertige Input nennt K
 
-GIVEN eine einzige Message ist größer als das gesamte Budget
+GIVEN eine einzige Message ist größer als das gesamte Budget und ist nicht die letzte echte User-Message
 WHEN die Endstufe läuft
 THEN diese Message wird auf das Per-Message-Cap gekappt und der Compact liefert
 
-GIVEN Dedup allein bringt den Estimate unter Budget
+GIVEN Dedup allein bringt den Estimate unter das Ziel
 WHEN der Input gebaut ist
 THEN die Disclosure-Zeile nennt "duplicates collapsed: N" (kein stilles Entfernen)
 

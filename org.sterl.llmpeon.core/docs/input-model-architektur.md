@@ -106,7 +106,9 @@ sequenceDiagram
 
 | Teil im Memory | erkannt an | Compact-Input |
 |---|---|---|
-| `ContextInput`-Block | reiner Block, Kopf ≠ `file:` | entfällt (R-TR-9), kommt frisch wieder |
+| `ContextInput`-Block | reiner Block, Kopf beginnt mit `context: ` (setzt der Typ, R-TR-3) | entfällt (R-TR-9), kommt frisch wieder |
+| anderer reiner Block (`queued_user_message`, Web/MCP, Harness) | reiner Block, anderer Kopf | **bleibt**, wird zusammengefasst (R-TR-9) |
+| Bild-Kopf `picture:` | reiner Block, Kopf `picture: ` | entfällt (gezählt), der Platzhalter nennt den Pfad (R-TR-9, R-RP-4) |
 | `TextAttachment`-Block | Kopf `file: ` | **bleibt**, wird zusammengefasst (R-TR-12) |
 | Bild (jede Herkunft) | `ImageContent` | Platzhalter (R-RP-4) |
 | Nutzer-Text | ungetaggt | bleibt |

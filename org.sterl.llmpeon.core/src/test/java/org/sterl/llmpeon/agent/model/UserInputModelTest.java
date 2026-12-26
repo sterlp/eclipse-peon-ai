@@ -18,6 +18,15 @@ import dev.langchain4j.data.message.TextContent;
 @Timeout(1)
 class UserInputModelTest {
 
+    @Test
+    void contextInputHeadUsesNameAndRejectsBlankNames() {
+        assertThat(new ContextInput("x", "body").head()).isEqualTo("context: x");
+        assertThat(new ContextInput(null, "body").head()).isEqualTo("context");
+        for (var name : List.of("", " ", "\t\n")) {
+            assertThatThrownBy(() -> new ContextInput(name, "body")).isExactlyInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
     private static final String NL = System.lineSeparator();
     private static final String PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUg==";
     private static final Picture B_PNG = new Picture("b.png", "image/png", PNG_BASE64, 18, 18);
@@ -79,8 +88,8 @@ class UserInputModelTest {
         assertThatThrownBy(() -> new TextAttachment(null, "body")).isExactlyInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new TextAttachment("a.txt", null)).isExactlyInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new PictureAttachment(null)).isExactlyInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ContextInput(null, "body")).isExactlyInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ContextInput("context: x", null)).isExactlyInstanceOf(NullPointerException.class);
+        assertThat(new ContextInput(null, "body").head()).isEqualTo("context");
+        assertThatThrownBy(() -> new ContextInput("x", null)).isExactlyInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new HarnessInput(null, "body")).isExactlyInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new HarnessInput("h", null)).isExactlyInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new HarnessInput((Picture) null)).isExactlyInstanceOf(NullPointerException.class);
