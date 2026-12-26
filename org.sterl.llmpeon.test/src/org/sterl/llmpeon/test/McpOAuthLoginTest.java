@@ -62,6 +62,22 @@ public class McpOAuthLoginTest {
         assertEquals(2, service.created.size());
         assertNull(registry.groups.get("mcp-arc1"));
     }
+    @Test public void otherServerChangeKeepsCancelledLoginPromptAndError() {
+        service.connectServers();
+        answer.accept(false);
+        int created = service.created.size();
+
+        McpPreferenceInitializer.saveServers(List.of(
+                new McpServerConfig("docs", null, "https://docs2.example/mcp"),
+                new McpServerConfig("arc1", null, "https://arc1.example/mcp")));
+        service.applyConfig();
+        service.connectServers();
+
+        assertEquals(List.of("arc1"), questions);
+        assertTrue(service.loginRequired("arc1"));
+        assertEquals(created + 1, service.created.size());
+        assertEquals(1, service.created.stream().filter(f -> f.config.name().equals("arc1")).count());
+    }
     @Test public void savingPrefsAsksAgain() throws Exception {
         service.connectServers();
         var docs = registry.groups.get("mcp-docs");
@@ -83,9 +99,11 @@ public class McpOAuthLoginTest {
 
         McpPreferenceInitializer.saveServers(McpPreferenceInitializer.loadServers());
         service.applyConfig();
+        service.connectServers();
 
         assertEquals(asked, questions.size());
         assertEquals(created, service.created.size());
+        assertTrue(service.loginRequired("arc1"));
     }
     @Test public void loginConnectsOnlyThatServer() {
         service.connectServers();

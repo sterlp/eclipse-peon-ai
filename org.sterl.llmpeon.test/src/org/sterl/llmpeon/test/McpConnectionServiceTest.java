@@ -47,7 +47,6 @@ public class McpConnectionServiceTest {
     private final List<Boolean> preferenceStates = new CopyOnWriteArrayList<>();
     private final List<McpConnectionService> preferenceServices = new ArrayList<>();
     private IPreferenceChangeListener preferenceListener;
-    private final AtomicInteger enabledPreferenceWrites = new AtomicInteger();
 
     @Before
     public void setUp() {
@@ -83,11 +82,7 @@ public class McpConnectionServiceTest {
     }
 
     private void recordPreferenceChanges(McpConnectionService service, boolean applyConfig) {
-        enabledPreferenceWrites.set(0);
         preferenceListener = event -> {
-            if (PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())) {
-                enabledPreferenceWrites.incrementAndGet();
-            }
             if (applyConfig && (PeonConstants.PREF_MCP_ENABLED.equals(event.getKey())
                     || PeonConstants.PREF_MCP_SERVERS.equals(event.getKey()))) {
                 service.applyConfig();
@@ -409,7 +404,7 @@ public class McpConnectionServiceTest {
 
         assertTrue(McpPreferenceInitializer.isMcpEnabled());
         assertEquals(1, service.connectServersCalls.get());
-        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(1, service.enabledWrites.get());
     }
 
     @Test
@@ -423,7 +418,7 @@ public class McpConnectionServiceTest {
 
         assertFalse(status.isOK());
         assertTrue(McpPreferenceInitializer.isMcpEnabled());
-        assertEquals(0, enabledPreferenceWrites.get());
+        assertEquals(0, service.enabledWrites.get());
         assertEquals(List.of(false), preferenceStates);
     }
 
@@ -462,7 +457,7 @@ public class McpConnectionServiceTest {
         // THEN the intent is normalized to Off exactly once and nothing connects
         assertFalse(McpPreferenceInitializer.isMcpEnabled());
         assertFalse(McpConnectionService.isEnabled());
-        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(1, service.enabledWrites.get());
         assertEquals(0, service.connectServersCalls.get());
     }
 
@@ -485,7 +480,7 @@ public class McpConnectionServiceTest {
 
         // THEN the service disconnects and persists Off once
         assertFalse(McpPreferenceInitializer.isMcpEnabled());
-        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(1, service.enabledWrites.get());
         assertEquals(connects, service.connectServersCalls.get());
         assertEquals(List.of(false), preferenceStates);
 
@@ -495,7 +490,7 @@ public class McpConnectionServiceTest {
 
         // THEN the old On intent is not restored and no new connection is started
         assertFalse(McpPreferenceInitializer.isMcpEnabled());
-        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(1, service.enabledWrites.get());
         assertEquals(connects, service.connectServersCalls.get());
         assertEquals(1, service.createdFakes.size());
         assertFalse(preferenceStates.contains(true));
@@ -517,8 +512,83 @@ public class McpConnectionServiceTest {
 
         // THEN only the first save persists Off and no connect is started
         assertFalse(McpPreferenceInitializer.isMcpEnabled());
-        assertEquals(1, enabledPreferenceWrites.get());
+        assertEquals(1, service.enabledWrites.get());
         assertEquals(0, service.connectServersCalls.get());
+    }
+
+    @Test
+    public void givenAlreadyOff_whenRepeatedApplySaveAndToggleOff_thenNoWriterCalls() throws Exception {
+        // GIVEN an already disabled empty configuration
+        givenMcpConfig(List.of(), false);
+        var service = newPreferenceService();
+        service.applyConfig();
+        var view = new McpPreferenceView();
+
+        // WHEN apply, save and toggle-off are repeated
+        assertTrue(view.performOk());
+        assertTrue(view.performOk());
+        service.toggle(false);
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN no preference writer is invoked at all
+        assertEquals(0, service.enabledWrites.get());
+    }
+
+    @Test
+    public void givenSaveThrows_thenGuardClearedNoSignalOrReset() throws Exception {
+        // GIVEN an inactive server with a retained connection error
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.failures.put("ctx", new RuntimeException("boom"));
+        service.connectServers();
+        assertEquals(1, service.createdFakes.size());
+        var failure = new RuntimeException("save failed");
+
+        // WHEN the save action throws
+        try {
+            service.saveMcpPreferences(() -> { throw failure; });
+            fail("save exception must propagate");
+        } catch (RuntimeException e) {
+            assertSame(failure, e);
+        }
+        awaitMcpJobs();
+
+        // THEN no save signal/reset/apply happens and the error survives a follow-up connect
+        assertEquals(1, service.createdFakes.size());
+        var status = service.connectServers();
+        assertFalse(status.isOK());
+        assertTrue(status.getMessage().contains("boom"));
+        assertEquals(1, service.createdFakes.size());
+
+        // WHEN a real config change is applied afterwards, the cleared guard must not block it
+        givenMcpConfig(List.of(server("context7")), true);
+        service.applyConfig();
+        awaitMcpJobs();
+
+        // THEN exactly the changed server is connected
+        assertEquals(2, service.createdFakes.size());
+        assertEquals("context7", service.createdFakes.get(1).configured.get(0).name());
+    }
+
+    @Test
+    public void givenChangedSaveWithInlineListener_thenSingleSaveApply() throws Exception {
+        // GIVEN an applied config and a synchronous preference listener
+        givenMcpConfig(List.of(server("ctx")), true);
+        var service = newPreferenceService();
+        service.applyConfig();
+        awaitMcpJobs();
+        int connects = service.connectServersCalls.get();
+        recordPreferenceChanges(service, true);
+        var view = new McpPreferenceView();
+
+        // WHEN a changed server list is saved through the real preference page
+        savePreferences(view, List.of(server("context7")));
+        awaitMcpJobs();
+
+        // THEN the inline event and the save signal produce only one apply/connect
+        assertEquals(connects + 1, service.connectServersCalls.get());
+        assertEquals(List.of(server("context7")), McpPreferenceInitializer.loadServers());
     }
 
     @Test
@@ -540,6 +610,24 @@ public class McpConnectionServiceTest {
         assertEquals(connects, service.connectServersCalls.get());
         assertEquals(1, service.createdFakes.size());
         assertTrue(McpPreferenceInitializer.isMcpEnabled());
+
+        // WHEN a follow-up connect runs, the retained error must prevent another attempt
+        var status = service.connectServers();
+
+        // THEN no new fake is created and the original failure remains visible
+        assertEquals(1, service.createdFakes.size());
+        assertFalse(status.isOK());
+        assertTrue(status.getMessage().contains("boom"));
+    }
+
+    private void savePreferences(McpPreferenceView view, List<McpServerConfig> servers) throws Exception {
+        var field = McpPreferenceView.class.getDeclaredField("servers");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var viewServers = (List<McpServerConfig>) field.get(view);
+        viewServers.clear();
+        viewServers.addAll(servers);
+        assertTrue(view.performOk());
     }
 
     private McpServerConfig server(String name) {
@@ -596,9 +684,16 @@ public class McpConnectionServiceTest {
 
     private static class PreferenceService extends SeamRecordingService {
         final AtomicInteger connectServersCalls = new AtomicInteger();
+        final AtomicInteger enabledWrites = new AtomicInteger();
 
         PreferenceService(java.util.function.Consumer<Boolean> states) {
             super(List.of(), states);
+        }
+
+        @Override
+        protected void setMcpEnabledPreference(boolean enabled) {
+            enabledWrites.incrementAndGet();
+            super.setMcpEnabledPreference(enabled);
         }
 
         @Override

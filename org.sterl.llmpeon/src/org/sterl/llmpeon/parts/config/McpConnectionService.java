@@ -33,6 +33,7 @@ public class McpConnectionService {
     private volatile McpApplied lastApplied;
     private long generation;
     private final ThreadLocal<ServerState> loginState = new ThreadLocal<>();
+    private final ThreadLocal<Boolean> ownSave = new ThreadLocal<>();
     private final Set<String> asked = new HashSet<>();
     private LoginPrompter prompter = (name, answer) -> answer.accept(false);
     private final Job refresh = Job.create("Refreshing MCP logins", monitor -> {
@@ -167,23 +168,64 @@ public class McpConnectionService {
 
     private void persistRawIntent(boolean enabled) {
         if (McpPreferenceInitializer.isMcpEnabled() != enabled) {
-            McpPreferenceInitializer.setMcpEnabled(enabled);
+            setMcpEnabledPreference(enabled);
         }
     }
 
+    protected void setMcpEnabledPreference(boolean enabled) {
+        McpPreferenceInitializer.setMcpEnabled(enabled);
+    }
+
+    public void saveMcpPreferences(Runnable saveAction) {
+        ownSave.set(Boolean.TRUE);
+        try {
+            saveAction.run();
+        } finally {
+            ownSave.remove();
+        }
+        mcpPreferencesSaved();
+    }
+
     public void applyConfig() {
+        if (Boolean.TRUE.equals(ownSave.get())) return;
         var stored = desiredState();
         boolean persistOff = stored.emptyIntentOn();
         var desired = stored.normalized();
         synchronized (this) {
             if (desired.equals(lastApplied) && !persistOff) return;
-            asked.clear();
-            servers.values().forEach(s -> s.error = null);
+            resetChangedServers(lastApplied, desired);
             lastApplied = desired;
             generation++;
         }
         if (persistOff) persistRawIntent(false);
         applyState(desired);
+    }
+
+    private void resetChangedServers(McpApplied previous, McpApplied desired) {
+        for (var state : new ArrayList<>(servers.values())) {
+            var configured = desired.servers().stream()
+                    .filter(c -> c.name().equals(state.config.name()))
+                    .findFirst().orElse(null);
+            if (configured == null || !configured.equals(state.config)) {
+                resetServerState(state);
+            }
+        }
+        if (previous == null) return;
+        for (var old : previous.servers()) {
+            var unchanged = desired.servers().stream()
+                    .anyMatch(c -> c.name().equals(old.name()) && c.equals(old));
+            if (!unchanged) {
+                asked.remove(old.name());
+                var state = servers.get(old.name());
+                if (state != null) resetServerState(state);
+            }
+        }
+    }
+
+    private void resetServerState(ServerState state) {
+        asked.remove(state.config.name());
+        state.error = null;
+        state.loginRequired = false;
     }
 
     public void toggle(boolean enabled) {
@@ -208,9 +250,9 @@ public class McpConnectionService {
         synchronized (this) {
             lastApplied = desired;
             generation++;
-            asked.clear();
             servers.values().forEach(state -> {
                 if (state.service == null) {
+                    asked.remove(state.config.name());
                     state.error = null;
                     state.loginRequired = false;
                     state.waiting = false;
