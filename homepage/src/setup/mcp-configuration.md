@@ -46,12 +46,14 @@ STDIO servers run as a local subprocess. Peon AI starts the process and communic
 ```
 Type:      STDIO (local process)
 Name:      searxng
-Command:   npx
+Protocol Version: 2025-11-25
+Command:   /path/to/node22/bin/npx
 Arguments: -y mcp-searxng
-Env:       SEARXNG_URL=http://127.0.0.1:8888
+Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
+           SEARXNG_URL=http://127.0.0.1:8888
 ```
 
-> **Prerequisite:** `npx` requires [Node.js](https://nodejs.org) on the system `PATH`.
+> Prerequisite: Replace /path/to/node22/bin with the absolute bin directory of your Node.js 22 installation. Use the absolute npx path and put each KEY=VALUE on a separate line.
 
 ## Enabling MCP
 
@@ -116,14 +118,16 @@ search at it.
    ```
    Type:      STDIO (local process)
    Name:      searxng
-   Command:   npx
+   Protocol Version: 2025-11-25
+   Command:   /path/to/node22/bin/npx
    Arguments: -y mcp-searxng
-   Env:       SEARXNG_URL=http://127.0.0.1:8888
+   Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
+              SEARXNG_URL=http://127.0.0.1:8888
    ```
 
-   Requires Node.js (`npx`) on the `PATH` Eclipse runs with. The agents then get `searxng_web_search`
-   and `web_url_read`. The variable name must be exactly `SEARXNG_URL` — with any other name the server
-   connects but every search answers "SEARXNG_URL not set".
+   Use the absolute npx path and set PATH to the same Node.js bin directory. Put each KEY=VALUE on a separate line.
+   The agents then get searxng_web_search and web_url_read. The variable name must be exactly SEARXNG_URL —
+   with any other name the server connects but every search answers "SEARXNG_URL not set".
 
 ### Browser for the agents: Playwright MCP
 

@@ -1,0 +1,8 @@
+use_default_settings: true
+server:
+  secret_key: "local-test-only-replace-me"
+  limiter: false
+search:
+  formats:
+    - html
+    - json
