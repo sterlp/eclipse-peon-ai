@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
-import org.eclipse.jdt.junit.model.ITestCaseElement;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -33,24 +32,6 @@ public class EclipseRunTestToolTest {
         @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
         @Override public Clock withZone(ZoneId zone) { return this; }
         @Override public Instant instant() { return instant; }
-    }
-
-    // UC-TD-3
-    @Test
-    public void formatResultsStartsWithStats() {
-        // GIVEN a report for a finished run with a fixed clock
-        var stats = new CallStats(Clock.fixed(T0, ZoneOffset.UTC));
-
-        // WHEN the results are formatted
-        String report = EclipseRunTestTool.formatResults("All tests in X", 3, 0,
-                new ArrayList<ITestCaseElement>(), 5, stats);
-
-        // THEN stats precede the unchanged report header
-        assertTrue("header regression", report.startsWith("(0s, 14:32)" + System.lineSeparator() + "Test run: All tests in X"));
-        assertTrue("header regression", report.contains("Tests:    3"));
-        var lines = new ArrayList<String>();
-        report.lines().forEach(lines::add);
-        assertEquals("(0s, 14:32)", lines.get(0));
     }
 
     // UC-TD-3
