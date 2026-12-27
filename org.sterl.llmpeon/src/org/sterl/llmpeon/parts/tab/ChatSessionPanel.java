@@ -591,7 +591,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             CompactResult result = null; // captured before the finally's monitorRef reset (async-state safety)
             try {
                 // the chat rebuild for the active agent comes from onCompactCompleted (R-CT-7)
-                result = active.compact(this);
+                result = active.compact(this, null); // null handover = legacy compress (no handover text)
             } catch (Exception e) {
                 ex = handleChatException(e);
             } finally {
@@ -618,7 +618,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             Exception ex = null;
             CompactResult result = null; // captured before the finally's monitorRef reset (async-state safety)
             try {
-                result = slave.compact(this);
+                result = slave.compact(this, null); // null handover = legacy compress (no handover text)
                 // no chat rebuild for a slave (R-CT-7) — the reset only fires for the active agent;
                 // the roster refresh makes the context drop visible
                 EclipseUtil.runInUiThread(parent, headerBar::refreshRoster); // context size visibly drops
