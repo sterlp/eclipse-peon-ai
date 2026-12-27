@@ -45,16 +45,18 @@ import dev.langchain4j.agent.tool.Tool;
  */
 public class EclipseRunTestTool extends AbstractEclipseTool {
 
-    private static final Duration MAX_TEST_DURATION = Duration.ofMinutes(5);
     private static final long POLL_INTERVAL_MS = 800;
 
     private static final String PDE_JUNIT_LAUNCH_TYPE = "org.eclipse.pde.ui.JunitLaunchConfig";
 
     @Tool("Run JUnit tests (auto-detects JUnit 3/4/5/6). For Eclipse plugin projects, usePluginTest=true starts the OSGi framework.")
     public String eclipseRunJavaTests(
-            @P(name = "projectName") String projectName,
+            @P(name = "projectName") 
+            String projectName,
             @P(description = "fully qualified test class, empty = all tests in project", required = false, name = "testClassName")
             String testClassName,
+            @P(description = "Test timeout in seconds, default 300s", name = "timeoutSeconds", required = false)
+            Integer timeoutSeconds,
             @P(description = "how many errors to return - default 5", name = "errorCount", required = false)
             Integer maxErrors,
             @P(description = "force Plug-in Test mode (starts OSGi framework); auto-detected from PDE nature if omitted", name = "usePluginTest", required = false)
@@ -62,6 +64,8 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
 
         ArgsUtil.requireNonBlank(projectName, "projectName");
         if (maxErrors == null) maxErrors = 5;
+        var testTimeout = timeoutSeconds == null ? Duration.ofMinutes(5) : Duration.ofSeconds(timeoutSeconds);
+
         var stats = CallStats.start();
 
         var project = EclipseUtil.findOpenProject(projectName);
@@ -143,7 +147,7 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
             }
 
             try {
-                return runAndCollect(config, description, maxErrors, stats);
+                return runAndCollect(config, description, testTimeout, maxErrors, stats);
             } finally {
                 // Don't delete — keep config so it can be reused on next run
             }
@@ -183,14 +187,18 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
         return null;
     }
 
-    private String runAndCollect(ILaunchConfiguration config, String launchName, int maxErrors, CallStats stats) throws Exception {
+    private String runAndCollect(ILaunchConfiguration config, 
+            String launchName, 
+            Duration testTimeout,
+            int maxErrors, 
+            CallStats stats) throws Exception {
         final var listener = new TestObserver(config);
 
         JUnitCore.addTestRunListener(listener);
         try {
             config.launch(ILaunchManager.RUN_MODE, getProgressMonitor());
 
-            boolean completed = WaitUtil.awaitCondition(listener::getFinished, MAX_TEST_DURATION, POLL_INTERVAL_MS);
+            boolean completed = WaitUtil.awaitCondition(listener::getFinished, testTimeout, POLL_INTERVAL_MS);
             if (!completed) {
                 return timeoutReport(listener.getTestCount(), listener.getFailures().size(), stats);
             }
