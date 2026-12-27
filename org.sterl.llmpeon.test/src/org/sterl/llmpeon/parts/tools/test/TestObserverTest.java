@@ -71,7 +71,6 @@ public class TestObserverTest {
         String report = EclipseRunTestTool.timeoutReport(listener, 2, stats);
 
         // THEN stats precede the measured duration and counters
-        System.err.println(report);
         assertTrue("measured duration", report.startsWith("(2m 55s, 14:34)" + System.lineSeparator() + "Test run timed out after 2m 55s"));
         // AND
         assertTrue("counters", report.contains("Tests:    10"));
