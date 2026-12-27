@@ -323,18 +323,20 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
     public static String formatResults(String sessionName, int testCount, int skippedCount, List<ITestCaseElement> failures,
             int errorCount, CallStats stats) {
         var sb = new StringBuilder();
-        sb.append("Test run: ").append(sessionName).append("\n");
-        sb.append("Tests:    ").append(testCount).append("\n");
-        sb.append("Skipped:  ").append(skippedCount).append("\n");
-        sb.append("Failures: ").append(failures.size()).append("\n");
+        var ln = System.lineSeparator();
+
+        sb.append(stats.suffix() + ln);
+        sb.append("Test run: ").append(sessionName).append(ln);
+        sb.append("Tests:    ").append(testCount).append(ln);
+        sb.append("Skipped:  ").append(skippedCount).append(ln);
+        sb.append("Failures: ").append(failures.size()).append(ln);
 
         for (int i = 0; i < Math.min(errorCount, failures.size()); ++i) {
-            sb.append(formatFailure(failures.get(i))).append("\n");
+            sb.append(formatFailure(failures.get(i))).append(ln);
         }
         if (failures.size() > errorCount) {
             sb.append("Errors capped — fix the first " + errorCount + " problems, or run a specific test class");
         }
-        sb.insert(0, stats.suffix() + System.lineSeparator());
         return sb.toString();
     }
 
