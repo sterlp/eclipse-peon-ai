@@ -200,7 +200,7 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
 
             boolean completed = WaitUtil.awaitCondition(listener::getFinished, testTimeout, POLL_INTERVAL_MS);
             if (!completed) {
-                return timeoutReport(listener.getTestCount(), listener.getFailures().size(), stats);
+                return timeoutReport(listener, maxErrors, stats);
             }
 
             String result = formatResults(listener, maxErrors, stats);
@@ -244,17 +244,12 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
     // public (not package-private) so the PDE test bundle can reach it — separate OSGi classloader.
     public static String formatResults(TestObserver listener, 
             int maxErrors, CallStats stats) {
-        var sb = new StringBuilder();
-        var ln = System.lineSeparator();
-
-        sb.append(stats.suffix() + ln);
-        sb.append(listener.formatResults(maxErrors));
-        return sb.toString();
+        return stats.suffix() + System.lineSeparator() + listener.formatResults(maxErrors);
     }
 
-    public static String timeoutReport(int testsRan, int failuresSoFar, CallStats stats) {
+    public static String timeoutReport(TestObserver listener, int maxErrors, CallStats stats) {
         return stats.suffix() + System.lineSeparator()
-                + "Test run timed out after " + stats.duration() + ". " + testsRan + " tests ran, "
-                + failuresSoFar + " failures so far.";
+                + "Test run timed out after " + stats.duration() + System.lineSeparator()
+                + listener.formatResults(maxErrors);
     }
 }

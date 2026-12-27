@@ -144,4 +144,11 @@ public class TestObserver extends TestRunListener {
     public List<ITestCaseElement> getFailures() {
         return failures;
     }
+    
+    void setTestCount(int val) {
+        testCount.set(val);
+    }
+    void addFailure(ITestCaseElement failure) {
+        this.failures.add(failure);
+    }
 }
