@@ -516,6 +516,10 @@ public class PeonAiService {
         return sharedToolService;
     }
 
+    public WorkspaceMemoryTool getWorkspaceMemoryTool() {
+        return workspaceMemoryTool;
+    }
+
     /** One tool with its active state for the currently selected agent/mode. */
     public record ToolStatus(String name, boolean active, boolean mcp) {}
 

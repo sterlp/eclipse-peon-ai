@@ -15,6 +15,13 @@ import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.e4.ui.di.Focus;
+import org.eclipse.e4.ui.model.application.MApplication;
+import org.eclipse.e4.ui.model.application.commands.MCommand;
+import org.eclipse.e4.ui.model.application.ui.basic.MPart;
+import org.eclipse.e4.ui.model.application.ui.menu.MHandledToolItem;
+import org.eclipse.e4.ui.model.application.ui.menu.MMenuFactory;
+import org.eclipse.e4.ui.model.application.ui.menu.MToolItem;
+import org.eclipse.e4.ui.model.application.ui.menu.MToolBar;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.jdt.core.IClassFile;
 import org.eclipse.jdt.core.IJavaElement;
@@ -48,10 +55,13 @@ import org.sterl.llmpeon.parts.config.VoicePreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
 import org.sterl.llmpeon.parts.log.EclipseSlf4jLogger;
 import org.sterl.llmpeon.parts.monitor.EclipseAiMonitor;
+import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
 import org.sterl.llmpeon.parts.shared.EclipseUtil;
+import org.sterl.llmpeon.parts.shared.ImageUtil;
 import org.sterl.llmpeon.parts.widget.ActionsBarWidget;
 import org.sterl.llmpeon.parts.widget.ChatMarkdownWidget;
 import org.sterl.llmpeon.parts.widget.HeaderBarWidget;
+import org.sterl.llmpeon.parts.widget.AgentMemoryDialog;
 import org.sterl.llmpeon.parts.widget.StatusLineWidget;
 import org.sterl.llmpeon.parts.widget.StatusLineWidget.SkillMenuSelection;
 import org.sterl.llmpeon.parts.widget.UserInputWidget;
@@ -83,12 +93,24 @@ public class AIChatView implements EclipseAiMonitor {
      *  message itself must stay readable above the answer widget. */
     private static final int CHAT_MIN_RESERVE_PX = 100;
 
+    private static final String AGENT_MEMORY_TOOL_ITEM_ID = "org.sterl.llmpeon.toolbar.chat.agentMemory";
+    private static final String AGENT_MEMORY_COMMAND_ID = "org.sterl.llmpeon.command.showAgentMemory";
+
     // Declared first so the aiService field initializer lambdas can capture them
     // without violating the Java forward-reference restriction.
     // All are null until @PostConstruct runs; the lambdas are only ever invoked after that.
     private volatile Composite parent;
     private ActionsBarWidget actionsBar;
     private StatusLineWidget statusLine;
+
+    /** The view's e4 part; its toolbar renders in the tab row. */
+    @Inject
+    @org.eclipse.e4.core.di.annotations.Optional
+    private MPart part;
+
+    @Inject
+    @org.eclipse.e4.core.di.annotations.Optional
+    private MApplication application;
 
     private final PeonAiService aiService = new PeonAiService(
         this::doSendMessage,
@@ -156,6 +178,7 @@ public class AIChatView implements EclipseAiMonitor {
     @PostConstruct
     public void createPartControl(Composite parent) {
         this.parent = parent;
+        ensureChatToolbar();
         // No gap between header and chat history — they read as one surface.
         GridLayout rootLayout = new GridLayout(1, false);
         rootLayout.verticalSpacing = 0;
@@ -263,6 +286,51 @@ public class AIChatView implements EclipseAiMonitor {
     public void setFocus() {
         if (questionWidget != null && questionWidget.isVisible()) questionWidget.setFocus();
         else if (chatInput != null) chatInput.setFocus();
+    }
+
+    public void openAgentMemoryDialog() {
+        if (parent == null || parent.isDisposed()) return;
+        AgentMemoryDialog.open(parent.getShell(), aiService.getWorkspaceMemoryTool().guidelines());
+    }
+
+    private void ensureChatToolbar() {
+        if (part == null) return;
+        boolean dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
+        MToolBar toolbar = part.getToolbar();
+        if (toolbar == null) {
+            toolbar = MMenuFactory.INSTANCE.createToolBar();
+            toolbar.setElementId("org.sterl.llmpeon.toolbar.chat");
+        }
+        var children = toolbar.getChildren();
+        if (children.isEmpty()) {
+            MHandledToolItem item = createAgentMemoryToolItem(dark);
+            if (item == null) return;
+            children.add(item);
+            part.setToolbar(toolbar);
+        } else {
+            children.stream()
+                    .filter(MToolItem.class::isInstance)
+                    .map(MToolItem.class::cast)
+                    .filter(item -> AGENT_MEMORY_TOOL_ITEM_ID.equals(item.getElementId()))
+                    .findFirst()
+                    .ifPresent(item -> item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN));
+        }
+    }
+
+    private MHandledToolItem createAgentMemoryToolItem(boolean dark) {
+        MCommand command = application == null ? null : application.getCommand(AGENT_MEMORY_COMMAND_ID);
+        if (command == null) {
+            LOG.error("Command " + AGENT_MEMORY_COMMAND_ID
+                    + " not found in the application model — the agent-memory toolbar button is skipped");
+            return null;
+        }
+        MHandledToolItem item = MMenuFactory.INSTANCE.createHandledToolItem();
+        item.setElementId(AGENT_MEMORY_TOOL_ITEM_ID);
+        item.setLabel("");
+        item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN);
+        item.setTooltip("Show what the agent remembers (Agent Memory)");
+        item.setCommand(command);
+        return item;
     }
 
     // -------------------------------------------------------------------------

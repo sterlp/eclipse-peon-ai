@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.eclipse.core.runtime.ILog;
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.osgi.service.prefs.BackingStoreException;
@@ -23,6 +25,8 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 
 public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextItem {
+
+    private static final ILog LOG = Platform.getLog(WorkspaceMemoryTool.class);
 
     private static final String PREF_KEY = "workspaceGuidelineMemory";
     private static final int MAX_ENTRIES = 200;
@@ -112,6 +116,15 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     }
 
     // ---------------------------------------------------------------------
+    // Read-only access for the UI (Agent Memory button)
+    // ---------------------------------------------------------------------
+
+    /** Snapshot of the stored guidelines — the same numbered list the agents see in the Memory block. */
+    public List<WorkspaceGuideline> guidelines() {
+        return List.copyOf(entries);
+    }
+
+    // ---------------------------------------------------------------------
     // Storage helpers (Jackson)
     // ---------------------------------------------------------------------
 
@@ -125,6 +138,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
             entries.clear();
             entries.addAll(list);
         } catch (Exception e) {
+            LOG.error("Could not parse stored workspace guidelines (" + PREF_KEY + ") — memory starts empty", e);
             entries.clear();
         }
     }
@@ -166,11 +180,23 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
         sb.append("Your memory of rules and guidelines and informations for your work:").append(ls).append(ls);
 
         for (int i = 0; i < entries.size(); i++) {
-            WorkspaceGuideline g = entries.get(i);
-            int displayIndex = i + 1;
-            sb.append(displayIndex).append(". [").append(g.createdAt()).append("] ").append(g.text()).append(ls);
+            sb.append(entryLine(i + 1, entries.get(i))).append(ls);
         }
 
         return new ContextInput("workspace-memory#" + Integer.toHexString(entries.hashCode()), sb.toString().trim());
+    }
+
+    /**
+     * The numbered "i. [date] " prefix of the memory block, 1-based.
+     */
+    private static String linePrefix(int index, WorkspaceGuideline g) {
+        return index + ". [" + g.createdAt() + "] ";
+    }
+
+    /**
+     * The numbered "i. [date] text" line of the memory block, 1-based.
+     */
+    private static String entryLine(int index, WorkspaceGuideline g) {
+        return linePrefix(index, g) + g.text();
     }
 }
