@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.sterl.llmpeon.AgentService;
 import org.sterl.llmpeon.agent.AbstractAgent;
 import org.sterl.llmpeon.agent.AgentModelSelection;
@@ -28,7 +29,6 @@ import org.sterl.llmpeon.command.CommandService;
 import org.sterl.llmpeon.context.ContextItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
-import org.sterl.llmpeon.parts.AIChatView;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.component.AgentContextComponent;
 import org.sterl.llmpeon.parts.ai.component.BuildPoAgentComponent;
@@ -58,35 +58,20 @@ import org.sterl.llmpeon.tool.tools.SkillTool;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import jakarta.annotation.Nullable;
 
 /**
  * Bundles all AI services into a single eagerly-initialized object.
  *
- * <p>Declaring this as a {@code final} field in {@link AIChatView} guarantees that all
- * services are non-null from the moment the view object is constructed — before Eclipse DI
- * has a chance to call any {@code @Inject} methods.</p>
+ * <p>Declaring this as a {@code final} field in {@link org.sterl.llmpeon.parts.tab.ChatSessionPanel}
+ * guarantees that all services are non-null from the moment the panel object is constructed —
+ * before Eclipse DI has a chance to call any {@code @Inject} methods.</p>
  *
  */
 public class PeonAiService {
 
-    /**
-     * The last-constructed service. JFace creates the preference pages without an injection point,
-     * so the config UI resolves the service statically. The last constructed service wins — the MCP
-     * connection state is per view ToolService, so a preview can show another view's MCP tool set.
-     */
-    private static volatile PeonAiService current;
-
-    /** @see #current — null before any view (or headless build) constructed a service. */
-    public static PeonAiService current() {
-        return current;
-    }
-
-    /** Test seam: reset the static handle (OSGi tests construct a service per test). */
-    public static void clearCurrent() {
-        current = null;
-    }
-
-    private final UserContext userContext = new UserContext();
+    /** Shared across chat tabs (issue #190); the default is a private instance (single-view behaviour). */
+    private final UserContext userContext;
 
     private final AgentService agentService;
     private final ConfiguredChatModel configuredModel;
@@ -117,8 +102,10 @@ public class PeonAiService {
     private WorkspaceMemoryTool workspaceMemoryTool;
     private AgentContextComponent agentContext;
 
-    /** The agent choice remembered for this workspace (org.sterl.llmpeon/docs/active-agent-persistence.md). */
-    private final ActiveAgentPreference activeAgentPreference = ActiveAgentPreference.instance();
+    /** The agent choice remembered for this workspace (org.sterl.llmpeon/docs/active-agent-persistence.md) —
+     *  one instance per service, built from the workspace preference node (no static factory, GR-4). */
+    private final ActiveAgentPreference activeAgentPreference =
+            new ActiveAgentPreference(InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID));
 
     /**
      * Creates all AI services with defaults from the current Eclipse preferences.
@@ -156,7 +143,27 @@ public class PeonAiService {
             Runnable onAgentReload,
             ConfiguredChatModel configuredModel,
             AskUserTool.QuestionPresenter questionPresenter) {
+        this(sendTrigger, openInEditorCallback, mcpStateChange, onAgentReload, configuredModel, questionPresenter, null, null);
+    }
 
+    /**
+     * Chat-tab seam (issue #190): every chat tab owns a service. A tab may share one workspace
+     * {@link UserContext} across the tab services and isolate its agents' history files in its own
+     * state dir — both null = the single-view defaults.
+     *
+     * @param sharedUserContext null = a private UserContext (legacy behaviour)
+     * @param historyStateDir   null = the workspace metadata state dir (ADR-0041 R2)
+     */
+    public PeonAiService(Runnable sendTrigger,
+            Consumer<IFile> openInEditorCallback,
+            Consumer<Boolean> mcpStateChange,
+            Runnable onAgentReload,
+            ConfiguredChatModel configuredModel,
+            AskUserTool.QuestionPresenter questionPresenter,
+            @Nullable UserContext sharedUserContext,
+            @Nullable Path historyStateDir) {
+
+        this.userContext        = sharedUserContext != null ? sharedUserContext : new UserContext();
         var config              = configuredModel.getConfig();
         this.configuredModel    = configuredModel;
         skillService            = newSkillService(agentsSkillsDir);
@@ -180,8 +187,10 @@ public class PeonAiService {
         }
 
         // ADR-0041 R2: agent history lives in the workspace metadata state (not ~/.peon/state).
-        var stateDir = Platform.getStateLocation(Platform.getBundle(PeonConstants.PLUGIN_ID))
-                .append("state").toFile().toPath();
+        // A chat tab (issue #190) overrides the dir to isolate its agents' history files.
+        var stateDir = historyStateDir != null ? historyStateDir
+                : Platform.getStateLocation(Platform.getBundle(PeonConstants.PLUGIN_ID))
+                        .append("state").toFile().toPath();
 
         agentService  = new AgentService(true,
                 config.getConfigDir().resolve(LlmConfig.AGENT_DIRECTORY), sharedToolService, configuredModel, stateDir);
@@ -241,7 +250,6 @@ public class PeonAiService {
         // R2 (org.sterl.llmpeon/docs/active-agent-persistence.md): last chosen agent becomes active
         // again — after updateConfig(), so custom, scaffold and Jon are all registered by name.
         restoreActiveAgent();
-        current = this;
     }
     
     

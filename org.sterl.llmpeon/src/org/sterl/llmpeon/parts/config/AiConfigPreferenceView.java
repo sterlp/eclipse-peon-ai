@@ -24,6 +24,7 @@ import org.sterl.llmpeon.ai.AiProvider;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.LlmConfigSaver;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.tab.ChatTabs;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.widgets.ModelConfigWidget;
 import org.sterl.llmpeon.parts.config.widgets.TitledGroup;
@@ -178,10 +179,10 @@ public class AiConfigPreferenceView extends FieldEditorPreferencePage implements
         button.setText("Preview active tools…");
         button.setToolTipText("Shows the tools that would be active for the typed value");
         button.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-        var service = PeonAiService.current();
+        var service = ChatTabs.activeServiceOrNull(AiConfigPreferenceView.class);
         button.setEnabled(service != null && service.agentForPreviewSlot(AgentModelConfig.DEV) != null);
         button.addListener(SWT.Selection, e -> {
-            var live = PeonAiService.current();
+            var live = ChatTabs.activeServiceOrNull(AiConfigPreferenceView.class);
             if (live == null) {
                 return;
             }

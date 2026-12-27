@@ -15,6 +15,7 @@ import org.eclipse.ui.preferences.ScopedPreferenceStore;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.LlmConfigSaver;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.tab.ChatTabs;
 import org.sterl.llmpeon.parts.config.widgets.AgentModelConfigSection;
 import org.sterl.llmpeon.parts.config.widgets.HorizontalRule;
 import org.sterl.llmpeon.parts.config.widgets.TitledGroup;
@@ -81,7 +82,9 @@ public class AiAdvancedPreferenceView extends FieldEditorPreferencePage implemen
         // Tools field for every slot that can call tools — compact is excluded (D10:
         // CompactService builds its request without tools, an inert field would lie).
         var section = new AgentModelConfigSection(titledGroup.getGroup(), agentId,
-                LlmPreferenceInitializer::buildWithDefaults, !AgentModelConfig.COMPACT.equals(agentId));
+                LlmPreferenceInitializer::buildWithDefaults,
+                () -> ChatTabs.activeServiceOrNull(AiAdvancedPreferenceView.class),
+                !AgentModelConfig.COMPACT.equals(agentId));
         section.load(config.modelConfigFor(agentId));
         section.loadTools(config.toolAllowlist(agentId));
         section.fetchModels();

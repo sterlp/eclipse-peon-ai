@@ -124,8 +124,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     }
 
     @After
-    public void clearCurrentService() {
-        PeonAiService.clearCurrent();
+    public void forgetAgentAfterEach() {
         forgetRememberedAgent();
     }
     
@@ -419,7 +418,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.call("Ping", null);
 
         // AND — turn context is restored after compact (not injected on first call)
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
         var memory = aiService.getActiveAgent().getMemory().getCopy();
         assertHasUserMessageWith(memory, "# Test Specifics");
     }
@@ -654,7 +653,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         agent.getMemory().add(UserMessage.from("pre-compact"));
         agent.getMemory().add(AiMessage.from("AI response..."));
         agent.getMemory().add(AiMessage.from("AI response 2..."));
-        agent.compact(null, null);
+        agent.compact(null);
 
         // THEN turn context restored after compact contains tool descriptions
         var memory = agent.getMemory().getCopy();
@@ -906,6 +905,49 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             assertTrue(agentName + " must be persistent", historyFile.isPresent());
             assertTrue(agentName + " history file must live under " + expectedStateDir,
                     historyFile.get().startsWith(expectedStateDir));
+        }
+    }
+
+    /**
+     * Issue #190 (chat tabs): every tab owns a PeonAiService. The tab scope isolates the agents'
+     * history files into the tab's own state dir and shares one workspace UserContext across the
+     * tab services. Nulls keep the single-view defaults (covered by
+     * {@link #persistentAgentsLiveInWorkspaceMetadataState()}).
+     */
+    @Test
+    public void test_tabScope_isolatesHistoryFiles_andSharesUserContext() throws Exception {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        forgetRememberedAgent();
+        var tabDir = Files.createTempDirectory("peon-chat-tab-");
+        try {
+            var sharedContext = new UserContext();
+            var ccm = new ConfiguredChatModel(LlmConfig.builder()
+                    .model("test")
+                    .url("http://localhost:0")
+                    .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                    .build());
+            var tabService = new PeonAiService(() -> {}, null, null, null, ccm, null, sharedContext, tabDir);
+
+            // THEN the tab service uses the shared context and persists into the tab's state dir
+            assertSame("tab service shares the workspace UserContext", sharedContext, tabService.getUserContext());
+            var dev = tabService.getAgent(AiDevAgent.NAME).orElseThrow();
+            var historyFile = dev.getMemory().historyFile().orElseThrow();
+            assertTrue("history file must live in the tab dir: " + historyFile, historyFile.startsWith(tabDir));
+
+            // AND a written message really lands in the tab dir (isolation is on disk, not only in the path)
+            dev.getMemory().add(UserMessage.from("tab message"));
+            assertTrue("history file is written on append", Files.isRegularFile(historyFile));
+
+            // AND a second service on the same tab dir resolves the same history files
+            var tabService2 = new PeonAiService(() -> {}, null, null, null, ccm, null, sharedContext, tabDir);
+            assertEquals(historyFile, tabService2.getAgent(AiDevAgent.NAME).orElseThrow()
+                    .getMemory().historyFile().orElseThrow());
+        } finally {
+            try (var entries = Files.list(tabDir)) {
+                for (var file : entries.toList()) Files.deleteIfExists(file);
+            }
+            Files.deleteIfExists(tabDir);
+            forgetRememberedAgent();
         }
     }
 
@@ -1655,7 +1697,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
 
         // THEN: turn context restored — project info AND AGENTS.md
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1688,7 +1730,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         aiService.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
         aiService.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
 
         // THEN: both files are injected as history messages (header + content)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1701,7 +1743,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         eclipseDeleteResource("docs/memory.md");
         eclipseDeleteResource("docs/index.md");
         aiService.getActiveAgent().getMemory().clear();
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
         memory = aiService.getActiveAgent().getMemory().getCopy();
         assertHasNoUserMessageWith(memory, "# Memory");
         assertHasNoUserMessageWith(memory, "# Docs Index");
@@ -1826,7 +1868,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("WHAT: Compressed summary of conversation"));
 
         // WHEN: Compact via Agent
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
 
         // THEN: Turn-Context (Project + AGENTS.md + Jons Docs) überlebt als UserMessage in Memory
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1868,7 +1910,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
         // WHEN: Compact via Agent
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
 
         // THEN: orders sind im Memory (gerestored via restoreUserContext)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -1911,7 +1953,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
         // WHEN: compact re-seedet den Turn-Context, der naechste Turn rendert ihn erneut
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
         mockLlmServer.queueResponse(AiMessage.aiMessage("ok"));
         aiService.getActiveAgent().call("next turn", null);
 
@@ -1945,7 +1987,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         assertIsPresent(aiService.getSharedToolService().getTool(CompactSessionTool.class));
 
         // WHEN: Compact via agent (the tool delegates to this path via request.getAgent())
-        aiService.getActiveAgent().compact(null, null);
+        aiService.getActiveAgent().compact(null);
 
         // THEN: Memory enthält Project-Info + AGENTS.md + Summary (ADR-0029)
         var memory = aiService.getActiveAgent().getMemory().getCopy();
@@ -2171,7 +2213,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             svc.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-            svc.getActiveAgent().compact(null, null);
+            svc.getActiveAgent().compact(null);
 
             // THEN: UserMessage mit dedupKey-Präfix UND E1
             var memory = svc.getActiveAgent().getMemory().getCopy();
@@ -2204,7 +2246,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             svc.getActiveAgent().getMemory().add(UserMessage.from("User Message..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response..."));
             svc.getActiveAgent().getMemory().add(AiMessage.from("AI response 2..."));
-            svc.getActiveAgent().compact(null, null);
+            svc.getActiveAgent().compact(null);
             assertHasUserMessageWith(svc.getActiveAgent().getMemory().getCopy(), e1);
 
             // WHEN: E2 kommt hinzu und der nächste Turn beginnt — über die LIVE-Instanz des
@@ -2250,7 +2292,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             mockLlmServer.queueResponse(AiMessage.aiMessage("compressed"));
 
             // WHEN: ein Turn beginnt
-            svc.getActiveAgent().compact(null, null);
+            svc.getActiveAgent().compact(null);
 
             // THEN: keine Message mit "workspace-memory"
             assertHasNoUserMessageWith(svc.getActiveAgent().getMemory().getCopy(), "workspace-memory");
@@ -2593,17 +2635,8 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                 aiService.searchAgentTool().isEmpty());
     }
 
-    // F4 test hygiene: the static handle is the last-constructed service and reset clears it.
-    @Test
-    public void currentIsTheLastConstructedService() {
-        try {
-            assertSame("the constructed service is current", aiService, PeonAiService.current());
-            PeonAiService.clearCurrent();
-            assertNull("clearCurrent resets the static handle", PeonAiService.current());
-        } finally {
-            PeonAiService.clearCurrent();
-        }
-    }
+    // The former static-handle test (currentIsTheLastConstructedService) is GONE with the static
+    // handle — its semantics (registry, activation, fallback) are covered by ChatTabsTest (GR-4 / issue #190 point 4).
 
     /**
      * R2 (org.sterl.llmpeon/docs/active-agent-persistence.md): the remembered agent is active again in

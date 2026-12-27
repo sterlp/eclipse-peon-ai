@@ -1,7 +1,7 @@
 # Plugin-Docs — `org.sterl.llmpeon` (Feature-Index)
 
 Eclipse/OSGi: SWT/JFace-Views & Widgets, Preference-Pages, Header/Roster, `eclipse*`-Adapter,
-Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). 24 Docs · Build/Test: Tycho, siehe Skill `peon-build-test`.
+Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). 25 Docs · Build/Test: Tycho <!-- sh: count +1 — chat tabs entry -->, siehe Skill `peon-build-test`.
 
 * Register: [Root index](../../docs/index.md) (pro Turn auto-geladen, Link-Doc)
 * ADRs (globaler Nummernraum): [adr/index.md](../../docs/adr/index.md)
@@ -22,6 +22,8 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
 * [Einheitliche Köpfe (flach, selbst gemalt)](flat-action-buttons.md) - ein Kopf-System für Text und Bild, damit Antwortzeile, Statuszeile und Leisten nicht mehr zwei Zeichensprachen mischen. **🚧 design** (2026-12-19), fünf offene Punkte; Vorarbeit [ADR-0082](../../docs/adr/0082-answer-row-33px-hotfix-before-flat-heads.md).
 * [Ask User Tool](user-question-tool-design.md) - the LLM pausing mid-task to ask a clarifying question inline in the chat. **R-UI1 ✅ (2026-09-06, inc-3):** Frage bleibt beim Widget-Erscheinen vollständig sichtbar — finaler Scroll-to-bottom nach Widget-Completion (ScrollToBottomCommand → chat.html); manuelle Verifikation (kein SWT-Test-Harness). **R-UI2 ✅ (2026-12-15, User-Smoke):** answer buttons submit directly (click = submit), edit icon copies the full answer into the text field (caret at end); radios + "Enter own answer" gone; buttons individually text-sized (width cap = widget width − edit column, resize-adaptive). **R-UI3 ✅ (2026-12-16, User-Smoke):** multi-line answers max. 3 lines (left-aligned) + `…`, answer area scrollable — cap = 40 % upper bound, fit-based when less space (input row always visible; answer area may collapse to 0 on very small windows), resize-adaptive incl. purely vertical shrink.
 
+<!-- sh: multi chat tabs (issue #190) -->
+* [Chat Tabs — mehrere Chat-Sessions](_sh-chat-tabs.md) - **✅ done (2026-12-26, issue #190).** Mehrere Tabs in einem Eclipse-Fenster — jeder Tab eine unabhängige Konversation (`PeonAiService` pro Tab), User-Context (Projekt/Selektion/Datei) geteilt. Lane-Nummern `#n` (kleinste freie ≥ 2; `1` = reservierter Legacy-Root) + Wiederherstellung beim Öffnen/Schließen der View (R-LANE-5, `state/lanes/<n>`, Labels in `lane.properties`) — plugin-seitig, bis der Core-`LaneRegistry` existiert. `ChatTabs`-Registry + OSGi-Lookup ersetzt den statischen Handle `PeonAiService.current` (GR-4; `Bundle-ActivationPolicy: lazy` erforderlich). `TurnClaim`: pro Tab „one turn or one action (clear/compact), never both". Tests: ChatTabsTest (7), LaneStoreTest (7), TurnClaimTest (5).
 ## header & roster
 
 * [Agenten-Status im Header](agenten-status-im-header.md) - **Roster ✅ gebaut** (MVP-Neubau: Pull/MVC, `getTeam()` mit Jon/Plan/Dev/Review, Blatt-Regel, [ADR-0025](../../docs/adr/0025-po-status-widget-named-agents.md); Namen seit ADR-0079). **✅ done (2026-09-14, story/po-compact-2026-09-13):** Per-Sklave Compact-Button im Header (Plan/Dev/Review, Icon-only) — komprimiert genau diesen Agenten; User-Smoke ✅ 2026-09-30. **Theme-Robustheit ✅ done (2026-10-15):** `resolveTheme` null-safe — `getActiveTheme()` ist Javadoc-nullable → "light"-Fallback; `HeaderRosterStructureTest` pinnt das Theme vor Widget-Bau.

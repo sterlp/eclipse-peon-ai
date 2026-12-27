@@ -46,6 +46,8 @@ public class AgentModelConfigSection extends Composite {
 
     private final String agentId;
     private final Supplier<LlmConfig> base;
+    /** The service the preview resolves against — the active chat tab's, injected (GR-4: no static handle). */
+    private final Supplier<PeonAiService> serviceSupplier;
     private final ThinkSupport thinkForm;
     private final Text urlText;
     private final Text keyText;
@@ -59,10 +61,12 @@ public class AgentModelConfigSection extends Composite {
     private Combo thinkCombo;
     private Text thinkText;
 
-    public AgentModelConfigSection(Composite parent, String agentId, Supplier<LlmConfig> base, boolean toolsField) {
+    public AgentModelConfigSection(Composite parent, String agentId, Supplier<LlmConfig> base,
+            Supplier<PeonAiService> serviceSupplier, boolean toolsField) {
         super(parent, SWT.NONE);
         this.agentId = agentId;
         this.base = base;
+        this.serviceSupplier = serviceSupplier;
         var provider = LlmProviders.of(base.get().getProviderType());
         this.thinkForm = provider.thinkSupport();
         this.extraBodySupported = provider.supportsExtraBody();
@@ -141,7 +145,7 @@ public class AgentModelConfigSection extends Composite {
     }
 
     private boolean previewAvailable() {
-        var service = PeonAiService.current();
+        var service = serviceSupplier.get();
         if (service == null) {
             return false;
         }
@@ -152,7 +156,7 @@ public class AgentModelConfigSection extends Composite {
     }
 
     private void showPreview() {
-        var service = PeonAiService.current();
+        var service = serviceSupplier.get();
         if (service == null) {
             return;
         }

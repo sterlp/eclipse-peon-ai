@@ -1,0 +1,303 @@
+package org.sterl.llmpeon.parts.tab;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import org.eclipse.core.runtime.ILog;
+import org.eclipse.core.runtime.Platform;
+import org.eclipse.jface.dialogs.InputDialog;
+import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.events.SelectionListener;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
+import org.eclipse.swt.widgets.ToolBar;
+import org.eclipse.swt.widgets.ToolItem;
+import org.sterl.llmpeon.context.UserContext;
+import org.sterl.llmpeon.parts.PeonConstants;
+
+import jakarta.annotation.Nullable;
+
+/**
+ * The chat-tab pane (issue #190): a CTabFolder where every tab is one {@link ChatSessionPanel}
+ * with its own {@code PeonAiService}, numbered per R-LANE-5 (spec: core docs {@code lanes.md},
+ * #193 branch — plugin-side stopgap until the core LaneRegistry lands).
+ *
+ * <p>Numbering: every tab gets the smallest free lane number; the tab shows {@code #<n>} and the
+ * number is the key of its history dir {@code state/lanes/<n>} (lane 1 keeps the legacy state
+ * root, so existing histories survive). Renaming changes the display label only (persisted in
+ * the lane dir), never the number. Closing a tab deletes its lane dir; closing the VIEW keeps
+ * every dir — the next view creation restores all existing lanes with their history.</p>
+ *
+ * <p>All tabs share ONE workspace {@link UserContext} (project/selection stay in sync) while the
+ * conversations stay isolated. Shortcuts: Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+PageDown /
+ * Ctrl+PageUp cycle; close = middle-click or context menu (Ctrl+T/Ctrl+W need E4 command
+ * contributions — the workbench bindings intercept them).</p>
+ */
+public class ChatTabbedPane {
+
+    private static final ILog LOG = Platform.getLog(ChatTabbedPane.class);
+
+    /** One workspace UserContext shared by every tab — shared, not copied (issue #190 decision). */
+    private final UserContext sharedUserContext = new UserContext();
+    private final List<ChatTab> tabs = new ArrayList<>();
+    private final Composite parent;
+    /** The per-workbench registry (GR-4 replacement for the static service handle) — owned by the view host. */
+    private final ChatTabs chatTabs;
+
+    private CTabFolder folder;
+    private MenuItem closeMenuItem;
+    private MenuItem renameMenuItem;
+
+    public ChatTabbedPane(Composite parent, ChatTabs chatTabs) {
+        this.parent = parent;
+        this.chatTabs = chatTabs;
+        build();
+        var legacy = addLegacyTab();    // #1 — the workspace state root, existing history survives
+        restoreExistingLanes(legacy);   // every persisted state/lanes/<n> reopens with its history
+    }
+
+    private void build() {
+        GridLayout layout = new GridLayout(1, false);
+        layout.marginWidth = 0;
+        layout.marginHeight = 0;
+        layout.verticalSpacing = 0;
+        parent.setLayout(layout);
+
+        // "+" button — right-aligned above the tabs (CTabFolder has no native + item).
+        ToolBar toolBar = new ToolBar(parent, SWT.FLAT);
+        toolBar.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+        ToolItem newItem = new ToolItem(toolBar, SWT.PUSH);
+        newItem.setText("+");
+        newItem.setToolTipText("New chat tab");
+        newItem.addListener(SWT.Selection, e -> addTab());
+
+        folder = new CTabFolder(parent, SWT.TOP);
+        folder.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        folder.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+            var tab = tabOf(e.item);
+            if (tab != null) activate(tab);
+        }));
+        // Middle-click closes a tab; the context menu offers new/close/rename.
+        folder.addListener(SWT.MouseDown, e -> {
+            if (e.button == 2) closeTab(tabOf(e.item));
+        });
+        folder.setMenu(buildContextMenu());
+
+        // Shortcuts — the listener sits on the view composite so events bubbling up from any
+        // child (chat input, tab folder) reach it; consumed events stop the workbench binding.
+        parent.addListener(SWT.KeyDown, e -> onKeyDown((Event) e));
+    }
+
+    private Menu buildContextMenu() {
+        var menu = new Menu(folder);
+        var newItem = new MenuItem(menu, SWT.PUSH);
+        newItem.setText("New chat tab");
+        newItem.addListener(SWT.Selection, e -> addTab());
+        new MenuItem(menu, SWT.SEPARATOR);
+        closeMenuItem = new MenuItem(menu, SWT.PUSH);
+        closeMenuItem.setText("Close tab");
+        closeMenuItem.addListener(SWT.Selection, e -> closeTab(selectedTab()));
+        renameMenuItem = new MenuItem(menu, SWT.PUSH);
+        renameMenuItem.setText("Rename\u2026");
+        renameMenuItem.addListener(SWT.Selection, e -> renameTab(selectedTab()));
+        folder.addMenuDetectListener(e -> {
+            var tab = selectedTab();
+            closeMenuItem.setEnabled(tab != null && tabs.size() > 1);
+            renameMenuItem.setEnabled(tab != null);
+        });
+        return menu;
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab lifecycle
+    // -------------------------------------------------------------------------
+
+    /** A new tab («+»): the smallest free lane number, an empty history dir, title "#n". */
+    private ChatTab addTab() {
+        var open = tabs.stream().map(t -> t.laneNumber).toList();
+        var number = LaneStore.smallestFreeNumber(lanesDir(), open);
+        return createTab(number, lanesDir().resolve(String.valueOf(number)), "#" + number);
+    }
+
+    /** The legacy first tab: number 1, history dir = the workspace state root (never deleted). */
+    private ChatTab addLegacyTab() {
+        var label = LaneStore.readLabel(legacyStateDir());
+        return createTab(1, null, label != null ? label : "#1");
+    }
+
+    /** Restores every persisted lane (ascending) with its label; #1 stays selected (the anchor). */
+    private void restoreExistingLanes(ChatTab legacy) {
+        for (var number : LaneStore.existingLanes(lanesDir())) {
+            var dir = lanesDir().resolve(String.valueOf(number));
+            var label = LaneStore.readLabel(dir);
+            createTab(number, dir, label != null ? label : "#" + number);
+        }
+        folder.setSelection(legacy.item);
+    }
+
+    /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
+    private ChatTab createTab(int number, @Nullable Path stateDir, String title) {
+        var composite = new Composite(folder, SWT.NONE);
+        var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir);
+        chatTabs.register(panel.getService()); // before setSelection — activate() needs it registered
+        var tab = new ChatTab(number, composite, panel, stateDir);
+        var item = new CTabItem(folder, SWT.NONE);
+        item.setControl(composite);
+        item.setData(tab);
+        item.setText(title);
+        tab.item = item;
+        tabs.add(tab);
+        folder.setSelection(item); // fires the selection listener -> activate()
+        return tab;
+    }
+
+    /**
+     * The activated tab becomes the service the config UI resolves through the registry.
+     * The title is the persisted label ("#n" default) — set at creation/restore/rename ONLY,
+     * never dynamically: the agent name must not overwrite the user's label (R-LANE-5).
+     */
+    private void activate(ChatTab tab) {
+        chatTabs.setActive(tab.panel.getService());
+    }
+
+    private void closeTab(ChatTab tab) {
+        if (tab == null || tabs.size() <= 1) return; // the last tab stays — an empty view has no chat
+        if (tab.panel.getService().getActiveAgent().isWorking()) {
+            var ok = MessageDialog.openConfirm(folder.getShell(), "Close chat tab",
+                    "The agent is still working — closing the tab cancels the running turn. Close anyway?");
+            if (!ok) return;
+        }
+        tabs.remove(tab);
+        chatTabs.unregister(tab.panel.getService());
+        tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
+        deleteRecursively(tab.stateDir); // null (legacy lane) = no-op — the state root is never deleted
+        tab.item.setControl(null);
+        tab.item.dispose();
+    }
+
+    private void renameTab(ChatTab tab) {
+        if (tab == null) return;
+        var dialog = new InputDialog(folder.getShell(), "Rename chat tab", "Tab name:",
+                tab.item.getText(), null);
+        if (dialog.open() == InputDialog.OK) {
+            var name = dialog.getValue().trim();
+            if (!name.isEmpty()) {
+                tab.item.setText(name);
+                // the label persists with the lane; the NUMBER (its address) never changes
+                LaneStore.writeLabel(labelDir(tab), name);
+            }
+        }
+    }
+
+    /**
+     * View teardown: every tab goes — cancel + release. The lane dirs PERSIST so the next view
+     * creation restores them with their history (R-LANE-5: only closing a TAB deletes its dir).
+     */
+    public void dispose() {
+        for (var tab : new ArrayList<>(tabs)) {
+            tabs.remove(tab);
+            tab.panel.dispose();
+            tab.item.setControl(null);
+            tab.item.dispose();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Host API
+    // -------------------------------------------------------------------------
+
+    /**
+     * Every tab's panel — the host fans workspace events (Eclipse selection) out to ALL of them:
+     * the UserContext is shared (one update reaches every tab) but each tab's service wires the
+     * project into its OWN tools, so every service must see the event.
+     */
+    public List<ChatSessionPanel> panels() {
+        return tabs.stream().map(tab -> tab.panel).toList();
+    }
+
+    public void setFocus() {
+        var tab = selectedTab();
+        if (tab != null) tab.panel.setFocus();
+    }
+
+    // -------------------------------------------------------------------------
+    // Keyboard / lookup
+    // -------------------------------------------------------------------------
+
+    private void onKeyDown(Event e) {
+        if ((e.stateMask & SWT.CTRL) == 0) return;
+        if (e.keyCode == SWT.PAGE_DOWN || e.keyCode == SWT.TAB || e.character == '\t') {
+            // Ctrl+Tab arrives as a TAB key code or a '\t' character depending on the platform
+            consume(e);
+            selectRelative((e.stateMask & SWT.SHIFT) != 0 ? -1 : 1);
+        } else if (e.keyCode == SWT.PAGE_UP) {
+            consume(e);
+            selectRelative(-1);
+        }
+    }
+
+    /** Consumed events stop here — the workbench binding must not run. */
+    private static void consume(Event e) {
+        e.type = SWT.None;
+    }
+
+    private void selectRelative(int delta) {
+        if (tabs.size() <= 1) return;
+        var next = Math.floorMod(folder.getSelectionIndex() + delta, tabs.size());
+        folder.setSelection(next);
+    }
+
+    private ChatTab selectedTab() {
+        return tabOf(folder.getSelection());
+    }
+
+    private static ChatTab tabOf(Object item) {
+        return item instanceof CTabItem cti ? (ChatTab) cti.getData() : null;
+    }
+
+    // -------------------------------------------------------------------------
+    // State dirs
+    // -------------------------------------------------------------------------
+
+    /** The workspace-metadata state dir (ADR-0041 R2) — the dir the legacy single view uses. */
+    private static Path legacyStateDir() {
+        return Platform.getStateLocation(Platform.getBundle(PeonConstants.PLUGIN_ID))
+                .append("state").toFile().toPath();
+    }
+
+    private static Path lanesDir() {
+        return LaneStore.lanesDir(legacyStateDir());
+    }
+
+    /** Lane 1 keeps its label in the state root — its dir is the legacy root, not state/lanes/1. */
+    private static Path labelDir(ChatTab tab) {
+        return tab.stateDir != null ? tab.stateDir : legacyStateDir();
+    }
+
+    /** Closing a tab discards its conversation — the lane dir is tab-private and never restored. */
+    private static void deleteRecursively(Path dir) {
+        if (dir == null || !Files.exists(dir)) return;
+        try (var walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    LOG.warn("Failed to delete " + path, e);
+                }
+            });
+        } catch (IOException e) {
+            LOG.warn("Failed to delete the chat lane dir " + dir, e);
+        }
+    }
+}
