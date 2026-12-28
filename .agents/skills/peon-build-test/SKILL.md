@@ -205,6 +205,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - On macOS, sum Surefire reports with Perl rather than GNU-only `awk match(..., array)`:
   `perl -ne 'if (/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/) {$t+=$1;$f+=$2;$e+=$3;$s+=$4} END {print "Tests=$t Failures=$f Errors=$e Skipped=$s\n"}' target/surefire-reports/*.txt`
+- Skip numbers come from the attribute VALUE, never from a match count: `grep -c 'ignored'` also
+  matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). Maven and PDE legitimately differ:
+  the same plugin suite reports `Skipped: 1` under Maven (headless CSS assumption) and `ignored="0"`
+  in a PDE run — that is not a discrepancy, quote the harness you measured.
 
 ## Docs-linter gate (lintDocsAndTests, hit 2026-12-05)
 
