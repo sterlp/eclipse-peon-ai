@@ -124,7 +124,7 @@ public class ChatTabbedPane {
     // -------------------------------------------------------------------------
 
     /** A new tab («+»): the smallest free lane number, an empty history dir, title "#n". */
-    private ChatTab addTab() {
+    ChatTab addTab() { // package-private: test seam
         var open = tabs.stream().map(t -> t.laneNumber).toList();
         var number = LaneStore.smallestFreeNumber(lanesDir(), open);
         return createTab(number, lanesDir().resolve(String.valueOf(number)), "#" + number);
@@ -143,14 +143,14 @@ public class ChatTabbedPane {
             var label = LaneStore.readLabel(dir);
             createTab(number, dir, label != null ? label : "#" + number);
         }
-        folder.setSelection(legacy.item);
+        select(legacy);
     }
 
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
     private ChatTab createTab(int number, @Nullable Path stateDir, String title) {
         var composite = new Composite(folder, SWT.NONE);
         var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir);
-        chatTabs.register(panel.getService()); // before setSelection — activate() needs it registered
+        chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
         var item = new CTabItem(folder, SWT.NONE);
         item.setControl(composite);
@@ -158,7 +158,7 @@ public class ChatTabbedPane {
         item.setText(title);
         tab.item = item;
         tabs.add(tab);
-        folder.setSelection(item); // fires the selection listener -> activate()
+        select(tab);
         return tab;
     }
 
@@ -171,7 +171,24 @@ public class ChatTabbedPane {
         chatTabs.setActive(tab.panel.getService());
     }
 
-    private void closeTab(ChatTab tab) {
+    /**
+     * Programmatic selection — CTabFolder.setSelection() does NOT fire SWT.Selection
+     * (SWT 3.136 bytecode: the Selection dispatch lives only in the package-private
+     * setSelection(int, boolean notify), used by user interaction), so the registry
+     * activation must be explicit here. User clicks still activate through the folder's
+     * selection listener.
+     */
+    private void select(ChatTab tab) {
+        folder.setSelection(tab.item);
+        activate(tab);
+    }
+
+    /** Test seam: the open tabs in creation order (lane 1 first). */
+    List<ChatTab> openTabs() {
+        return List.copyOf(tabs);
+    }
+
+    void closeTab(ChatTab tab) { // package-private: test seam
         if (tab == null || tabs.size() <= 1) return; // the last tab stays — an empty view has no chat
         if (tab.panel.getService().getActiveAgent().isWorking()) {
             var ok = MessageDialog.openConfirm(folder.getShell(), "Close chat tab",
@@ -181,9 +198,13 @@ public class ChatTabbedPane {
         tabs.remove(tab);
         chatTabs.unregister(tab.panel.getService());
         tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
+        tab.composite.dispose(); // CTabItem.dispose() does NOT dispose its control — free the widget tree explicitly
         deleteRecursively(tab.stateDir); // null (legacy lane) = no-op — the state root is never deleted
         tab.item.setControl(null);
         tab.item.dispose();
+        // the folder auto-selects a neighbour — keep the registry on what stays visible
+        var sel = tabOf(folder.getSelection());
+        if (sel != null) activate(sel);
     }
 
     private void renameTab(ChatTab tab) {
@@ -255,7 +276,9 @@ public class ChatTabbedPane {
     private void selectRelative(int delta) {
         if (tabs.size() <= 1) return;
         var next = Math.floorMod(folder.getSelectionIndex() + delta, tabs.size());
-        folder.setSelection(next);
+        var tab = tabs.get(next);
+        select(tab);
+        tab.panel.setFocus(); // keyboard path: the new tab's input takes the focus
     }
 
     private ChatTab selectedTab() {
