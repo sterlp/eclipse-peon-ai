@@ -1833,7 +1833,7 @@ public class McpConnectionServiceTest {
      * fehlgeschlagene Connect/Refresh wird vom Job-Framework unter org.eclipse.core.runtime geloggt,
      * nie unter PeonConstants.PLUGIN_ID, und andere Tests schreiben in dasselbe Fenster. Gezaehlt
      * wird deshalb pro Marker (mcpConnectError/mcpLoginError/mcpAnyError), nie als Rohanzahl.
-     * report() ist der Zeuge fuer einen roten Lauf — eine Zeile pro Eintrag, bis zu 8 Frames.
+     * report() ist der Zeuge fuer einen roten Lauf — eine Zeile pro Eintrag, bis zu 16 Frames.
      */
     static final class PlatformLogCapture {
         /**
@@ -1844,19 +1844,25 @@ public class McpConnectionServiceTest {
         private record Entry(String plugin, IStatus status, String thread, List<String> frames) {}
 
         private static final int REPORT_ENTRY_CAP = 40;
-        private static final int REPORT_FRAME_CAP = 8;
+        private static final int REPORT_FRAME_CAP = 16;
 
         /**
-         * Frames, die den Emittierer nicht nennen: Log-API, JUL- und slf4j-Bridge
+         * Frames, die den Emittierer nicht nennen: Log-API samt ihrer Implementierung
+         * (org.eclipse.core.internal.runtime, Equinox-Logger), Job-Framework, JUL- und slf4j-Bridge
          * (org.sterl.llmpeon.parts.log.EclipseSlf4jLogger), Reflektion, Thread-Betrieb und unsere
          * eigene Capture-Lambda. Praefixe mit Punkt, damit java.lang.reflect.Method.invoke als Signal
-         * "reflektiert aufgerufen" erhalten bleibt.
+         * "reflektiert aufgerufen" erhalten bleibt; java.lang.Thread steht ohne Punkt darin, weil ein
+         * Klassen-Frame keinen Punkt traegt und sein getStackTrace-Frame sonst ueberlebt.
          */
         private static final List<String> PLUMBING_PREFIXES = List.of(
                 "org.eclipse.core.runtime.",
+                "org.eclipse.core.internal.runtime.",
+                "org.eclipse.core.internal.jobs.",
+                "org.eclipse.osgi.internal.log.",
+                "org.eclipse.equinox.log.",
                 "java.util.logging.",
                 "org.slf4j.",
-                "java.lang.Thread.",
+                "java.lang.Thread",
                 "org.sterl.llmpeon.parts.log.",
                 "jdk.internal.reflect.",
                 "sun.reflect.",
