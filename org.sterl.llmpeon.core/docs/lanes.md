@@ -5,7 +5,7 @@ idPrefix: LANE
 
 > **Status:** ◐ — Lane-Nachrichten im Core ✅ (2026-12-24, Fabrik nutzt sie), Rest ❌ specified (Paul 2026-12-24). Anlass: Issue #190 (mehrere Chats in einem Eclipse-Fenster,
 > [Antwort-Entwurf](../../issues/issue-190-multi-chat-tabs.md)). Vorlage ist die AI Factory, die Lanes
-> heute selbst baut ([Factory-Messages](../../../aifactory/docs/factory-messages.md)).
+> heute selbst baut (AI Factory „Factory Messages", eigenes Repo `aifactory-parent`).
 > **Technische Heimat:** `org.sterl.llmpeon.core`, Paket `lane` (neu) — [Architektur](lanes-architektur.md).
 > **Gebaut wird nur, was ein Produkt heute braucht** (Paul 2026-12-24): zuerst R-LANE-3 (Port der
 > Fabrik-Nachrichten). R-LANE-1/2/4/5 bleiben Zielbild für die Plugin-Tabs (Issue #190) und werden erst
@@ -70,7 +70,7 @@ der sichtbare Tab). Sie ersetzt jeden statischen Zugriff auf „die aktuelle" In
 ### R-LANE-3 — Lanes schreiben sich Nachrichten über `lanesList`/`lanesSend` ✅ (2026-12-24)
 
 Das Nachrichten-Werkzeug der Fabrik (`list` + `send`) wandert in den Core und gilt für jedes Produkt.
-Die Regeln [R-FM-1…6](../../../aifactory/docs/factory-messages.md) gelten unverändert: nur Nachrichten,
+Die Regeln R-FM-1…6 der Fabrik (eigenes Repo `aifactory-parent`) gelten unverändert: nur Nachrichten,
 nie Dateien; läuft ein Turn, wartet die Nachricht, sonst löst sie einen aus; Absender-Lane und Rückweg
 stehen in der Nachricht; der Absender bekommt nur `ok`; unbekannte und eigene Lane werden abgelehnt.
 

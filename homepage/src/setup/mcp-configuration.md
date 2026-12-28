@@ -57,7 +57,7 @@ Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
 
 ## Enabling MCP
 
-Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If a server fails to connect, that server is reported with its name and reason and remains inactive until restart or saving MCP preferences; other configured servers remain connected.
+Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If a server fails to connect, that server is reported in the chat with its name and reason and remains inactive until restart or saving MCP preferences; other configured servers remain connected.
 
 **Changes apply live:** saving the MCP preference page applies the new configuration immediately — no restart needed. An ordinary `applyConfig()` with unchanged configuration does not reconnect. An explicit save from the MCP preference page resets inactive servers and login prompts and retries them, even when the configuration is unchanged; already connected unchanged servers stay connected. With no configured servers, the toggle is disabled and Off. Removing the last server sets the intent Off; adding servers later starts Off until you enable MCP again.
 

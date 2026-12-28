@@ -13,17 +13,17 @@ R-MCP3 manuell verifiziert
 stirbt mit JSON-RPC `-32022 UNSUPPORTED_PROTOCOL_VERSION` — Analyse in
 [ADR-0045](../../docs/adr/0045-mcp-protocol-version-auto-detect.md).
 
-## R-MCP1 — MCP-Config wird live angewandt ❌ specified
+## R-MCP1 — MCP-Config wird live angewandt ✅ done (2026-12-28, bug/192)
 
 Jede Änderung der MCP-Konfiguration (Server-Liste, protocolVersion, enabled) wirkt ohne
 Eclipse-Neustart und ohne manuellen MCP-Toggle — wie die LLM-Config auch.
 
-**WEIL (Bug, 2026-09-10):** `AIChatView.applyConfig():376` bricht bei unverändertem `LlmConfig`
-früh ab; `applyMcpConfig():382` läuft dann nie. Reine MCP-Änderungen (das MCP-Preference-Page-Save)
-wurden dadurch nie verbunden — der User testete protocolVersionen gegen eine tote Verbindung.
+WEIL (Bug, 2026-09-10): der Apply-Pfad brach bei unveränderter `LlmConfig` früh ab, bevor die
+MCP-Config überhaupt angewandt wurde. Reine MCP-Änderungen — der Save auf der MCP-Preference-Seite —
+wurden dadurch nie verbunden, der User testete protocolVersionen gegen eine tote Verbindung.
 
-Der Compare lebt künftig in `McpConnectionService` (letzte angewandte Server-Liste + enabled),
-nicht im LlmConfig-Gate.
+Der Vergleich liegt in `McpConnectionService` (zuletzt angewandte Server-Liste und enabled), nicht im
+`LlmConfig`-Gate.
 
 - **BDD R-MCP1a** GIVEN MCP verbunden mit Config C1 WHEN die gespeicherte MCP-Config ändert sich
   zu C2 (LlmConfig unverändert) THEN die Clients werden mit C2 neu verbunden.
@@ -121,17 +121,17 @@ ohne `READ_ONLY`):
 Jedes MCP-Ergebnis steht im Block für fremden Inhalt — geregelt in
 [Tool-Guardrails R-TG-3](tool-guardrails.md).
 
-## R-MCP6 — OAuth2-Login für einen MCP-Server im Plugin ❌ specified (Bestand gebaut; Toggle-/Save-/Fehler-/Logging-Erweiterung offen)
+## R-MCP6 — OAuth2-Login für einen MCP-Server im Plugin ✅ done (2026-12-28, bug/192)
 
 Ein HTTP-Server, der OAuth2 verlangt, lässt sich im Plugin anmelden — wie in der Fabrik
-([aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6). Erkennung und Login-Ablauf (Discovery,
+(AI Factory R-MCS-5/6, eigenes Repo `aifactory-parent`). Erkennung und Login-Ablauf (Discovery,
 Client-Registrierung, PKCE, Token holen und erneuern) gehören in den Core; Fabrik und Plugin nutzen denselben Weg.
 
 * **Nur im Speicher:** Token und Refresh-Token leben nur, solange Eclipse läuft; nach einem Neustart meldet sich
   der Nutzer neu an. Nichts landet in Preferences oder auf der Platte.
 * **Ein Server reißt die anderen nicht mit (Paul 2026-12-17):** jeder Fehler beim Verbinden trifft nur seinen
   Server — OAuth2 verlangt (401 mit `resource_metadata`, wie R-MCS-5), falsche URL, Prozess startet nicht. Alle
-  anderen verbinden. Der Fehler erscheint wie heute als Problem-Meldung mit Servername und Grund; der Server
+  anderen verbinden. Der Fehler erscheint als Problem-Meldung mit Servername und Grund; der Server
   bleibt inaktiv bis zum nächsten Neustart oder bis der Nutzer die MCP-Preferences speichert.
 * **Eine Aufforderung je Server und Neustart:** Eclipse fragt einmal „MCP server *X* requires a login“ mit
   **Login**. Login öffnet den Browser; der Login-Server leitet an einen lokalen Port des Plugins

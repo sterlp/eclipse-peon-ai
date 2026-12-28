@@ -2,8 +2,8 @@
 
 Technische Heimat: Core `org.sterl.llmpeon.mcp` (Verbindung) und `org.sterl.llmpeon.mcp.oauth` (Login),
 Plugin `org.sterl.llmpeon.parts.config` (`McpConnectionService`, Preferences), Fabrik
-`factory-backend` Package `mcp`. Fachlich: [mcp.md](mcp.md) R-MCP6, Fabrik
-[aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6.
+`factory-backend` Package `mcp`. Fachlich: [mcp.md](mcp.md) R-MCP6, Fabrik R-MCS-5/6
+(eigenes Repo `aifactory-parent`).
 
 ## Verantwortung
 
