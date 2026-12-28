@@ -3,52 +3,64 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-28 (Abend) — main ist wieder grün
+## Stand 2026-12-28 (Nacht) — Flake-Fix fertig, wartet auf Pauls Merge und Tag
 
-- `origin/main = 9bda7ae7`: Squash aus `fix/ci-mcp-refresh-log` (nur Testdateien und Docs,
-  kein Produktionspfad), CI-Lauf completed/success. Damit enthält main den MCP-Zyklus
-  (`90704118`) und den Test-Fix.
-- Pauls Tag `2.20.7` steht auf dem roten `4d2f63ef` und der Release-Lauf ist fehlgeschlagen —
-  es gibt kein Artefakt dafür. Neuer Tag auf `9bda7ae7` ist Pauls Schritt.
-- Was der Fix tut: die drei zahlenden Asserts nennen im Fehlerfall jeden eingefangenen
-  Platform-Eintrag (Bundle, Severity, Throwable, erste Zeile) samt Job-Identitäten, die
-  @Before/@After canceln offene Refresh-Timer bounded, und `runJob` wartet auf das konkrete
-  Job-Objekt. Erwartung unverändert 1 / 0 / 1.
-- Beweis-Regel für CI-only-Flakes: `maven.yml` läuft nur bei Push auf main oder bei PR gegen main —
-  ein Branch-Push erzeugt keinen Lauf. Ohne PR gibt es also keinen CI-Beweis, nur die lokale Messung.
-- Pauls eigener Zweig `agent-memory-button` war zuletzt aus demselben Grund rot; er zieht den Fix mit
-  dem nächsten Squash von main ein.
+- `origin/main = d131bde1` (grün): enthält den MCP-Zyklus (`90704118`) und den ersten Test-Fix
+  (`9bda7ae7`). Pauls Tag `2.20.7` steht auf `4d2f63ef` und ist verbrannt — kein Artefakt.
+- Pauls Release bleibt blockiert: drei Zähler-Flakes in `McpOAuthLoginTest` (:215, :396, :997).
+  Ursache gemessen: die Tests zählten den globalen Platform-Log-Strom roh — eigene Setup-Einträge im
+  Zeitfenster plus fremde Einträge (langchain4j `RetryUtils`, `sev=2`, über unsere eigene
+  slf4j→ILog-Bridge `EclipseSlf4jLogger.java:70`).
+- Fix auf Branch `fix/mcp-platform-log-attribution`: `a93de999` (zugewiesene Zählung severity ERROR +
+  unsere Meldungsfamilie, 10 Zählstellen umgestellt, `report()` mit Thread-Name und Emittierer-Frames,
+  tote Helper entfernt) und `ffd3c7f3` (Skip-Liste scharf, Frame-Cap 16). Gate: Baseline 611, drei
+  Vollsuite-Läufe grün, zwei Mutationen rot (Phasen-Marker vertauscht; `McpConnectionService.java:1265`).
+  Review: ACCEPTED nach einer MEDIUM-Nacharbeit. Kein Produktionscode im Diff.
+- Pauls Schritte: PR gegen main öffnen, CI-Lauf abwarten, squash-mergen, Smoke-Test, neuer Tag.
+  Compare-Link: https://github.com/sterlp/eclipse-peon-ai/compare/main...fix/mcp-platform-log-attribution
 
 ## Nächste Schritte
 
-1. Paul: neuer Tag auf `9bda7ae7` und Release — `2.20.7` ist verbrannt.
-2. Pauls Zweig `agent-memory-button` auf main heben, dann läuft auch sein PR wieder grün.
-3. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump. Entscheidung
-   gefallen (Paul 28.12.: machen), Reihenfolge nach dem grünen main. Messung und Begründung
-   (Arbeitsdatei, untracked): `peon-plan/dependency-gate-analysis.md`.
-4. Entscheidungspunkte in [open-points.md](open-points.md): zwei ⏳-Nachweise (R-MCP6),
-   `Test run: null` (Pauls Test-Werkzeug), ❓ `ZU_LANG` für `docs-linter.md` / `po-agent-jon.md`.
+1. Paul: PR öffnen → CI grün → squash → Smoke-Test → neuer Tag auf dem neuen main.
+2. Plans Inkrement 2 (Messung: welcher Test lässt einen retriable AI-Call über die Testgrenze laufen)
+   — nach dem Release, noch nicht freigegeben.
+3. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump. Entscheidung gefallen
+   (Paul 28.12.), Reihenfolge nach dem grünen Release. Zielversion noch offen — Pins 1.23.0 /
+   1.23.0-beta33, lokaler Checkout 1.26.0-beta36-SNAPSHOT. Messung:
+   `peon-plan/dependency-gate-analysis.md` (untracked).
+4. PR #196 (`agent-memory-button`) und PR #195 (`multi-chat-tabs`, echte Konflikte): Pauls Entscheidung
+   über den Lift-Pfad. Jons Empfehlung: main in den Fork-Zweig mergen (kein Force), dann CI-Lauf.
+5. Offene Entscheidungspunkte: [open-points.md](open-points.md).
 
 ## Fallstricke
 
+- Platform-Log in Tests: `Platform.addLogListener` kennt keine Testgrenze. Zählen heißt immer
+  severity ERROR **und** unsere Meldungsfamilie (`MCP server '<name>' failed to …`), nie eine
+  Rohanzahl und nie ein Bundle-Filter — legitime Einträge laufen unter `org.eclipse.core.runtime`.
+  `report()` muss jeden Eintrag mit Thread-Name und Frames ausweisen.
+- slf4j gebündelter Bibliotheken landet über `org.sterl.llmpeon.parts.log.EclipseSlf4jLogger` im
+  Platform-Log — Warns von langchain4j treffen damit unsere Tests.
+- Job-Framework: der Error-Status eines fehlgeschlagenen Jobs wird unter `org.eclipse.core.runtime`
+  geloggt, wenn der Job-Rumpf schon zurückgekehrt ist — nur der Thread-Name (`Worker-N: <Jobname>`)
+  identifiziert den Eintrag, die Frames zeigen dann nur Log-Plumbing.
+- `0 tests ran` hat jetzt drei Ursachen: Trust-Dialog, `version.ini`-Dialog, und ein korrupter
+  `peon-test-ws` (`DeltaDataTree.reroot` StackOverflow nach unsaved-changes-Exit) — Workspace-Kopie
+  umbenennen, der nächste Launch legt ihn frisch an (~46 s). Drei defekte Kopien
+  `~/eclipse-workspace/.metadata/peon-test-ws*` (~500 MB) liegen herum — Löschen ist Pauls Entscheidung.
+- Jeder PDE-Lauf schreibt `test_project/.classpath` um — zurücksetzen, nie committen.
 - MCP: leere Config NIEMALS als `""` an `DefaultMcpClient` — leer → null nur in `McpService`
-  (ADR-0084); `McpServerConfig` behält `""` als Speicherform.
-- MCP-Threading: Preference-I/O nur unter `preferenceWriteLock`, nie unter `transitionLock`;
-  Netz/HTTP/Close außerhalb; UI-Callback direktes `asyncExec`, Installation im
-  `AIChatView`-Konstruktor, `dispose()` meldet zuerst ab (ADR-0083).
-- Test-Log-Zähler: `Platform.addLogListener` ist global und kennt keine Testgrenze. Wer zählt, braucht
-  einen Zeugen im Assert und muss offene Jobs der Vortests canceln; der Error-Log eines fehl-
-  geschlagenen Jobs erscheint unter `org.eclipse.core.runtime`.
+  (ADR-0084); `McpServerConfig` behält `""` als Speicherform. Threading nach ADR-0083.
 - `mcp.md` hat kein `idPrefix`: keine UC-/R-Marker an Tests, keine nextIds-Nummern für MCP.
 - Pauls Test-Werkzeug (`EclipseRunTestTool`, `TestObserver*`) nur lesen, nicht ändern.
-- Jeder PDE-Testlauf schreibt `test_project/.classpath` auf die macOS-JRE-Auflösung um — zurücksetzen,
-  nie committen.
+- `eclipse*`-Tools verlangen Workspace-Pfade — ein `/Users/…` erzeugt einen Phantomordner `Users/` im
+  Repo und meldet Erfolg.
 - Build- und Testlauf-Regeln (Surefire als Ground Truth, `eclipseBuildProject` vor jedem Testlauf,
-  Workspace-Version-Dialog) stehen im Skill `peon-build-test`.
+  Workspace-Dialoge) stehen im Skill `peon-build-test`.
 - Plan-Datei, Status und Abnahme ausschließlich Jon.
 
 ## Ablagen
 
 - [open-points.md](open-points.md) · [resolved-points.md](resolved-points.md) · [open-to-discuss.md](open-to-discuss.md)
 - Modul-Indexen: [Core](../org.sterl.llmpeon.core/docs/index.md), [Plugin](../org.sterl.llmpeon/docs/index.md)
-- AI-Review PR #194: `peon-plan/mcp-review.md` (untracked, beide Punkte abgearbeitet)
+- Arbeitsdateien (untracked): `peon-plan/active-plan.md` (dieser Zyklus), `peon-plan/dependency-gate-analysis.md`,
+  `peon-plan/mcp-review.md`, `peon-plan/archive/`
