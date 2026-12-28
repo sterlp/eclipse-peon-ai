@@ -46,24 +46,35 @@ STDIO servers run as a local subprocess. Peon AI starts the process and communic
 ```
 Type:      STDIO (local process)
 Name:      searxng
-Command:   npx
+Protocol Version: 2025-11-25
+Command:   /path/to/node22/bin/npx
 Arguments: -y mcp-searxng
-Env:       SEARXNG_URL=http://127.0.0.1:8888
+Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
+           SEARXNG_URL=http://127.0.0.1:8888
 ```
 
-> **Prerequisite:** `npx` requires [Node.js](https://nodejs.org) on the system `PATH`.
+::: info
+Prerequisite: Replace /path/to/node22/bin with the absolute bin directory of your Node.js 22 installation. Use the absolute npx path and put each KEY=VALUE on a separate line.
+:::
+
+![SearXNG as MCP](../assets/searXNG-mcp-settings.png)
+
+::: tip
+Eclipse Peon AI also supports SearXNG as a drop in replacement for the build in search using DuckDuckGo
+![SearXNG as default search](../assets/use-searXNG-as-default-search.png)
+:::
 
 ## Enabling MCP
 
-Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If any server fails to connect, all servers are disconnected and an error is shown.
+Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If a server fails to connect, that server is reported in the chat with its name and reason and remains inactive until restart or saving MCP preferences; other configured servers remain connected.
 
-**Changes apply live:** saving the MCP preference page reconnects the servers with the new configuration immediately — no restart needed. If the configuration is unchanged, nothing is reconnected.
+**Changes apply live:** saving the MCP preference page applies the new configuration immediately — no restart needed. An ordinary `applyConfig()` with unchanged configuration does not reconnect. An explicit save from the MCP preference page resets inactive servers and login prompts and retries them, even when the configuration is unchanged; already connected unchanged servers stay connected. With no configured servers, the toggle is disabled and Off. Removing the last server sets the intent Off; adding servers later starts Off until you enable MCP again.
 
 ## Notes
 
 - MCP tools are exposed to every agent on the shared registry — **developer, planner and custom agents** — and to **Jon** via his own registry, and to the search sub-agent (which does include them). Exposed does **not** mean unrestricted: the per-agent **tool allowlist** (see [Custom agents](/setup/custom-agents) / agent config) filters MCP tools exactly like built-in tools.
 - The search sub-agent (used during planning and implementation) also has access to MCP tools, so read-only MCP servers (e.g. documentation lookup, web search) are useful there too.
-- If any configured server fails to connect, all servers are disconnected and an error is shown — this prevents the agent from working with an incomplete tool set.
+- If a configured server fails to connect, only that server remains inactive with an error naming the server and reason; the other configured servers stay connected.
 - Tool names are taken directly from the server. If two servers expose a tool with the same name, the last one registered wins.
 
 ## Codegraph (built-in)
@@ -116,14 +127,16 @@ search at it.
    ```
    Type:      STDIO (local process)
    Name:      searxng
-   Command:   npx
+   Protocol Version: 2025-11-25
+   Command:   /path/to/node22/bin/npx
    Arguments: -y mcp-searxng
-   Env:       SEARXNG_URL=http://127.0.0.1:8888
+   Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
+              SEARXNG_URL=http://127.0.0.1:8888
    ```
 
-   Requires Node.js (`npx`) on the `PATH` Eclipse runs with. The agents then get `searxng_web_search`
-   and `web_url_read`. The variable name must be exactly `SEARXNG_URL` — with any other name the server
-   connects but every search answers "SEARXNG_URL not set".
+   Use the absolute npx path and set PATH to the same Node.js bin directory. Put each KEY=VALUE on a separate line.
+   The agents then get searxng_web_search and web_url_read. The variable name must be exactly SEARXNG_URL —
+   with any other name the server connects but every search answers "SEARXNG_URL not set".
 
 ### Browser for the agents: Playwright MCP
 

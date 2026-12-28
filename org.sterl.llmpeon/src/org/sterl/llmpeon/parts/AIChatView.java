@@ -43,7 +43,6 @@ import org.sterl.llmpeon.memory.AgentErrorMemory;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
-import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.config.VoicePreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
@@ -87,14 +86,19 @@ public class AIChatView implements EclipseAiMonitor {
     // Declared first so the aiService field initializer lambdas can capture them
     // without violating the Java forward-reference restriction.
     // All are null until @PostConstruct runs; the lambdas are only ever invoked after that.
-    private Composite parent;
+    private volatile Composite parent;
     private ActionsBarWidget actionsBar;
     private StatusLineWidget statusLine;
 
     private final PeonAiService aiService = new PeonAiService(
         this::doSendMessage,
         file -> EclipseUtil.runInUiThread(parent, () -> EclipseUtil.openInEditor(file)),
-        enabled -> EclipseUtil.runInUiThread(parent, () -> statusLine.setMcpEnabled(enabled)),
+        connected -> {
+            if (parent == null || parent.isDisposed()) return;
+            parent.getDisplay().asyncExec(() -> {
+                if (!parent.isDisposed()) refreshMcpToggleFromRawIntent();
+            });
+        },
         () -> EclipseUtil.runInUiThread(parent, this::refreshAgentUI),
         LlmPreferenceInitializer.buildWithDefaults().build(),
         this::showQuestion
@@ -125,6 +129,29 @@ public class AIChatView implements EclipseAiMonitor {
     private final IPreferenceChangeListener prefListener = event -> {
         EclipseUtil.runInUiThread(parent, this::applyConfig);
     };
+
+    /**
+     * Installs this view as the receiver of the MCP problem text before any config is applied: the
+     * constructor runs ahead of {@code @PostConstruct}, so no connect or login failure can happen
+     * unobserved (R-MCP6, org.sterl.llmpeon.core/docs/mcp-architektur.md:48-62).
+     */
+    public AIChatView() {
+        aiService.setMcpProblemHandler(this::onMcpProblem);
+    }
+
+    /**
+     * Emission arrives on a service Job thread while the service holds its transitionLock, so this
+     * must never run UI work synchronously — not even when the caller already is the UI thread.
+     */
+    private void onMcpProblem(String message) {
+        if (message == null) return;
+        var host = parent;
+        if (host == null || host.isDisposed()) return;
+        host.getDisplay().asyncExec(() -> {
+            if (host.isDisposed()) return;
+            onChatResponse(new SimpleMessage(Type.PROBLEM, message));
+        });
+    }
 
     @PostConstruct
     public void createPartControl(Composite parent) {
@@ -225,6 +252,7 @@ public class AIChatView implements EclipseAiMonitor {
 
     @PreDestroy
     public void dispose() {
+        aiService.setMcpProblemHandler(null);
         if (questionWidget != null) questionWidget.cancelSilently();
         InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID).removePreferenceChangeListener(prefListener);
         aiService.disconnectMcp();
@@ -493,10 +521,15 @@ public class AIChatView implements EclipseAiMonitor {
         refreshStatusLine();
     }
 
-    private void applyMcpConfig() {
+    private void refreshMcpToggleFromRawIntent() {
         var servers = McpPreferenceInitializer.loadServers();
-        statusLine.setMcpAvailable(!servers.isEmpty());
-        statusLine.setMcpEnabled(McpConnectionService.isEnabled());
+        boolean hasServers = !servers.isEmpty();
+        statusLine.setMcpAvailable(hasServers);
+        statusLine.setMcpEnabled(hasServers && McpPreferenceInitializer.isMcpEnabled());
+    }
+
+    private void applyMcpConfig() {
+        refreshMcpToggleFromRawIntent();
         aiService.applyMcpConfig();
     }
 

@@ -206,6 +206,4 @@ public class WebSearchTool extends AbstractTool {
         String oneLine = oneLine(value);
         return oneLine.isEmpty() ? null : oneLine;
     }
-
-
 }

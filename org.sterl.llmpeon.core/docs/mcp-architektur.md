@@ -2,8 +2,8 @@
 
 Technische Heimat: Core `org.sterl.llmpeon.mcp` (Verbindung) und `org.sterl.llmpeon.mcp.oauth` (Login),
 Plugin `org.sterl.llmpeon.parts.config` (`McpConnectionService`, Preferences), Fabrik
-`factory-backend` Package `mcp`. Fachlich: [mcp.md](mcp.md) R-MCP6, Fabrik
-[aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6.
+`factory-backend` Package `mcp`. Fachlich: [mcp.md](mcp.md) R-MCP6, Fabrik R-MCS-5/6
+(eigenes Repo `aifactory-parent`).
 
 ## Verantwortung
 
@@ -11,7 +11,7 @@ Plugin `org.sterl.llmpeon.parts.config` (`McpConnectionService`, Preferences), F
 |---|---|---|
 | `McpService` (Core) | **eine** Verbindungsgruppe; Fehler ⇒ ganze Gruppe zu (Vertrag bleibt) | Login, Isolation |
 | `mcp.oauth` (Core, neu) | den Login-Ablauf: Erkennen (`OAuthProbe`), Discovery, Client-Registrierung, PKCE, Token holen und erneuern (`McpOAuthLogins`, `McpOAuthClient`), Rücksprung annehmen (`LoopbackReceiver`), Ablage hinter `McpTokenStore` | wo der Token liegt, wer gefragt wird |
-| `McpConnectionService` (Plugin) | je Server **ein** `McpService` (Isolation), Zustand je Server, Login-Zustand im Speicher (Token, „schon gefragt"), Reset beim Speichern der Preferences | Protokoll-Details des Logins |
+| `McpConnectionService` (Plugin) | je Server **ein** `McpService` (Isolation), Zustand je Server, Login-Zustand im Speicher (Token, „schon gefragt"), Nutzerabsicht, Generation, Reset beim Speichern der Preferences, Fehlerbericht/Redaction | Protokoll-Details des Logins |
 | `LoginPrompter` (Plugin) | die einmalige Aufforderung und den Login-Knopf (SWT) | Zustand |
 | `McpConnections` / `McpLogins` (Fabrik) | dasselbe je Server; Token verschlüsselt im Config-Repo (`McpTokenStore` der Fabrik); Takt für Refresh | eigener OAuth-Code — er kommt aus dem Core |
 
@@ -44,6 +44,22 @@ sequenceDiagram
   L-->>CS: Token für arc1 (nur im Speicher)
   CS->>S: arc1 neu verbinden mit Bearer
 ```
+
+## Toggle-, Save- und Fehlerpfad
+
+- `AIChatView` bleibt für das Preference-Routing und die UI-Synchronisation zuständig; `PeonAiService`
+  reicht nur den Problem-Callback durch. Der Verbindungsstatus steuert nicht den Toggle.
+- `McpPreferenceView.performOk()` liefert das explizite Save-Signal an `McpConnectionService`.
+- Connect, Login und Refresh tragen eine Generation. Veraltete Arbeit adoptiert nichts, meldet nichts
+  und schreibt keine Preferences. Kurze Callbacks, Logs und Prompts werden unter `transitionLock` nur
+  nach Generation-/Owner-Check emittiert; Empfänger blockieren nicht, machen keine Preference-I/O und
+  rufen keine Methode, die `preferenceWriteLock` nimmt, synchron auf. UI-Callbacks verwenden `asyncExec`;
+  Preference-Lesen und UI-Arbeit erfolgen erst im asynchronen Runnable. Service-eigene Preference-I/O läuft
+  unter `preferenceWriteLock`, niemals unter `transitionLock`; Netz, HTTP und Service-/Job-Close laufen
+  ausserhalb beider Locks. `preferenceWriteLock` serialisiert nur Service-eigene Transitionen und Writes;
+  fremde Direktwriter werden nicht blockiert (Last-Writer-Wins, Listener-Abgleich).
+- Connect-Fehler werden über den Eclipse-Job-Status geloggt, Login-Fehler über genau ein explizites
+  bereinigtes Log. `onProblem` ist der gemeinsame Chat-Weg; Secrets werden vor allen Ausgaben entfernt.
 
 ## Entscheidungen
 

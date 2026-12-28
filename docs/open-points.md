@@ -3,6 +3,37 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-28 — MCP-Zyklus bug/192: zwei Nachweise nur im Produktcode (Jon)
+
+- ⏳ **Persistierte Absicht nach exception-fehlschlagenem Login:** R-MCP6 verlangt, dass ein
+  fehlgeschlagener Login die gespeicherte Absicht nicht ändert. Belegt ist der abgelehnte Login
+  (`McpOAuthLoginTest.givenOAuth401WhenToggledOnAndLoginDeclinedThenIntentStaysOn`); scheitert der
+  Login mit Exception, zeigt nur der Produktionspfad (`runLogin` ruft keinen Preference-Writer),
+  dass nichts persistiert wird — kein Test. Ich habe R-MCP6 trotzdem auf ✅ geflippt. Andere
+  Bewertung ⇒ Test nachziehen.
+- ⏳ **Kein rohes `config.toString()` in Logtexten:** R-MCP6 verlangt es. Belegt sind die
+  Nachrichten-Konstruktion (nur Servername und bereinigter Grund) und die Redaction über Secret-Graph,
+  Status und Throwable — nicht ein Test, der ein `toString()` mit Secret setzt und dessen Abwesenheit
+  assertet. Gleiche Entscheidung wie oben.
+- ❓ **Zwei Docs über der Längenwarnung:** `docs-linter.md` (1129 Zeilen) und `po-agent-jon.md` (1007)
+  melden `ZU_LANG`. Splitzen oder lassen?
+- ⏳ **`Test run: null` im Test-Werkzeug:** der AI-Review zu PR #194 meldet, dass
+  `TestObserver.getSessionName()` vor dem ersten `sessionStarted` null liefert und
+  `formatResults` / `timeoutReport` dann „Test run: null" drucken. Pauls Test-Werkzeug-Bereich
+  (Abrede: von Jon nur gelesen), deshalb nicht angefasst. Naheliegender Fix: die Referenz mit
+  `launchName` initialisieren oder beim Ausgeben dorthin zurückfallen.
+- ❓ **Abhängigkeitsmodell (Paul, 2026-12-28):** alle Jar-Abhängigkeiten des Core, die nicht ins
+  Plugin gehen, bereits im Maven-Build ausschließen statt später die `NoClassDefFoundError` im
+  Plugin zu sehen — und danach der Sprung auf langchain4j. Jons Empfehlung: nicht ausschließen,
+  sondern ein Gate über die Closure (Core-Laufzeit-Closure gegen `org.sterl.llmpeon/lib`,
+  `Bundle-ClassPath` und `bin.includes`, Allowlist für nachweislich unkritische Annotation-Jars) —
+  es sieht beide Richtungen und ist die Voraussetzung für jeden Bump. Der Bump als eigener Zyklus
+  inklusive MCP-Nachlauf (ADR-0084 ist Bibliotheksverhalten). Messung und Begründung (Arbeitsdatei,
+  untracked): `peon-plan/dependency-gate-analysis.md`, dort auch die offene Frage 1.25.0 oder
+  aktuelle Linie.
+  Paul entscheidet, dann wird daraus ein Feature-Doc mit Regel und BDD.
+
+
 ## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)
 
 - ❓ **Eigenes Feature nach den [Lanes](../org.sterl.llmpeon.core/docs/lanes.md):** startet ein Turn, während eine

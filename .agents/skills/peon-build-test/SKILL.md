@@ -183,6 +183,13 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   with phantom "constructor not applicable" errors (e.g. `SimpleContextItem` 2-arg from
   `@RequiredArgsConstructor`). Fix: `mvn -pl org.sterl.llmpeon.core clean compile` (or `clean test`)
   before the gate run.
+- **`eclipseRunJavaTests` never builds (hit 2026-12-28):** an edit followed directly by a test run
+  executes the OLD bytecode. Symptom that gives it away: two different mutations of the same line
+  fail with the identical message. `eclipseBuildProject` between edit and run — every time, also
+  between two mutation runs.
+- **`zip file is empty` on the first reactor run (hit 2026-12-28):** `tycho-surefire … Exception
+  creating test eclipse runtime: zip file is empty` can abort a full `mvn clean verify`; the
+  byte-identical second run was green. Rerun once before diagnosing code or target files.
 
 ## Dependencies
 
@@ -205,6 +212,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - On macOS, sum Surefire reports with Perl rather than GNU-only `awk match(..., array)`:
   `perl -ne 'if (/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/) {$t+=$1;$f+=$2;$e+=$3;$s+=$4} END {print "Tests=$t Failures=$f Errors=$e Skipped=$s\n"}' target/surefire-reports/*.txt`
+- Skip numbers come from the attribute VALUE, never from a match count: `grep -c 'ignored'` also
+  matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). Maven and PDE legitimately differ:
+  the same plugin suite reports `Skipped: 1` under Maven (headless CSS assumption) and `ignored="0"`
+  in a PDE run — that is not a discrepancy, quote the harness you measured.
 
 ## Docs-linter gate (lintDocsAndTests, hit 2026-12-05)
 

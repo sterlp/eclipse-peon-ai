@@ -5,6 +5,30 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **MCP connect and login errors now show up in the chat** (R-MCP6): exactly one problem line per
+  failure naming the server and a sanitized reason — tokens, client secrets, header and environment
+  values never reach chat, status or log text, and no raw stack trace is logged. One broken server no
+  longer drags the others down; it stays inactive until restart or until the MCP preferences are saved.
+  ([docs](org.sterl.llmpeon.core/docs/mcp.md))
+- **An empty `Protocol Version` connects again** (R-MCP2): the empty value was handed to the library as
+  an empty revision, so every request after the version probe disagreed with the `MCP-Protocol-Version`
+  header and strict servers (docs-mcp-server, among others) answered `400 — the request headers and body
+  disagree`. Empty now means unset against the library; a set value still passes through unchanged.
+  ([docs](org.sterl.llmpeon.core/docs/mcp.md))
+- **The MCP toggle keeps your intent** (R-MCP1): a failed connect or a declined login no longer switches
+  MCP off. With no servers configured the stored intent is Off, the button is disabled and nothing
+  connects; adding servers later starts Off until you enable MCP again.
+- **Saving the MCP preferences is an explicit signal** (R-MCP6): it clears dismissed login prompts and
+  inactive servers and retries them, while already connected unchanged servers stay connected. An
+  ordinary config apply neither reconnects nor resets prompts.
+- **Switching MCP off while servers are still connecting discards that run**: the second server is never
+  created, the first one is closed, and nothing is reported as connected.
+
+
 ## [2.20.6] - 26.12.2026
 
 ### Fixed

@@ -62,7 +62,7 @@ public class ToolService {
     private final Map<String, SmartToolExecutor> toolExecutors = new ConcurrentHashMap<>();
 
     /** Public: the compact stage-1 reduction references it as a named constant (ADR-0056.4). */
-    public static final String COMPACT_HINT = "CONTEXT LIMIT WARNING:";
+    public static final String COMPACT_HINT = "CONTEXT LIMIT WARNING: ";
 
     private static final String STUCK_MESSAGE = """
             Your last response contained only internal reasoning with no output.

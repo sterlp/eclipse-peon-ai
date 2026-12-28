@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.IdentityHashMap;
 import java.util.regex.Pattern;
 
 import org.sterl.llmpeon.mcp.McpServerConfig;
@@ -17,7 +18,9 @@ public final class OAuthProbe {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
     public static boolean unauthorized(Throwable failure) {
+        var seen = new IdentityHashMap<Throwable, Boolean>();
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (seen.putIfAbsent(cause, Boolean.TRUE) != null) return false;
             if (cause instanceof HttpException http && http.statusCode() == 401) return true;
         }
         return false;
