@@ -17,6 +17,16 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   assertet. Gleiche Entscheidung wie oben.
 - ❓ **Zwei Docs über der Längenwarnung:** `docs-linter.md` (1129 Zeilen) und `po-agent-jon.md` (1007)
   melden `ZU_LANG`. Splitzen oder lassen?
+- ⏳ **`Test run: null` im Test-Werkzeug:** der AI-Review zu PR #194 meldet, dass
+  `TestObserver.getSessionName()` vor dem ersten `sessionStarted` null liefert und
+  `formatResults` / `timeoutReport` dann „Test run: null" drucken. Pauls Test-Werkzeug-Bereich
+  (Abrede: von Jon nur gelesen), deshalb nicht angefasst. Naheliegender Fix: die Referenz mit
+  `launchName` initialisieren oder beim Ausgeben dorthin zurückfallen.
+- ❓ **Abhängigkeitsmodell (Paul, 2026-12-28):** alle Jar-Abhängigkeiten des Core, die nicht ins
+  Plugin gehen, bereits im Maven-Build ausschließen statt später die `NoClassDefFoundError` im
+  Plugin zu sehen — und danach der Sprung auf langchain4j 1.25. Jons Empfehlung: zuerst das Gate
+  (Core-Laufzeit-Closure gegen `org.sterl.llmpeon/lib` und `build.properties`), weil genau das den
+  Bump absichert; der Bump selbst als eigener Zyklus, nicht mitten im MCP-Wochenende.
 
 
 ## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)

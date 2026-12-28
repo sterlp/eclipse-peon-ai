@@ -183,6 +183,13 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   with phantom "constructor not applicable" errors (e.g. `SimpleContextItem` 2-arg from
   `@RequiredArgsConstructor`). Fix: `mvn -pl org.sterl.llmpeon.core clean compile` (or `clean test`)
   before the gate run.
+- **`eclipseRunJavaTests` never builds (hit 2026-12-28):** an edit followed directly by a test run
+  executes the OLD bytecode. Symptom that gives it away: two different mutations of the same line
+  fail with the identical message. `eclipseBuildProject` between edit and run — every time, also
+  between two mutation runs.
+- **`zip file is empty` on the first reactor run (hit 2026-12-28):** `tycho-surefire … Exception
+  creating test eclipse runtime: zip file is empty` can abort a full `mvn clean verify`; the
+  byte-identical second run was green. Rerun once before diagnosing code or target files.
 
 ## Dependencies
 
