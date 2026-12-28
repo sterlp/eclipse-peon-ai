@@ -53,7 +53,16 @@ Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
            SEARXNG_URL=http://127.0.0.1:8888
 ```
 
-> Prerequisite: Replace /path/to/node22/bin with the absolute bin directory of your Node.js 22 installation. Use the absolute npx path and put each KEY=VALUE on a separate line.
+::: info
+Prerequisite: Replace /path/to/node22/bin with the absolute bin directory of your Node.js 22 installation. Use the absolute npx path and put each KEY=VALUE on a separate line.
+:::
+
+![SearXNG as MCP](../assets/searXNG-mcp-settings.png)
+
+::: tip
+Eclipse Peon AI also supports SearXNG as a drop in replacement for the build in search using DuckDuckGo
+![SearXNG as default search](../assets/use-searXNG-as-default-search.png)
+:::
 
 ## Enabling MCP
 
