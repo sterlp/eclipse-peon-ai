@@ -2,22 +2,29 @@
 
 > Aktueller Stand, kein Protokoll. Paul merged/releases; Jon committet und pusht jedes abgenommene Increment.
 
-## Stand 2026-12-28 (spät) — bug/192: MCP-Zyklus und Protokollversions-Fix, alles gepusht
+## Stand 2026-12-28 (Ende) — bug/192 ist in main, Squash `90704118`, gepusht
 
-- Paul unterwegs, keine Rückfragen; autonome Fertigstellung. Anweisung bleibt wörtlich: `Jon immer commit und push von fertigen incrementen`.
-- Branch `bug/192`. Der MCP-Kernzyklus (Increments 1–6) war zuvor schon abgenommen und gepusht (`ed361aba`, `24c3e1af`, `6d786d1c`+`e783cac5`+`e10a22fe`, `89d2cda6`, `5c505c9b`, `d37b28a1`, `da9d20bc`, Docs-Flip `1f815365`, `d515a97e`, `464c7149`, ADR-0083 `d6a81cea`, Skill `9d0e36be`). Danach auf Pauls Feldbericht drei weitere Commits:
-  - `e6fb890f` — leere MCP-Protokollversion bleibt der Bibliothek gegenüber ungesetzt; neue `McpServiceProtocolVersionWireTest` (3 Tests, Cross-Check Header gegen `_meta`); Wegwerf-Messklassen gelöscht.
-  - `dd6c3323` — PDE-Test: Toggle-off während des Verbindens verwirft den Lauf, zweiter Server entsteht nie (Lücke aus dem AI-Review PR #194).
-  - `3fbad311` — CHANGELOG `[Unreleased]`, ADR-0084, Open Points, Hinweise in `peon-build-test`.
-- Gates: `mvn -o -B clean verify` BUILD SUCCESS — Core 1970 / 0 / 0 / 0, Plugin 610 / 0 / 0 / 1 (bekannter Headless-Skip). Volle PDE-Suite 611/611, ignored 0 (History `swap-4cc70c35…`).
-- Docs: `mcp.md` R-MCP2 mit Invariant und BDD R-MCP2b (Test-Verweis), R-MCP1/R-MCP6 ✅; ADR-0083 und ADR-0084 neu; Root-`index.md` und Core-Index konsistent.
-- Arbeitsverzeichnis enthält Jons Phantomordner `Users/…` (eclipseWriteFile mit absolutem Disk-Pfad, memory #63) — Paul entfernt ihn per `rm -rf Users`, er ist untracked und enthält nur eine Kopie dieser Datei.
+- Paul hat den Merge beauftragt: Squash `bug/192` → main, `origin/main = 90704118`. Branch `bug/192`
+  (lokal und remote) bewusst behalten — PR #194 ist offen, und ein lokaler Squash lässt GitHub den PR
+  nicht als „Merged" erkennen; Schließen und Löschen macht Paul.
+- Inhalt des Zyklus: MCP-Störungen als genau eine PROBLEM-Zeile im Chat (R-MCP6), leere
+  Protokollversion bleibt der Bibliothek gegenüber ungesetzt (R-MCP2, ADR-0084), Toggle und
+  Präferenzen-Save trennen Absicht und Verbindung (R-MCP1, R-MCP6), Toggle-off verwirft einen
+  laufenden Connect, OAuth-401 hält der Probe stand, Model-Combo behält den Text auf macOS.
+  Release Notes: `CHANGELOG.md` unter `[Unreleased]`.
+- Docs: `mcp.md` R-MCP2 mit Invariant und BDD R-MCP2b, R-MCP1/R-MCP6 ✅; ADR-0083 und ADR-0084 neu;
+  Homepage `mcp-configuration.md` mitgezogen.
+- Arbeitsverzeichnis enthält Jons Phantomordner `Users/…` (eclipseWriteFile mit absolutem Disk-Pfad,
+  memory #63) — untracked, nie committet; `rm -rf Users` erledigt das.
 
 ## Nächste Schritte
 
-1. Paul: Squash-Merge `bug/192` → main, Release, Version bump. Nicht Jon.
-2. Entscheidungspunkte in [open-points.md](open-points.md): zwei ⏳-Nachweise (R-MCP6), `TestObserver` „Test run: null" (Pauls Test-Werkzeug, von Jon nicht angefasst), ❓ Dependency-Gate plus langchain4j 1.25, ❓ `ZU_LANG` für `docs-linter.md` / `po-agent-jon.md`.
-3. Kein offener Build-, Test- oder Scope-Rest auf dem Branch.
+1. Paul: Release und Version bump auf main; PR #194 schließen, Branch `bug/192` löschen.
+2. Entscheidungspunkte in [open-points.md](open-points.md): zwei ⏳-Nachweise (R-MCP6), `TestObserver`
+   „Test run: null" (Pauls Test-Werkzeug, von Jon nicht angefasst), ❓ Closure-Gate statt
+   Jar-Ausschluss plus langchain4j-Bump (Messung `peon-plan/dependency-gate-analysis.md`),
+   ❓ `ZU_LANG` für `docs-linter.md` / `po-agent-jon.md`.
+3. Ein neuer Zyklus startet von main — nie auf `bug/192` weiterbauen.
 
 ## Fallstricke
 
