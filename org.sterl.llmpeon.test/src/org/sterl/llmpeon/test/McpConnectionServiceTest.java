@@ -1581,6 +1581,44 @@ public class McpConnectionServiceTest {
     }
 
     @Test
+    public void givenToggleOffInsideFirstServerConnect_whenConnectRuns_thenSecondServerNeverCreatedAndFirstClosed()
+            throws Exception {
+        // GIVEN two enabled servers, and the user's toggle-off fires while the FIRST server is
+        // still connecting (field repro "toggle off while servers are still connecting")
+        givenMcpConfig(List.of(server("a"), server("b")), true);
+        var service = newPreferenceService();
+        var problems = new CopyOnWriteArrayList<String>();
+        installProblemHandler(service, problems::add);
+        var toggled = new AtomicBoolean();
+        var fakesSeenAtToggle = new CopyOnWriteArrayList<Integer>();
+        service.connectAction = () -> {
+            fakesSeenAtToggle.add(service.createdFakes.size());
+            if (toggled.compareAndSet(false, true)) service.toggle(false);
+        };
+
+        // WHEN the connect run starts and the toggle-off lands inside the first server's connect()
+        var status = runJob(service::connect, "Connecting MCP servers").getResult();
+
+        // THEN the run is discarded as stale: no error, no problem, nothing reported as connected
+        assertTrue(status != null);
+        assertTrue(status.getMessage(), status.isOK());
+        assertEquals("connect skipped", status.getMessage());
+        assertTrue("stale run reported a problem: " + problems, problems.isEmpty());
+        assertEquals(List.of(false), preferenceStates);
+        // THEN the first server's service is closed and the second one is never created
+        assertTrue("toggle never fired from the connect callback", toggled.get());
+        assertEquals("toggle must fire while only the first server is being connected", List.of(1), fakesSeenAtToggle);
+        assertEquals(List.of("a"), service.createdFakes.stream().map(f -> f.configured.get(0).name()).toList());
+        var first = service.createdFakes.get(0);
+        assertEquals(1, first.connectCalls);
+        assertEquals(1, first.disconnectCalls);
+        // THEN exactly one connect round ran and only the toggle's own Off intent is persisted
+        assertEquals(1, service.connectServersCalls.get());
+        assertFalse(McpPreferenceInitializer.isMcpEnabled());
+        assertEquals(1, service.enabledWrites.get());
+    }
+
+    @Test
     public void givenRetainedOutcome_whenNewerLoginReplacesStateBeforeConsumption_thenNoForeignErrorReported()
             throws Exception {
         givenMcpConfig(List.of(server("ctx"), server("docs")), true);
