@@ -68,9 +68,13 @@ public class McpService implements AutoCloseable {
                 McpTransport transport = buildTransport(server);
                 if (transport == null) continue;
 
+                // An empty protocolVersion means Auto-Detect and has to stay unset towards the library: it
+                // writes any non-null value into the _meta envelope of every request after the probe, so ""
+                // would name an empty revision in the body while the header names the detected one — servers
+                // that check both reject every following request with 400/-32020.
                 McpClient client = DefaultMcpClient.builder()
                         .transport(transport)
-                        .protocolVersion(server.protocolVersion())
+                        .protocolVersion(server.protocolVersion().isBlank() ? null : server.protocolVersion())
                         .key(server.name())
                         .initializationTimeout(Duration.ofSeconds(15))
                         .toolExecutionTimeout(Duration.ofSeconds(60))

@@ -8,6 +8,7 @@ import dev.langchain4j.agent.tool.Tool;
 public class CompactSessionTool extends AbstractTool {
     public static final String NAME = CompactConstants.TOOL_NAME;
 
+    // changes to description together with the compact hint!
     @Tool(name = CompactSessionTool.NAME,
             value = "Replace the whole conversation with your handover to free context. You continue right after it.")
     public String compactSession(

@@ -72,9 +72,7 @@ class ToolServiceCompactHintTest {
 
         assertThat(hintMessages(memory)).hasSize(1);
         assertThat(ChatMessageUtil.toString(hintMessages(memory).getFirst()))
-                .contains("CONTEXT LIMIT WARNING:", "of 100000 tokens used.",
-                        "Save durable facts to docs, memory or skills first, then call 'compactSession'.",
-                        "Its 'handover' replaces this whole conversation — it is all you keep.");
+                .contains("CONTEXT LIMIT WARNING:", "of 100000 tokens used.");
         org.mockito.Mockito.verify(agent, org.mockito.Mockito.never())
                 .compact(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }

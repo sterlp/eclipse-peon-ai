@@ -3,6 +3,39 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-28 — MCP-Zyklus bug/192 (Jon)
+
+- ⏳ **Zwei Nachweise für R-MCP6 nur im Produktionspfad:** kein Test, dass ein exception-fehlgeschlagener
+  Login nichts persistiert (`runLogin` ruft keinen Preference-Writer), und kein Test, der ein
+  `toString()` mit Secret setzt und dessen Abwesenheit im Logtext assertet. R-MCP6 ist trotzdem ✅.
+  Andere Bewertung ⇒ je ein Test.
+- ❓ **Zwei Docs über der Längenwarnung:** `docs-linter.md` (1129 Zeilen) und `po-agent-jon.md` (1007)
+  melden `ZU_LANG`. Splitzen oder lassen?
+- ⏳ **`Test run: null` im Test-Werkzeug:** der AI-Review zu PR #194 meldet, dass
+  `TestObserver.getSessionName()` vor dem ersten `sessionStarted` null liefert und
+  `formatResults` / `timeoutReport` dann „Test run: null" drucken. Pauls Test-Werkzeug-Bereich
+  (Abrede: von Jon nur gelesen), deshalb nicht angefasst. Naheliegender Fix: die Referenz mit
+  `launchName` initialisieren oder beim Ausgeben dorthin zurückfallen.
+- ❓ **Abhängigkeitsmodell (Paul, 2026-12-28):** alle Jar-Abhängigkeiten des Core, die nicht ins
+  Plugin gehen, bereits im Maven-Build ausschließen statt später die `NoClassDefFoundError` im
+  Plugin zu sehen — und danach der Sprung auf langchain4j. Jons Empfehlung: nicht ausschließen,
+  sondern ein Gate über die Closure (Core-Laufzeit-Closure gegen `org.sterl.llmpeon/lib`,
+  `Bundle-ClassPath` und `bin.includes`, Allowlist für nachweislich unkritische Annotation-Jars) —
+  es sieht beide Richtungen und ist die Voraussetzung für jeden Bump. Der Bump als eigener Zyklus
+  inklusive MCP-Nachlauf (ADR-0084 ist Bibliotheksverhalten). Messung und Begründung (Arbeitsdatei,
+  untracked): `peon-plan/dependency-gate-analysis.md`, dort auch die offene Frage 1.25.0 oder
+  aktuelle Linie.
+  Paul entscheidet, dann wird daraus ein Feature-Doc mit Regel und BDD.
+
+
+## Aus memory.md übernommen (Jon, 2026-12-28) — weiterhin unbestätigt
+
+- ❓ Plan-Datei: Schreibrollen und Sektionskonvention — wer schreibt welchen Abschnitt.
+- ❓ Core: externer Compact bei fehlgeschlagenem CAS, `takeAllMessages`, `drainQueue`.
+- ❓ Prompts: Kürzung nur mit Messung; Rollen und Vertauscher in [system-prompts.md](system-prompts.md).
+- ❓ Built-in-Agent-Bodies und AGENT.md-Override.
+- ❓ Repo-Tags `push` und `dev-challenge-MockLlmServer`.
+
 ## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)
 
 - ❓ **Eigenes Feature nach den [Lanes](../org.sterl.llmpeon.core/docs/lanes.md):** startet ein Turn, während eine
@@ -75,10 +108,11 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-15 — Plugin-Backlog (Paul)
 
-- ❓ **Bug: Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer)** bei `npx -y mcp-searxng`
-  (Paul-Plugin); mit `2025-11-25` verbindet es. Gemessen per stdio: der Server beantwortet `initialize` mit
-  leerer Version korrekt (`2025-11-25`) — der Fehler entsteht also vermutlich im Client-Pfad „Auto" des Core.
-  Homepage verspricht, dass Auto funktioniert.
+- ⏳ **Protokoll „Auto" ⇒ `-32022 Unsupported protocol version: ` (leer) bei `npx -y mcp-searxng`:**
+  dieselbe Ursache wie der docs-mcp-Fall — das leere Feld ging als leere Revision auf die Leitung,
+  der Server sah eine supported-lose Version. Seit dem Fix vom 28.12. (leer → ungesetzt, ADR-0084)
+  in main; Retest auf genau diesem stdio-Server steht aus. Verbindet „Auto" dort wieder, entfällt
+  der Punkt ersatzlos.
 - ❓ **Eclipse-Browser als Werkzeug** — ein Agent öffnet eine URL im internen Eclipse-Browser und holt sich ein
   Bild davon (`readPicture`), um zu sehen, wo er ist (UI-Abnahme, Login-Seiten). Nur Plugin; Fabrik-Gegenstück
   offen (kein Browser im Container).
@@ -289,12 +323,13 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   (ADR-0032) — jede Mutation erzeugt eine frische Vollkopie aller Einträge bis zum Compact. By
   design, skaliert aber schlecht. Eigener Design-Punkt (inkrementeller Snapshot / Dedup /
   Compact-frequenter)?
-- ❓ **CompactSessionTool kompaktiert `agent.getMemory()`, Loop fährt `req.getMemory()` (Bug B,
-  latent, 2026-09-27):** `CompactSessionTool.java:23-29` vs. `ToolService:200`; für Haupt-Agenten
-  zufällig dasselbe Objekt (`AbstractAgent.doCall` setzt es per Konvention). Sobald ein echter
-  SearchAgent mit compactSession existiert: Compact leert das **falsche** Memory → Summary
-  unerreichbar, R-CC-4-Guard blockiert neue Hints → stuck. Optionen: (1) Tool kompaktiert
-  `req.getMemory()` (berührt Compact-Ownership), (2) fail-fast im Loop (ehrlicher Fehler).
+- ❓ **Der Compact zielt aufs Agent-Memory, nicht aufs Loop-Memory (Bug B, latent; 2026-12-28 gegen
+  den Code geprüft):** das Tool berührt selbst kein Memory mehr — `CompactSessionTool` gibt die
+  Anfrage an `ToolLoopRequest.requestCompact()` weiter, kompaktiert wird effektiv das Agent-Memory
+  (`HandleToolLoopCompactComponent` → `AgentCompaction`), `req.getMemory()` dient nur Log und Größe.
+  Für Haupt-Agenten sind beide dasselbe Objekt; nutzt ein SearchAgent `compactSession`, leert der
+  Compact das falsche Memory: Summary unerreichbar, R-CC-4-Guard blockiert neue Hints → stuck.
+  Optionen: Compact aufs Loop-Memory ziehen (berührt Compact-Ownership) oder fail-fast im Loop.
 - ❓ **compactSession trotz agent == null exponiert (2026-09-27):** Hint sagt „cannot be compacted",
   Tool wirft erst beim Call — `toolSpecifications` lässt es weg bei agent == null. Mit Bug B
   zusammen behandelbar.
@@ -348,15 +383,16 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
 
 ## Bug-Fix-Backlog
 
-- ❓ **Fehlerklassen-Tabelle — R-CC-7 + ApiRetry, eine Tabelle zwei Verbraucher:** transient →
-  Retry; `exceed_context_size`/Invalid-Request → sofort ehrlich failen. ApiRetry-Befunde
-  (Evidence 5×, derselbe Shape: Call bricht statt sichtbarem Retry): Connect-Exceptions/SSE-Reset
-  ohne Retry (2026-09-10), „AI call canceled while waiting to retry" — Retry-Thread stirbt im
-  Backoff (**erneut 2026-09-24 doppelt live**), `IOException: header parser received no bytes`
-  (Null-Byte als Cancel klassifiziert?), llama.cpp-Crash 3× buildWithDev-Abbruch (2026-09-20) —
-  **Pauls Idee:** mindestens 1 Retry nach ~10s auch bei Connect-Level-Failures. R-CC-7-Seite:
-  Compact-Fehler ans LLM + onProblem, Retry 1× nach 20s nur transient
-  ([compact.md](../org.sterl.llmpeon.core/docs/compact.md), Evidenz header-state-leak.md Fall 1+2).
+- ❓ **Fehlerklassen-Tabelle — R-CC-7 und ApiRetry, eine Tabelle zwei Verbraucher:** transient →
+  Retry; `exceed_context_size` / Invalid-Request → sofort ehrlich failen. Erledigt seit dieser
+  Prüfung: `ApiRetry` klassifiziert HTTP 400/401/403/404/422 über die Cause-Kette als nicht
+  wiederholbar, und ein Cancel im Backoff bricht mit Root-Cause als `CancellationException` —
+  beides getestet, „AI call canceled while waiting to retry" ist damit gewolltes Verhalten, kein
+  Fehler mehr. Offen: Connect-Exceptions und SSE-Reset ohne Retry (2026-09-10),
+  `IOException: header parser received no bytes` (Null-Byte als Cancel klassifiziert?),
+  llama.cpp-Crash 3× buildWithDev-Abbruch (2026-09-20) und Pauls Idee, mindestens einmal nach ~10 s
+  auch auf Connect-Level erneut zu versuchen. R-CC-7-Seite: Compact-Fehler ans LLM plus onProblem,
+  Retry 1× nach 20 s nur bei transient ([compact.md](../org.sterl.llmpeon.core/docs/compact.md)).
 - ❓ **Header-State-Leak** ([header-state-leak.md](../org.sterl.llmpeon/docs/header-state-leak.md)): onProblem rendert den
   Header-State neu (🟢/Zähler/Working-Hint hängen nach Fehlerpfaden); IST-Messung vor der
   SOLL-Härtung offen (letzter gültiger Wert vs. aktiv falsch gesetzt).

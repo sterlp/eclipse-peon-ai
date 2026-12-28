@@ -43,7 +43,6 @@ import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
-import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.config.VoicePreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
@@ -90,7 +89,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
      *  message itself must stay readable above the answer widget. */
     private static final int CHAT_MIN_RESERVE_PX = 100;
 
-    private Composite parent;
+    private volatile Composite parent;
     private ActionsBarWidget actionsBar;
     private StatusLineWidget statusLine;
 
@@ -131,15 +130,37 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         aiService = new PeonAiService(
             this::doSendMessage,
             file -> EclipseUtil.runInUiThread(parent, () -> EclipseUtil.openInEditor(file)),
-            enabled -> EclipseUtil.runInUiThread(parent, () -> statusLine.setMcpEnabled(enabled)),
+            connected -> {
+                if (parent == null || parent.isDisposed()) return;
+                parent.getDisplay().asyncExec(() -> {
+                    if (!parent.isDisposed()) refreshMcpToggleFromRawIntent();
+                });
+            },
             () -> EclipseUtil.runInUiThread(parent, this::refreshAgentUI),
             LlmPreferenceInitializer.buildWithDefaults().build(),
             this::showQuestion,
             sharedUserContext,
             historyStateDir);
+        // R-MCP6: installed before any config is applied, so no connect or login failure can
+        // happen unobserved.
+        aiService.setMcpProblemHandler(this::onMcpProblem);
         shellApproval = new ShellApprovalService(
             aiService.getSharedToolService(), this::showQuestion, aiService::getActiveAgent);
         buildUi();
+    }
+
+    /**
+     * Emission arrives on a service Job thread while the service holds its transitionLock, so this
+     * must never run UI work synchronously — not even when the caller already is the UI thread.
+     */
+    private void onMcpProblem(String message) {
+        if (message == null) return;
+        var host = parent;
+        if (host == null || host.isDisposed()) return;
+        host.getDisplay().asyncExec(() -> {
+            if (host.isDisposed()) return;
+            onChatResponse(new SimpleMessage(Type.PROBLEM, message));
+        });
     }
 
     /** The panel's service — the host fans workspace events (selection, project) out to it. */
@@ -242,6 +263,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         monitorRef.get().setCanceled(true);
         if (questionWidget != null) questionWidget.cancelSilently();
         InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID).removePreferenceChangeListener(prefListener);
+        aiService.setMcpProblemHandler(null);
         aiService.disconnectMcp();
         voiceService.close();
     }
@@ -500,10 +522,15 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         refreshStatusLine();
     }
 
-    private void applyMcpConfig() {
+    private void refreshMcpToggleFromRawIntent() {
         var servers = McpPreferenceInitializer.loadServers();
-        statusLine.setMcpAvailable(!servers.isEmpty());
-        statusLine.setMcpEnabled(McpConnectionService.isEnabled());
+        boolean hasServers = !servers.isEmpty();
+        statusLine.setMcpAvailable(hasServers);
+        statusLine.setMcpEnabled(hasServers && McpPreferenceInitializer.isMcpEnabled());
+    }
+
+    private void applyMcpConfig() {
+        refreshMcpToggleFromRawIntent();
         aiService.applyMcpConfig();
     }
 
