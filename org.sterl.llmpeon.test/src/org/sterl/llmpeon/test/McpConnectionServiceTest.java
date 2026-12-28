@@ -62,7 +62,8 @@ public class McpConnectionServiceTest {
     private IPreferenceChangeListener preferenceListener;
 
     @Before
-    public void setUp() {
+    public void setUp() throws InterruptedException {
+        cancelPendingRefreshJobs();
         node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
         originalServers = node.get(PeonConstants.PREF_MCP_SERVERS, null);
         originalEnabled = node.get(PeonConstants.PREF_MCP_ENABLED, null);
@@ -75,6 +76,7 @@ public class McpConnectionServiceTest {
             preferenceListener = null;
         }
         for (var service : preferenceServices) service.disconnect();
+        cancelPendingRefreshJobs();
         awaitMcpJobs();
         if (originalServers == null) node.remove(PeonConstants.PREF_MCP_SERVERS);
         else node.put(PeonConstants.PREF_MCP_SERVERS, originalServers);
@@ -1777,17 +1779,145 @@ public class McpConnectionServiceTest {
         return false;
     }
 
-    static void awaitLogSize(List<IStatus> logs, int expected) throws InterruptedException {
+    static void awaitLogSize(List<?> logs, int expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (logs.size() < expected && System.nanoTime() < deadline) Thread.sleep(10);
         assertEquals(expected, logs.size());
     }
 
+    static final String REFRESH_JOB_NAME = "Refreshing MCP logins";
+
+    /**
+     * Alle Refresh-Timer, die der Job-Manager noch kennt (waiting/sleeping/running laut
+     * IJobManager#find(null)). Der Timer eines Services laeuft nach dem naechsten Lauf 30 s
+     * weiter, wenn niemand disconnect() aufruft, und feuert dann im Fenster eines anderen Tests.
+     */
+    static List<Job> pendingRefreshJobs() {
+        var jobs = new ArrayList<Job>();
+        for (var job : Job.getJobManager().find(null)) {
+            if (REFRESH_JOB_NAME.equals(job.getName())) jobs.add(job);
+        }
+        return jobs;
+    }
+
+    static Job refreshJobOf(McpConnectionService service) {
+        try {
+            var field = McpConnectionService.class.getDeclaredField("refresh");
+            field.setAccessible(true);
+            return (Job) field.get(service);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static PlatformLogCapture capturePlatformLogs(McpConnectionService service) {
+        return new PlatformLogCapture(service);
+    }
+
+    /**
+     * Faengt Platform-Log-Eintraege samt plugin-Argument: der fehlgeschlagene Refresh wird vom
+     * Job-Framework unter org.eclipse.core.runtime geloggt, nie unter PeonConstants.PLUGIN_ID.
+     * report() ist der Zeuge fuer einen roten Lauf — eine Zeile pro Eintrag.
+     */
+    static final class PlatformLogCapture {
+        private record Entry(String plugin, IStatus status) {}
+
+        private final McpConnectionService service;
+        private final List<Entry> entries = new CopyOnWriteArrayList<>();
+        private final org.eclipse.core.runtime.ILogListener listener = (status, plugin) -> entries
+                .add(new Entry(plugin, status));
+
+        private PlatformLogCapture(McpConnectionService service) {
+            this.service = service;
+            org.eclipse.core.runtime.Platform.addLogListener(listener);
+        }
+
+        void remove() {
+            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+        }
+
+        int size() {
+            return entries.size();
+        }
+
+        void clear() {
+            entries.clear();
+        }
+
+        IStatus status(int index) {
+            return entries.get(index).status();
+        }
+
+        /** Wie awaitLogSize: wartet bis expected erreicht ist und zaehlt dann. */
+        void await(int expected) throws InterruptedException {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (entries.size() < expected && System.nanoTime() < deadline) Thread.sleep(10);
+            assertEquals(report(), expected, entries.size());
+        }
+
+        String report() {
+            var pending = pendingRefreshJobs();
+            var sb = new StringBuilder("platform-logs=").append(entries.size())
+                    .append(" service=").append(id(service))
+                    .append(" ownRefreshJob=").append(id(refreshJobOf(service)))
+                    .append(" pendingRefreshJobs=").append(pending.size());
+            for (var job : pending) sb.append(' ').append(id(job));
+            for (var entry : entries) {
+                sb.append(System.lineSeparator()).append("plugin=").append(entry.plugin())
+                        .append(" sev=").append(entry.status().getSeverity())
+                        .append(" exception=").append(entry.status().getException() != null)
+                        .append(" | ").append(firstLine(entry.status().getMessage()));
+            }
+            return sb.toString();
+        }
+    }
+
+    private static String firstLine(String message) {
+        if (message == null) return "<null>";
+        var end = message.indexOf('\n');
+        var line = end < 0 ? message : message.substring(0, end);
+        return line.length() <= 160 ? line : line.substring(0, 160) + "...";
+    }
+
+    private static String id(Object value) {
+        return value == null ? "none" : Integer.toHexString(System.identityHashCode(value));
+    }
+
+    /**
+     * Cancelle alle noch geplanten oder laufenden Refresh-Timer und warte bounded auf ihren
+     * Abschluss. Ein Timer, der den Test ueberlebt, feuert 30 s spaeter im Fenster eines anderen
+     * Tests und schreibt dort ein zweites Platform-Error-Log. Lebt einer nach dem Cancel weiter,
+     * bricht die Meldung mit der Job-Identitaet.
+     */
+    static void cancelPendingRefreshJobs() throws InterruptedException {
+        var pending = pendingRefreshJobs();
+        for (var job : pending) job.cancel();
+        var survivors = new ArrayList<String>();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        for (var job : pending) {
+            long remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            // join(0, null) waitet unbegrenzt — niemals ein verbrauchtes Budget uebergeben
+            boolean finished = remaining <= 0 ? job.getState() == Job.NONE : job.join(remaining, null);
+            if (!finished) survivors.add(id(job) + "(state=" + job.getState() + ")");
+        }
+        assertTrue("refresh job survives cancel: " + survivors, survivors.isEmpty());
+    }
+
+    /**
+     * Wartet auf done des konkreten Job-Objekts, nicht auf "irgendeinen Job mit diesem Namen": ein
+     * Timer eines anderen Service erfuellt die Namensbedingung auch im Fenster dieses Tests. Das
+     * Objekt kommt aus dem scheduled-Ereignis, das der Trigger ausloest.
+     */
     static Job runJob(Runnable trigger, String name) throws Exception {
+        var expected = new CompletableFuture<Job>();
         var done = new CompletableFuture<Job>();
         var listener = new org.eclipse.core.runtime.jobs.JobChangeAdapter() {
+            @Override public void scheduled(org.eclipse.core.runtime.jobs.IJobChangeEvent event) {
+                if (name.equals(event.getJob().getName())) expected.complete(event.getJob());
+            }
+
             @Override public void done(org.eclipse.core.runtime.jobs.IJobChangeEvent event) {
-                if (name.equals(event.getJob().getName())) done.complete(event.getJob());
+                if (event.getJob() == expected.getNow(null)) done.complete(event.getJob());
             }
         };
         Job.getJobManager().addJobChangeListener(listener);

@@ -3,6 +3,21 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-28 — CI ist rot seit e6fb890f (Jon)
+
+- ⏳ **Ein Test, der mehr prüft als die Regel:** `McpOAuthLoginTest.givenRefreshReconnectFails_when-
+  RefreshJobRuns_thenOnePlatformErrorLog` zählt mit globalem `Platform.addLogListener` jeden
+  Log-Eintrag im Zeitfenster und wird in CI rot (zwei statt einer). Der legitime Eintrag stammt vom
+  Job-Framework unter `org.eclipse.core.runtime`, nicht von unserem Bundle. Fix auf
+  `fix/ci-mcp-refresh-log`: Zeuge am Assert, offene Refresh-Timer über Testgrenzen canceln,
+  `runJob` wartet auf das Job-Objekt statt auf den Namen. Lokal grün, CI-Beweis steht aus, weil ein
+  Branch-Push keinen Lauf auslöst. Andere Bewertung ⇒ die Zählung bleibt global und wir akzeptieren,
+  dass jede fremde Bundle-Meldung den Lauf rot macht.
+- ❓ **Auslöser der Rot-Phase ungeklärt:** zwischen `da9d20bc` (grün) und `e6fb890f` (rot) sind
+  Produktionsklasse und Test unverändert. Was die Zeitempfindlichkeit ab da regelmäßig trifft, ist
+  nicht gefunden — der Zeuge aus dem Fix soll es beim nächsten roten Lauf nennen.
+
+
 ## 2026-12-28 — MCP-Zyklus bug/192 (Jon)
 
 - ⏳ **Zwei Nachweise für R-MCP6 nur im Produktionspfad:** kein Test, dass ein exception-fehlgeschlagener

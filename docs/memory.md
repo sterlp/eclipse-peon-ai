@@ -1,43 +1,56 @@
 # Open Ends / Memory — Session-Zwischenstand
 
-> Aktueller Stand, kein Protokoll. Release, Version bump und jeder Merge auf main sind Pauls
-> Schritte — auch wenn er einen Merge anstößt, fragt Jon vorher, ob er squashen soll.
+> Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
+> main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-28 (Ende)
+## Stand 2026-12-28 (Nachmittag)
 
-- `origin/main = 78f884f9`: `90704118` ist ein von Jon ausgeführter Squash-Merge aus `bug/192`
-  (MCP-Fehler im Chat, leere Protokollversion, Toggle/Save-Trennung, OAuth-401, Model-Combo macOS),
-  plus Jons memory.md-Commit. Paul wollte vorher smoke testen — die squash-Freigabe hatte er Jon
-  mündlich gegeben, Jon hatte nicht nachgeschaltet, ob er oder Paul squashen soll. main ist NICHT
-  freigegeben; Rücknahme steht zur Entscheidung (Paul).
-- `bug/192` existiert lokal und remote weiter (15 Commits, damit恢复 der Squash-Inhalt lesbar bleibt).
-  PR #194 ist offen; ein lokaler Squash zeigt GitHub kein „Merged".
-- Gates beim Merge: `mvn clean verify` grün (Core 1970, Plugin 610 / 1 Maven-Skip),
-  volle PDE-Suite 611/611 ignored 0.
-- Release Notes: `CHANGELOG.md` Abschnitt `[Unreleased]`; Homepage `mcp-configuration.md` mitgezogen.
-- Untracked im Arbeitsverzeichnis: Jons Phantomordner `Users/…` (`rm -rf Users`) und `peon-plan/*`
-  (Arbeitsdateien, u. a. `dependency-gate-analysis.md`).
+- `origin/main = 4d2f63ef` enthält den MCP-Squash `90704118` und zwei Docs-Commits. Der Build ist in
+  CI rot, und Pauls Tag `2.20.7` auf diesem Commit ist fehlgeschlagen — es gibt kein Release dafür.
+- Der rote Test ist nicht neu gebaut, sondern überstreng: `McpOAuthLoginTest` zählt mit einem
+  globalen `Platform.addLogListener` JEDEN Log-Eintrag im Zeitfenster. Der legitime Error-Log kommt
+  vom Eclipse-Job-Framework unter `org.eclipse.core.runtime`, nicht unter unserem Bundle — ein
+  Framework-Filter auf `PeonConstants.PLUGIN_ID` würde den einzigen richtigen Eintrag selbst
+  wegfiltern.
+- Zeitlinie gemessen: `da9d20bc` grün, `e6fb890f` bis `90704118` rot, bei unverändertem
+  `McpConnectionService.java` und unverändertem Test. Also Flaky, nicht umschießen.
+- Ursache lokal gemessen: der Refresh-Job plant sich nach jedem Lauf neu (30 s) und überlebt
+  Testgrenzen, wenn niemand `disconnect()` aufruft; in der vollen Suite wurde genau eine Grenze mit
+  einem schlafenden Fremd-Timer erwischt. Lokal wurde nie ein zweiter Eintrag gezählt (5 Läufe).
+- Fix auf `fix/ci-mcp-refresh-log`, zwei Commits, nur Testdateien: (1) jeder Zähl-Assert nennt im
+  Fehlerfall alle eingefangenen Einträge mit Bundle, Severity, Throwable und erste Zeile plus die
+  Job-Identitäten; (2) `@Before`/`@After` canceln offene Refresh-Timer bounded, und
+  `runJob` wartet auf das konkrete Job-Objekt statt auf irgendeinen Job desselben Namens.
+- Lokal: `McpOAuthLoginTest` 45/0, `McpConnectionServiceTest` 52/0, volle Suite zweimal 611/611.
+  Der Workflow läuft nur bei Push auf main oder bei PR — ein Branch-Push erzeugt keinen Lauf, der
+  Beweis fehlt also noch.
 
 ## Nächste Schritte
 
-1. Paul: main — behalten und smoke testen, oder zurück auf `eb1cc321`; danach PR #194 und Branch.
-2. Smoke-Pfad für den MCP-Fix: Preferences → AI Peon → Peon MCP configuration, Server mit leerer
-   `Protocol Version` (Auto), Button Test — braucht im laufenden Eclipse das gebaute Core-Jar in
-   `org.sterl.llmpeon/lib/llmpeon-core.jar`.
-3. Entscheidungspunkte in [open-points.md](open-points.md): Closure-Gate statt Jar-Ausschluss und
-   langchain4j-Ziellinie, zwei ⏳-Nachweise (R-MCP6), `Test run: null` (Pauls Test-Werkzeug),
-   ❓ `ZU_LANG` für `docs-linter.md` / `po-agent-jon.md`.
-4. Neuer Zyklus startet von main.
+1. Paul: PR für `fix/ci-mcp-refresh-log` öffnen (oder den Branch selbst pushen lassen), damit CI den
+   Zeugen liefert. Danach Squash auf main, Tag neu setzen — `2.20.7` ist verbrannt.
+2. Pauls eigener Zweig `agent-memory-button` hat denselben roten Lauf; er zieht den Fix mit dem
+   Squash ein.
+3. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump. Entscheidung
+   gefallen (Paul 28.12.: machen), Reihenfolge nach dem grünen main. Messung und Begründung
+   (Arbeitsdatei, untracked): `peon-plan/dependency-gate-analysis.md`.
+4. Entscheidungspunkte in [open-points.md](open-points.md): zwei ⏳-Nachweise (R-MCP6),
+   `Test run: null` (Pauls Test-Werkzeug), ❓ `ZU_LANG` für `docs-linter.md` / `po-agent-jon.md`.
 
 ## Fallstricke
 
-- MCP: leere Config NIEMALS als `""` an `DefaultMcpClient` — Übersetzung leer → null nur in
-  `McpService` (ADR-0084); `McpServerConfig` behält `""` als Speicherform.
+- MCP: leere Config NIEMALS als `""` an `DefaultMcpClient` — leer → null nur in `McpService`
+  (ADR-0084); `McpServerConfig` behält `""` als Speicherform.
 - MCP-Threading: Preference-I/O nur unter `preferenceWriteLock`, nie unter `transitionLock`;
   Netz/HTTP/Close außerhalb; UI-Callback direktes `asyncExec`, Installation im
   `AIChatView`-Konstruktor, `dispose()` meldet zuerst ab (ADR-0083).
+- Test-Log-Zähler: `Platform.addLogListener` ist global und kennt keine Testgrenze. Wer zählt, braucht
+  einen Zeugen im Assert und muss offene Jobs der Vortests canceln; der Error-Log eines fehl-
+  geschlagenen Jobs erscheint unter `org.eclipse.core.runtime`.
 - `mcp.md` hat kein `idPrefix`: keine UC-/R-Marker an Tests, keine nextIds-Nummern für MCP.
 - Pauls Test-Werkzeug (`EclipseRunTestTool`, `TestObserver*`) nur lesen, nicht ändern.
+- Jeder PDE-Testlauf schreibt `test_project/.classpath` auf die macOS-JRE-Auflösung um — zurücksetzen,
+  nie committen.
 - Build- und Testlauf-Regeln (Surefire als Ground Truth, `eclipseBuildProject` vor jedem Testlauf,
   Workspace-Version-Dialog) stehen im Skill `peon-build-test`.
 - Plan-Datei, Status und Abnahme ausschließlich Jon.
