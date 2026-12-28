@@ -3,6 +3,22 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-28 — MCP-Zyklus bug/192: zwei Nachweise nur im Produktcode (Jon)
+
+- ⏳ **Persistierte Absicht nach exception-fehlschlagenem Login:** R-MCP6 verlangt, dass ein
+  fehlgeschlagener Login die gespeicherte Absicht nicht ändert. Belegt ist der abgelehnte Login
+  (`McpOAuthLoginTest.givenOAuth401WhenToggledOnAndLoginDeclinedThenIntentStaysOn`); scheitert der
+  Login mit Exception, zeigt nur der Produktionspfad (`runLogin` ruft keinen Preference-Writer),
+  dass nichts persistiert wird — kein Test. Ich habe R-MCP6 trotzdem auf ✅ geflippt. Andere
+  Bewertung ⇒ Test nachziehen.
+- ⏳ **Kein rohes `config.toString()` in Logtexten:** R-MCP6 verlangt es. Belegt sind die
+  Nachrichten-Konstruktion (nur Servername und bereinigter Grund) und die Redaction über Secret-Graph,
+  Status und Throwable — nicht ein Test, der ein `toString()` mit Secret setzt und dessen Abwesenheit
+  assertet. Gleiche Entscheidung wie oben.
+- ❓ **Zwei Docs über der Längenwarnung:** `docs-linter.md` (1129 Zeilen) und `po-agent-jon.md` (1007)
+  melden `ZU_LANG`. Splitzen oder lassen?
+
+
 ## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)
 
 - ❓ **Eigenes Feature nach den [Lanes](../org.sterl.llmpeon.core/docs/lanes.md):** startet ein Turn, während eine
