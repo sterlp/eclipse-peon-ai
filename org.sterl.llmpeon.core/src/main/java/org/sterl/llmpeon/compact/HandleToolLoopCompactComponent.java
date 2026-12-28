@@ -179,9 +179,17 @@ public class HandleToolLoopCompactComponent {
         // R-CC-10: the diagnosis rides on the onTool LOG line only — the UserMessage below must
         // stay clean (it becomes LLM context; the diagnosis is not for the model).
         AiMonitor.nullSafety(req.getMonitor()).onTool("🗜 Compact hint for " + agent.getName() + " added! " + used + memory.tokenDiagnosis());
-        req.addMessage(new UserMessage(ToolService.COMPACT_HINT + " " + used
-                + " Save durable facts to docs, memory or skills first, then call 'compactSession'."
-                + " Its 'handover' replaces this whole conversation — it is all you keep."));
+        // changes to this prompt only together with the compact tool description!
+        req.addMessage(new UserMessage(ToolService.COMPACT_HINT + used + """
+                Save durable facts to docs, memory or skills first, then call 'compactSession'.
+                Write a terse 'handover' (no preamble, max 5 one-line bullets per section, skip empty sections) in this order:
+                STANDING-RULES (no limit): still-valid user rules, verbatim, newest first
+                WHAT: goal, decisions with rationale, plan/spec/task paths
+                HOW: only design and changes not yet in files/git
+                NEXT: next concrete step, open questions, blockers
+                LESSONS-LEARNED: what worked and why, hard-won facts, solutions that took long to find, SKILL proposals
+                Mark facts [verified] or [assumed].
+                """));
     }
 
     /**
