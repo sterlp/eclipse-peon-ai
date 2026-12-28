@@ -24,9 +24,14 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `launchName` initialisieren oder beim Ausgeben dorthin zurückfallen.
 - ❓ **Abhängigkeitsmodell (Paul, 2026-12-28):** alle Jar-Abhängigkeiten des Core, die nicht ins
   Plugin gehen, bereits im Maven-Build ausschließen statt später die `NoClassDefFoundError` im
-  Plugin zu sehen — und danach der Sprung auf langchain4j 1.25. Jons Empfehlung: zuerst das Gate
-  (Core-Laufzeit-Closure gegen `org.sterl.llmpeon/lib` und `build.properties`), weil genau das den
-  Bump absichert; der Bump selbst als eigener Zyklus, nicht mitten im MCP-Wochenende.
+  Plugin zu sehen — und danach der Sprung auf langchain4j. Jons Empfehlung: nicht ausschließen,
+  sondern ein Gate über die Closure (Core-Laufzeit-Closure gegen `org.sterl.llmpeon/lib`,
+  `Bundle-ClassPath` und `bin.includes`, Allowlist für nachweislich unkritische Annotation-Jars) —
+  es sieht beide Richtungen und ist die Voraussetzung für jeden Bump. Der Bump als eigener Zyklus
+  inklusive MCP-Nachlauf (ADR-0084 ist Bibliotheksverhalten). Messung und Begründung (Arbeitsdatei,
+  untracked): `peon-plan/dependency-gate-analysis.md`, dort auch die offene Frage 1.25.0 oder
+  aktuelle Linie.
+  Paul entscheidet, dann wird daraus ein Feature-Doc mit Regel und BDD.
 
 
 ## 2026-12-24 — Lanes: Hinweis bei zwei Lanes auf einem Projekt (Paul)
