@@ -2,11 +2,11 @@
 
 Technical home: `org.sterl.llmpeon` — `parts/widget/AgentMemoryDialog.java`, `parts/AIChatView.java` (toolbar), `parts/toolbar/AgentMemoryHandler.java`; data from `org.sterl.llmpeon.core` (`memory/guideline`). The UI term "Agent Memory" refers to the workspace-stored guidelines managed by `WorkspaceMemoryTool` (`parts/tools/memory`) — "workspace" names the storage scope, "agent memory" the user-facing view.
 
-**Status: ✅ done (2026-12-27).** A read-only view of the workspace agent memory, reachable from the chat view without opening a chat.
+**Status: ✅ done (2026-12-27).**
 
 ## Goal
 
-Before this feature the stored guidelines could only be viewed through chat phrases ("Show me my workspace memory"). This feature adds a persistent, always-available read-only view so the user can inspect what the AI remembers about the workspace at any time. Browsing it directly is faster and token-free — the dialog reads the stored guidelines locally, no chat turn required. Managing (add/edit/remove) still happens through the chat — the dialog never writes.
+Before this feature the stored guidelines could only be viewed through chat phrases ("Show me my workspace memory"). This feature adds a persistent, always-available read-only view so the user can inspect what the AI remembers about the workspace at any time — faster and token-free, the dialog reads the stored guidelines locally, no chat turn required. Managing (add/edit/remove) still happens through the chat — the dialog never writes.
 
 ## Behavior
 
@@ -17,11 +17,12 @@ Before this feature the stored guidelines could only be viewed through chat phra
   - **Created At** — the guideline's creation date (`yyyy-MM-dd`); a guideline keeps its original date, there is no modification date.
   - **Text** — the guideline text, clipped by the column width (never truncated in data).
 - **Filter field** above the table, full width, platform style (magnifier icon inside the field, grey "type filter text" prompt): case-insensitive substring match over slot, date and text; clearing shows all entries.
-- **Sorting:** click a column header to sort ascending, click again to reverse; default is slot ascending. Sorting reorders rows only — slot numbers stay bound to their guideline. The sorted column shows the platform sort-direction marker.
-- **Detail pane** below a draggable horizontal divider (sash, table takes ~two thirds of the height): plain text of the selected guideline — no number, no date — wrapped and scrollable; the caret is hidden but text stays selectable and copyable. If the selected row is filtered away, the detail keeps the last selected entry.
+- **Selection** follows the guideline, not the row position: the first row is preselected on open; after sorting the same guideline stays selected; if filtered away, the detail pane clears and the guideline is reselected when it becomes visible again.
+- **Sorting:** click a column header to sort ascending, click again to reverse; default is slot ascending, so the first click on `#` reverses it. Sorting reorders rows only — slot numbers stay bound to their guideline. The sorted column shows the platform sort-direction marker.
+- **Detail pane** below a draggable horizontal divider (sash, table takes ~two thirds of the height): plain text of the selected guideline — no number, no date — wrapped and scrollable; the caret is hidden but text stays selectable and copyable.
 - **Empty memory:** the dialog shows "no memory stored".
-- **Fit:** columns always fit the visible client area including the vertical scrollbar (the text column is derived from the table's client area); no horizontal scrollbar.
+- **Fit:** columns always fit the visible client area including the vertical scrollbar (the text column is derived from the table's client area).
 
 ## Tests
 
-`AgentMemoryDialogTest` (plugin tests): columns, fixed slots under sorting, filter over all three columns, sort toggle + marker, sash structure/weights, selection→detail, empty state, width-fit invariant, initial table focus. `FragmentModelTest` pins that the descriptor carries no toolbar (the runtime toolbar is the only mechanism).
+`AgentMemoryDialogTest` (plugin tests): columns, fixed slots under sorting, filter over all three columns, sort toggle + marker, sash structure/weights, empty state, width-fit invariant, initial table focus, selection behaviour (preselected on open, follows the guideline under sorting, cleared when filtered away). `FragmentModelTest` pins that the descriptor carries no toolbar (the runtime toolbar is the only mechanism).

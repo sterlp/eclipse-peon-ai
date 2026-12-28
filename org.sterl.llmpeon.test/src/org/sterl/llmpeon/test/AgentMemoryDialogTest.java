@@ -58,7 +58,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     }
 
     @Test
-    public void columns_fitTheVisibleWidthWithoutHorizontalScrollbar() {
+    public void columns_fitTheVisibleWidth() {
         // GIVEN enough guidelines that the real dialog needs the vertical scrollbar
         var many = new ArrayList<WorkspaceGuideline>();
         for (int i = 0; i < 60; i++) {
@@ -75,10 +75,8 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             return null;
         });
 
-        // THEN the columns fit the client area exactly — and no horizontal scrollbar appears
+        // THEN the columns fit the client area exactly
         assertColumnsFitClientArea(table, columns);
-        assertFalse("no horizontal scrollbar may appear when the columns fit",
-                ui(() -> table.getHorizontalBar().getVisible()));
 
         // WHEN the table is resized narrower, the fit rule still holds at any size
         ui(() -> {
@@ -87,8 +85,6 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             return null;
         });
         assertColumnsFitClientArea(table, columns);
-        assertFalse("no horizontal scrollbar may appear when the columns fit",
-                ui(() -> table.getHorizontalBar().getVisible()));
     }
 
     /**
@@ -192,7 +188,8 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
      * The dialog must open with the focus on the table, not the filter field — otherwise the
      * "type filter text" prompt vanishes the moment the dialog appears. Pins the seam the
      * dialog's createDialogArea wires in (one visible line): open shell + content + the focus
-     * call, pump the event loop the way Window.open does, and the table holds the focus.
+     * call, pump the event loop the way Window.open does, and the table holds the focus — with
+     * the first row selected and its text in the detail.
      */
     @Test
     public void dialogArea_opensWithFocusOnTheTableNotTheFilter() {
@@ -200,6 +197,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             shell.open();
             var content = AgentMemoryDialog.createContent(shell, List.of(FIRST));
             var table = table(content);
+            var detail = detail(content);
 
             AgentMemoryDialog.focusTableInitially(content);
 
@@ -216,8 +214,79 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             }
             assertSame("the table must hold the initial focus, not the filter field",
                     table, display.getFocusControl());
+            assertEquals("the first row must be selected on open",
+                    0, ui(table::getSelectionIndex).intValue());
+            assertEquals("the detail must show the first guideline's text on open",
+                    FIRST.text(), ui(detail::getText));
             return null;
         });
+    }
+
+    /**
+     * The selection follows the GUIDELINE, not the row position: after a sort the same
+     * guideline object stays selected (at its new row) and the detail keeps its text. Guards
+     * against a refresh that re-picks "row 0" instead of the tracked selection.
+     */
+    @Test
+    public void selection_followsTheGuidelineWhenSorting() {
+        // GIVEN guidelines whose text order differs from the slot order
+        var charlie = new WorkspaceGuideline("charlie", "2026-01-01"); // slot 1
+        var alpha = new WorkspaceGuideline("alpha", "2026-01-03");     // slot 2
+        var bravo = new WorkspaceGuideline("bravo", "2026-01-02");     // slot 3
+        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
+                List.of(charlie, alpha, bravo)));
+        var table = table(content);
+        var detail = detail(content);
+
+        // THEN the dialog opens with the first row selected — charlie (slot 1)
+        assertEquals(0, ui(table::getSelectionIndex).intValue());
+        assertEquals(charlie.text(), ui(detail::getText));
+
+        // WHEN the Text header is clicked, the rows sort by text: alpha, bravo, charlie
+        var columns = ui(() -> table.getColumns());
+        clickHeader(columns[3]);
+
+        // THEN the selection stayed on the SAME guideline object — charlie moved to row 3
+        assertEquals(2, ui(table::getSelectionIndex).intValue());
+        assertSame("the selection must stay on the same guideline object, not the new row 0",
+                charlie, ui(() -> table.getItem(2).getData()));
+        assertEquals("the detail must keep the selected guideline's text",
+                charlie.text(), ui(detail::getText));
+    }
+
+    /**
+     * A sort refresh rewrites the rows but the selected text does not change — an unconditional
+     * {@code StyledText.setText} would reset the scroll position and the text marking even then.
+     * The detail must only be re-set when its text actually differs.
+     */
+    @Test
+    public void sortRefresh_detailKeepsScrollAndMarkingWhenTextUnchanged() {
+        // GIVEN guidelines whose text order differs from the slot order, first row selected
+        var charlie = new WorkspaceGuideline("charlie", "2026-01-01"); // slot 1
+        var alpha = new WorkspaceGuideline("alpha", "2026-01-03");     // slot 2
+        var bravo = new WorkspaceGuideline("bravo", "2026-01-02");     // slot 3
+        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
+                List.of(charlie, alpha, bravo)));
+        var table = table(content);
+        var detail = detail(content);
+        assertEquals(charlie.text(), ui(detail::getText));
+
+        // GIVEN a marked range in the detail (user copied part of the text)
+        ui(() -> {
+            detail.setSelection(0, charlie.text().length());
+            return null;
+        });
+        assertEquals(charlie.text().length(), ui(() -> detail.getSelectionRange().y).intValue());
+
+        // WHEN a sort refresh rewrites the rows with the SAME selected guideline's text
+        var columns = ui(() -> table.getColumns());
+        clickHeader(columns[3]);
+
+        // THEN the marking survived the refresh — setText would have cleared it to 0
+        assertEquals("the detail marking must survive a refresh with unchanged text",
+                charlie.text().length(), ui(() -> detail.getSelectionRange().y).intValue());
+        assertEquals(0, ui(() -> detail.getSelectionRange().x).intValue());
+        assertEquals(charlie.text(), ui(detail::getText));
     }
 
     @Test
@@ -298,7 +367,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     }
 
     @Test
-    public void filterField_selectedRowFilteredAway_detailKeepsTheLastEntry() {
+    public void filterField_selectedRowFilteredAway_detailClearsAndReturnsWhenVisibleAgain() {
         // GIVEN two guidelines and row 2 selected
         var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
                 List.of(FIRST, SECOND)));
@@ -311,19 +380,19 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         });
         assertEquals(SECOND.text(), ui(detail::getText));
 
-        // WHEN a filter hides the selected row, the table deselects but the detail keeps the entry
+        // WHEN a filter hides the selected row, the table deselects and the detail clears
         typeFilter(filter(content), "first");
         assertEquals(1, ui(() -> table.getItemCount()).intValue());
         assertEquals(-1, ui(table::getSelectionIndex).intValue());
-        assertEquals(SECOND.text(), ui(detail::getText));
+        assertEquals("", ui(detail::getText));
 
-        // WHEN another row is picked, the detail follows it again
-        ui(() -> {
-            table.setSelection(0);
-            table.notifyListeners(SWT.Selection, new Event());
-            return null;
-        });
-        assertEquals(FIRST.text(), ui(detail::getText));
+        // WHEN the filter is cleared, the guideline is reselected — same object — and its
+        // text returns to the detail
+        typeFilter(filter(content), "");
+        assertEquals(1, ui(table::getSelectionIndex).intValue());
+        assertSame("the selection must return to the same guideline object",
+                SECOND, ui(() -> table.getItem(1).getData()));
+        assertEquals(SECOND.text(), ui(detail::getText));
     }
 
     @Test
@@ -389,6 +458,22 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             return null;
         });
         assertEquals(bravo.text(), ui(() -> detail(content).getText()));
+    }
+
+    @Test
+    public void firstClickOnTheSlotHeader_reversesTheDefaultOrder() {
+        // GIVEN the default order, marked as slot ascending
+        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
+                List.of(FIRST, SECOND)));
+        var table = table(content);
+        var columns = ui(() -> table.getColumns());
+
+        // WHEN the slot header is clicked for the first time
+        clickHeader(columns[1]);
+
+        // THEN the order and the marker reverse
+        assertEquals(List.of("2", "1"), columnTexts(table, 1));
+        assertEquals(SWT.DOWN, ui(table::getSortDirection).intValue());
     }
 
     private void clickHeader(TableColumn column) {

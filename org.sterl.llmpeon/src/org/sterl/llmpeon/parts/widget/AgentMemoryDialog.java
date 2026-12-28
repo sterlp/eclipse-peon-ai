@@ -9,10 +9,8 @@ import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.events.ControlAdapter;
-import org.eclipse.swt.events.ControlEvent;
-import org.eclipse.swt.events.SelectionAdapter;
-import org.eclipse.swt.events.SelectionEvent;
+import org.eclipse.swt.events.ControlListener;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.PaletteData;
@@ -84,13 +82,8 @@ public class AgentMemoryDialog extends Dialog {
 
         var topPane = new Composite(sash, SWT.NONE);
         topPane.setLayout(new GridLayout(1, false));
-        topPane.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
-        // The platform filter look (e4 FilteredTree.doCreateFilterText, used by the Tasks and
-        // Error Log views) is a single Text with these exact style bits. On GTK3 (this platform
-        // runs SWT_GTK4=0) the Text ctor REMOVES GtkSearchEntry's native "find" icon unless
-        // SWT.ICON_SEARCH is passed explicitly — plain SWT.SEARCH is what left the field
-        // without a magnifier. The icon is drawn inside the entry by the widget itself.
+        // GTK3: plain SWT.SEARCH removes the native icons — ICON_SEARCH/ICON_CANCEL must be passed explicitly.
         var filter = new Text(topPane,
                 SWT.SINGLE | SWT.BORDER | SWT.SEARCH | SWT.ICON_CANCEL | SWT.ICON_SEARCH);
         filter.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
@@ -130,70 +123,42 @@ public class AgentMemoryDialog extends Dialog {
         for (int i = 0; i < guidelines.size(); i++) {
             rows.add(new Row(i + 1, guidelines.get(i)));
         }
-        var sortColumn = new int[]{-1};
-        var sortAscending = new boolean[]{true};
         var lastSelected = new WorkspaceGuideline[1];
 
         // Sorting works on the full row list; the table then shows the filtered subset, so the
         // sort order survives an active filter.
         Runnable refresh = () -> {
-            var visible = new ArrayList<Row>();
             String query = filter.getText();
-            for (var row : rows) {
-                if (matches(row, query)) {
-                    visible.add(row);
-                }
+            var visible = rows.stream().filter(row -> matches(row, query)).toList();
+            // First refresh: pin the first visible guideline — a programmatic setSelection fires no SWT.Selection event, so the listener cannot record it.
+            if (lastSelected[0] == null && !visible.isEmpty()) {
+                lastSelected[0] = visible.get(0).guideline();
             }
             writeRows(table, detail, visible, lastSelected[0]);
         };
         filter.addModifyListener(e -> refresh.run());
 
-        for (var header : table.getColumns()) {
-            if (header == spacerColumn) {
-                continue;
-            }
-            header.addSelectionListener(new SelectionAdapter() {
-                @Override
-                public void widgetSelected(SelectionEvent e) {
-                    int column = table.indexOf((TableColumn) e.widget);
-                    if (sortColumn[0] == column) {
-                        sortAscending[0] = !sortAscending[0];
-                    } else {
-                        sortColumn[0] = column;
-                        sortAscending[0] = true;
-                    }
-                    // Report the sort to SWT so the platform paints the arrow on the header
-                    table.setSortColumn((TableColumn) e.widget);
-                    table.setSortDirection(sortAscending[0] ? SWT.UP : SWT.DOWN);
-                    rows.sort(rowComparator(column, sortAscending[0]));
-                    refresh.run();
-                }
-            });
+        // The table itself holds the sort state: clicking the sorted column reverses it
+        var sortListener = SelectionListener.widgetSelectedAdapter(e -> {
+            var column = (TableColumn) e.widget;
+            boolean ascending = table.getSortColumn() != column || table.getSortDirection() != SWT.UP;
+            // Report the sort to SWT so the platform paints the arrow on the header
+            table.setSortColumn(column);
+            table.setSortDirection(ascending ? SWT.UP : SWT.DOWN);
+            rows.sort(rowComparator(table.indexOf(column), ascending));
+            refresh.run();
+        });
+        for (var header : List.of(slotColumn, createdColumn, textColumn)) {
+            header.addSelectionListener(sortListener);
         }
         // The default order is slot ascending — mark it so the arrow is visible from the start
         table.setSortColumn(slotColumn);
         table.setSortDirection(SWT.UP);
 
-        // A horizontal scrollbar nobody asked for: GTK keeps its AUTOMATIC policy for the
-        // horizontal axis even when H_SCROLL is not in the style (Table.createHandle sets it
-        // unconditionally), so a first allocation that tips the columns a hair over the viewport
-        // (the initial 380px text column) switches the bar on — and it never switches itself
-        // back off. Kill the horizontal policy outright and keep the columns within the client
-        // area (see {@link #fitTextColumn}).
-        table.getHorizontalBar().setVisible(false);
-
-        // The Text column takes the width the other two leave over — the table is laid out only
-        // after creation, so track resizes instead of computing a one-shot width. The width comes
-        // from the client area (already excludes the border AND the visible scrollbars) minus the
-        // two fixed columns: deriving it from getSize() arithmetic double-counts the GTK border
-        // (frame + line) and left the columns ~3px wider than the viewport — a horizontal
-        // scrollbar nobody asked for.
-        table.addControlListener(new ControlAdapter() {
-            @Override
-            public void controlResized(ControlEvent e) {
-                fitTextColumn(table, textColumn);
-            }
-        });
+        // The table is laid out only after creation, so track resizes instead of computing a
+        // one-shot width.
+        table.addControlListener(
+                ControlListener.controlResizedAdapter(e -> fitTextColumn(table, textColumn)));
 
         // Weights need one entry per child — set only after both panes exist.
         sash.setWeights(SASH_WEIGHTS);
@@ -202,7 +167,7 @@ public class AgentMemoryDialog extends Dialog {
             int sel = table.getSelectionIndex();
             if (sel >= 0 && table.getItem(sel).getData() instanceof WorkspaceGuideline g) {
                 lastSelected[0] = g;
-                detail.setText(g.text());
+                showDetail(detail, g.text());
             }
         });
 
@@ -217,9 +182,12 @@ public class AgentMemoryDialog extends Dialog {
     private record Row(int slot, WorkspaceGuideline guideline) {
     }
 
-    /** The client area already excludes the border and the visible scrollbars — sizing from it
-     *  cannot disagree with the viewport. */
-    static void fitTextColumn(Table table, TableColumn textColumn) {
+    /**
+     * Gives the Text column the width the other two leave over. The client area already excludes
+     * the border and the visible scrollbars; getSize() arithmetic double-counts the platform border
+     * and leaves the columns ~3px wider than the viewport, which shows a horizontal scrollbar.
+     */
+    private static void fitTextColumn(Table table, TableColumn textColumn) {
         int remaining = table.getClientArea().width - SPACER_COLUMN_WIDTH - SLOT_COLUMN_WIDTH
                 - CREATED_COLUMN_WIDTH;
         if (remaining > 0) {
@@ -227,18 +195,18 @@ public class AgentMemoryDialog extends Dialog {
         }
     }
 
-    static Table tableOf(Composite content) {
+    private static Table tableOf(Composite content) {
         var sash = (SashForm) content.getChildren()[0];
         var topPane = (Composite) sash.getChildren()[0];
         return (Table) topPane.getChildren()[1];
     }
 
     /**
-     * Moves the initial focus to the table, away from the filter field. GTK focuses the first
-     * focusable control when the shell opens — the filter field, child 0 — which would swallow
+     * Moves the initial focus to the table, away from the filter field. The platform focuses the
+     * first focusable control when the shell opens — the filter field, child 0 — which would swallow
      * the "type filter text" prompt before the user ever sees it. The asyncExec runs inside the
-     * dialog's event loop, i.e. after {@code shell.open()} and GTK's initial focus assignment.
-     * Public seam for tests, like {@link #createContent}.
+     * dialog's event loop, i.e. after {@code shell.open()} and the platform's initial focus
+     * assignment. Public seam for tests, like {@link #createContent}.
      */
     public static void focusTableInitially(Composite content) {
         Table table = tableOf(content);
@@ -250,22 +218,13 @@ public class AgentMemoryDialog extends Dialog {
     }
 
     /**
-     * Hides the caret of the read-only detail while keeping the text selectable and copyable.
-     *
-     * <p>Two gates, because {@code setVisible(false)} alone does not hold on GTK3: every text
-     * change, resize and click runs {@code updateCaretVisibility()}, which re-shows the caret
-     * while it lies inside the client area. The durable gate is a fully transparent caret image
-     * — {@code Canvas.drawCaret} paints the image branch whenever the caret has an image with
-     * {@code mask == 0}, and an ARGB32 image with alpha 0 leaves every pixel untouched under
-     * cairo's DIFFERENCE operator. {@code updateCaretVisibility} never resets the image, so the
-     * gate outlives the visibility resets. {@code setVisible(false)} still matters: it stops the
-     * blink timer.</p>
-     *
-     * <p>Known limitation: right-to-left text flips the caret direction, and
-     * {@code StyledText.setCaretLocations} then resets the default caret's image — with RTL
-     * guideline text a caret could reappear. Accepted: memory text is LTR in practice.</p>
+     * Hides the caret while keeping the text selectable and copyable. Two gates, because
+     * {@code setVisible(false)} alone does not hold — {@code updateCaretVisibility()} re-shows
+     * the caret on every text change, resize and click. The durable gate is a fully transparent
+     * caret image (ARGB32 alpha 0 paints untouched); {@code setVisible(false)} still stops the
+     * blink timer. RTL text could re-show the caret — accepted, memory text is LTR.
      */
-    static void hideCaret(StyledText detail) {
+    private static void hideCaret(StyledText detail) {
         var transparent = new ImageData(1, 1, 32, new PaletteData(0xFF0000, 0xFF00, 0xFF));
         transparent.alpha = 0; // forces the ARGB32 surface; without it the image stays opaque RGB24
         var image = new Image(detail.getDisplay(), transparent);
@@ -276,51 +235,52 @@ public class AgentMemoryDialog extends Dialog {
 
     /**
      * Writes the visible rows into the table cells. The selection follows the guideline object,
-     * not the row position: a previously selected guideline that is still visible stays selected
-     * (and shown in the detail); one hidden by the filter deselects the table but keeps its text
-     * in the detail until another row is picked; with no selection yet, the first row is
-     * selected.
+     * not the row position: the selected guideline stays selected when it is still visible (its
+     * text shows in the detail); when the filter hides it the table deselects and the detail
+     * clears until the guideline becomes visible again.
      */
     private static void writeRows(Table table, StyledText detail, List<Row> rows,
             @Nullable WorkspaceGuideline selected) {
         // The visible row count changes with the filter — Table.getItem throws for an index
         // outside [0, itemCount), so resize first.
         table.setItemCount(rows.size());
+        int sel = -1;
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
             var g = row.guideline();
             var item = table.getItem(i);
             item.setData(g);
+            if (g == selected) {
+                sel = i;
+            }
             item.setText(SLOT_COLUMN, String.valueOf(row.slot()));
             item.setText(CREATED_COLUMN, g.createdAt());
             // A table cell renders on one line — newlines would show as boxes.
             item.setText(TEXT_COLUMN, g.text().replaceAll("\\r\\n|\\r|\\n", " "));
         }
-        if (selected != null) {
-            int sel = -1;
-            for (int i = 0; i < rows.size(); i++) {
-                if (rows.get(i).guideline() == selected) {
-                    sel = i;
-                    break;
-                }
-            }
-            if (sel >= 0) {
-                table.setSelection(sel);
-            } else {
-                table.deselectAll();
-            }
+        if (selected == null) {
             return;
         }
-        if (!rows.isEmpty()) {
-            table.setSelection(0);
-            detail.setText(rows.get(0).guideline().text());
+        if (sel >= 0) {
+            table.setSelection(sel);
+        } else {
+            table.deselectAll();
+        }
+        // A selection hidden by the filter must not leave a text behind that no row shows
+        showDetail(detail, sel >= 0 ? selected.text() : "");
+    }
+
+    /**
+     * {@code StyledText.setText} resets the scroll position and the text marking, so only set it
+     * when the text actually changes.
+     */
+    private static void showDetail(StyledText detail, String text) {
+        if (!text.equals(detail.getText())) {
+            detail.setText(text);
         }
     }
 
     private static boolean matches(Row row, String query) {
-        if (query.isEmpty()) {
-            return true;
-        }
         String q = query.toLowerCase();
         return String.valueOf(row.slot()).contains(q)
                 || row.guideline().createdAt().contains(q)
