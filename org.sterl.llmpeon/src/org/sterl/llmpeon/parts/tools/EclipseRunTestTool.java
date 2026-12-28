@@ -55,7 +55,7 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
             String projectName,
             @P(description = "fully qualified test class, empty = all tests in project", required = false, name = "testClassName")
             String testClassName,
-            @P(description = "Test timeout in seconds, default 300s", name = "timeoutSeconds", required = false)
+            @P(description = "Test timeout in seconds, default 300s - min value 30", name = "timeoutSeconds", required = false)
             Integer timeoutSeconds,
             @P(description = "how many errors to return - default 5", name = "errorCount", required = false)
             Integer maxErrors,
@@ -64,7 +64,9 @@ public class EclipseRunTestTool extends AbstractEclipseTool {
 
         ArgsUtil.requireNonBlank(projectName, "projectName");
         if (maxErrors == null) maxErrors = 5;
-        var testTimeout = timeoutSeconds == null ? Duration.ofMinutes(5) : Duration.ofSeconds(timeoutSeconds);
+        var testTimeout = timeoutSeconds == null 
+                ? Duration.ofMinutes(5) 
+                : Duration.ofSeconds(Math.max(timeoutSeconds, 30));
 
         var stats = CallStats.start();
 
