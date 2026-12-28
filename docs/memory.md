@@ -3,34 +3,26 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-28 (Nachmittag)
+## Stand 2026-12-28 (Abend) — main ist wieder grün
 
-- `origin/main = 4d2f63ef` enthält den MCP-Squash `90704118` und zwei Docs-Commits. Der Build ist in
-  CI rot, und Pauls Tag `2.20.7` auf diesem Commit ist fehlgeschlagen — es gibt kein Release dafür.
-- Der rote Test ist nicht neu gebaut, sondern überstreng: `McpOAuthLoginTest` zählt mit einem
-  globalen `Platform.addLogListener` JEDEN Log-Eintrag im Zeitfenster. Der legitime Error-Log kommt
-  vom Eclipse-Job-Framework unter `org.eclipse.core.runtime`, nicht unter unserem Bundle — ein
-  Framework-Filter auf `PeonConstants.PLUGIN_ID` würde den einzigen richtigen Eintrag selbst
-  wegfiltern.
-- Zeitlinie gemessen: `da9d20bc` grün, `e6fb890f` bis `90704118` rot, bei unverändertem
-  `McpConnectionService.java` und unverändertem Test. Also Flaky, nicht umschießen.
-- Ursache lokal gemessen: der Refresh-Job plant sich nach jedem Lauf neu (30 s) und überlebt
-  Testgrenzen, wenn niemand `disconnect()` aufruft; in der vollen Suite wurde genau eine Grenze mit
-  einem schlafenden Fremd-Timer erwischt. Lokal wurde nie ein zweiter Eintrag gezählt (5 Läufe).
-- Fix auf `fix/ci-mcp-refresh-log`, zwei Commits, nur Testdateien: (1) jeder Zähl-Assert nennt im
-  Fehlerfall alle eingefangenen Einträge mit Bundle, Severity, Throwable und erste Zeile plus die
-  Job-Identitäten; (2) `@Before`/`@After` canceln offene Refresh-Timer bounded, und
-  `runJob` wartet auf das konkrete Job-Objekt statt auf irgendeinen Job desselben Namens.
-- Lokal: `McpOAuthLoginTest` 45/0, `McpConnectionServiceTest` 52/0, volle Suite zweimal 611/611.
-  Der Workflow läuft nur bei Push auf main oder bei PR — ein Branch-Push erzeugt keinen Lauf, der
-  Beweis fehlt also noch.
+- `origin/main = 9bda7ae7`: Squash aus `fix/ci-mcp-refresh-log` (nur Testdateien und Docs,
+  kein Produktionspfad), CI-Lauf completed/success. Damit enthält main den MCP-Zyklus
+  (`90704118`) und den Test-Fix.
+- Pauls Tag `2.20.7` steht auf dem roten `4d2f63ef` und der Release-Lauf ist fehlgeschlagen —
+  es gibt kein Artefakt dafür. Neuer Tag auf `9bda7ae7` ist Pauls Schritt.
+- Was der Fix tut: die drei zahlenden Asserts nennen im Fehlerfall jeden eingefangenen
+  Platform-Eintrag (Bundle, Severity, Throwable, erste Zeile) samt Job-Identitäten, die
+  @Before/@After canceln offene Refresh-Timer bounded, und `runJob` wartet auf das konkrete
+  Job-Objekt. Erwartung unverändert 1 / 0 / 1.
+- Beweis-Regel für CI-only-Flakes: `maven.yml` läuft nur bei Push auf main oder bei PR gegen main —
+  ein Branch-Push erzeugt keinen Lauf. Ohne PR gibt es also keinen CI-Beweis, nur die lokale Messung.
+- Pauls eigener Zweig `agent-memory-button` war zuletzt aus demselben Grund rot; er zieht den Fix mit
+  dem nächsten Squash von main ein.
 
 ## Nächste Schritte
 
-1. Paul: PR für `fix/ci-mcp-refresh-log` öffnen (oder den Branch selbst pushen lassen), damit CI den
-   Zeugen liefert. Danach Squash auf main, Tag neu setzen — `2.20.7` ist verbrannt.
-2. Pauls eigener Zweig `agent-memory-button` hat denselben roten Lauf; er zieht den Fix mit dem
-   Squash ein.
+1. Paul: neuer Tag auf `9bda7ae7` und Release — `2.20.7` ist verbrannt.
+2. Pauls Zweig `agent-memory-button` auf main heben, dann läuft auch sein PR wieder grün.
 3. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump. Entscheidung
    gefallen (Paul 28.12.: machen), Reihenfolge nach dem grünen main. Messung und Begründung
    (Arbeitsdatei, untracked): `peon-plan/dependency-gate-analysis.md`.
