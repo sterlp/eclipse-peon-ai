@@ -86,7 +86,7 @@ public class AIChatView implements EclipseAiMonitor {
     // Declared first so the aiService field initializer lambdas can capture them
     // without violating the Java forward-reference restriction.
     // All are null until @PostConstruct runs; the lambdas are only ever invoked after that.
-    private Composite parent;
+    private volatile Composite parent;
     private ActionsBarWidget actionsBar;
     private StatusLineWidget statusLine;
 
@@ -129,6 +129,29 @@ public class AIChatView implements EclipseAiMonitor {
     private final IPreferenceChangeListener prefListener = event -> {
         EclipseUtil.runInUiThread(parent, this::applyConfig);
     };
+
+    /**
+     * Installs this view as the receiver of the MCP problem text before any config is applied: the
+     * constructor runs ahead of {@code @PostConstruct}, so no connect or login failure can happen
+     * unobserved (R-MCP6, org.sterl.llmpeon.core/docs/mcp-architektur.md:48-62).
+     */
+    public AIChatView() {
+        aiService.setMcpProblemHandler(this::onMcpProblem);
+    }
+
+    /**
+     * Emission arrives on a service Job thread while the service holds its transitionLock, so this
+     * must never run UI work synchronously — not even when the caller already is the UI thread.
+     */
+    private void onMcpProblem(String message) {
+        if (message == null) return;
+        var host = parent;
+        if (host == null || host.isDisposed()) return;
+        host.getDisplay().asyncExec(() -> {
+            if (host.isDisposed()) return;
+            onChatResponse(new SimpleMessage(Type.PROBLEM, message));
+        });
+    }
 
     @PostConstruct
     public void createPartControl(Composite parent) {
@@ -229,6 +252,7 @@ public class AIChatView implements EclipseAiMonitor {
 
     @PreDestroy
     public void dispose() {
+        aiService.setMcpProblemHandler(null);
         if (questionWidget != null) questionWidget.cancelSilently();
         InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID).removePreferenceChangeListener(prefListener);
         aiService.disconnectMcp();
