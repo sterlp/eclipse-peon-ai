@@ -84,24 +84,39 @@ Then bleibt die Absicht "false"
 
 ## R-MCP2 — Protocol-Version-Semantik ✅
 
-Der Wert geht unverändert an `DefaultMcpClient.Builder.protocolVersion(...)` (`McpService.java:81`);
-langchain4j 1.20 interpretiert (`DefaultMcpClient.java:262–275`):
+Das Feld `protocolVersion` sagt, mit welcher MCP-Revision sich Peon AI vorstellt. Leer ist eine
+Bedeutung (Auto-Detect), kein fehlender Wert.
 
-- **leer = Auto-Detect** (langchain4j-Default): modern-Probe `server/discover` (`2026-07-28`) zuerst,
-  Legacy-Initialize (`2025-11-25`) als Fallback auf derselben Verbindung.
-- `2026-07-28` = force modern; `2025-11-25`, `2024-11-05` = force legacy (kein Probe).
-- **jede andere Version** löst den Detect-Flow mit dieser Version aus — gegen Dual-Era-Server
+- leer = Auto-Detect: zuerst die moderne Handshake-Variante, bei einem Server, der sie nicht
+  bedient, die Legacy-Handshake auf derselben Verbindung.
+- `2026-07-28` = modern erzwingen; `2025-11-25` und `2024-11-05` = Legacy erzwingen (keine Sonde).
+- jede andere Version löst den Detect-Flow mit dieser Version aus — gegen Dual-Era-Server
   (Python mcp SDK 2.x) kippt das in `-32022` (Era-Lock, ADR-0045).
 
-**Decision (User, 2026-09-10): Default = leer (Auto-Detect), kein stiller Default mehr** —
+Decision (User, 2026-09-10): Default = leer (Auto-Detect), kein stiller Default mehr —
 `DEFAULT_PROTOCOL_VERSION` (`2025-06-18`) entfällt (Clean Break).
 
-- **BDD R-MCP2a** GIVEN protocolVersion leer WHEN `McpServerConfig` gebaut THEN der Wert bleibt
+Invariant (2026-12-28): Was auf die Leitung geht, ist in sich stimmig. Die Revisionsangabe im
+HTTP-Header und die im Body-Umschlag nennen dieselbe Version; ein leerer Konfigurationswert wird
+nie als leere Version auf die Leitung geschrieben, sondern bleibt der Bibliothek gegenüber ungesetzt.
+Ein Server, der beide Angaben gegeneinander prüft, verbindet im Auto-Modus wie im gesetzten Modus.
+
+WEIL (Paul-Feldfall, 2026-12-28): docs-mcp-server prüft Header und Body gegeneinander und hat
+nach der Sonde jeden weiteren Request mit `400 / -32020` abgelehnt — der Kopf nannte `2026-07-28`,
+der Body-Umschlag war leer. Ausgelöst hat das der leere Konfigurationswert, der unverändert an die
+Bibliothek durchgereicht wurde; gesetzte Werte verbanden korrekt.
+
+- BDD R-MCP2a GIVEN protocolVersion leer WHEN `McpServerConfig` gebaut THEN der Wert bleibt
   leer (kein Default-Ersatz) → Client läuft in Auto-Detect.
   Test: `McpServerConfigTest.givenEmptyProtocolVersion_whenConstructed_thenStaysEmpty`
+- BDD R-MCP2b GIVEN ein Server verbindet nur, wenn Header-Revision und Body-Umschlag-Revision
+  übereinstimmen AND das Feld Protocol Version ist leer WHEN der Server verbunden wird
+  THEN steht die Verbindung, das Werkzeug ist verfügbar, und keine Anfrage trägt eine leere
+  Revisionsangabe in Header oder Body-Umschlag.
+  Test: `McpServiceProtocolVersionWireTest.givenEmptyProtocolVersion_whenAutoDetectConnects_thenHeaderAndMetaAgreeOnOneRevision`
 
-⚠️ Clean Break (AGENTS.md „Clean break over migration"): gespeicherte `2025-06-18`-Werte werden
-**nicht** migriert oder aliasiert — sie bleiben wirksam (Detect-Flow), bis der User das Feld leert
+Clean Break (AGENTS.md „Clean break over migration"): gespeicherte `2025-06-18`-Werte werden
+nicht migriert oder aliasiert — sie bleiben wirksam (Detect-Flow), bis der User das Feld leert
 oder setzt. Kein Sonderfall für den alten Default.
 
 ## R-MCP3 — Dialog: editierbare Combo ✅
