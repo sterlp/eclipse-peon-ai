@@ -1688,7 +1688,6 @@ public class McpConnectionServiceTest {
         try {
             var method = McpConnectionService.class.getMethod("setProblemHandler", Consumer.class);
             method.invoke(service, handler);
-        } catch (NoSuchMethodException ignored) {
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
         }
