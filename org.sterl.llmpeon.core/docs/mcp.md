@@ -13,7 +13,7 @@ R-MCP3 manuell verifiziert
 stirbt mit JSON-RPC `-32022 UNSUPPORTED_PROTOCOL_VERSION` — Analyse in
 [ADR-0045](../../docs/adr/0045-mcp-protocol-version-auto-detect.md).
 
-## R-MCP1 — MCP-Config wird live angewandt ✅
+## R-MCP1 — MCP-Config wird live angewandt ❌ specified
 
 Jede Änderung der MCP-Konfiguration (Server-Liste, protocolVersion, enabled) wirkt ohne
 Eclipse-Neustart und ohne manuellen MCP-Toggle — wie die LLM-Config auch.
@@ -35,6 +35,52 @@ nicht im LlmConfig-Gate.
   Preference-Event des Toggles applyConfig triggert THEN kein erneutes connect/disconnect.
   Test: `McpConnectionServiceTest.givenToggledState_whenApplied_thenNoReconnect` (Review-Finding
   C1: einzige konsistenzkritische Stelle ohne roten Test; zugleich Mutations-Nachweis).
+
+Ergänzend zu R-MCP1a–c gilt für die Toggle-Absicht und den Verbindungsstatus:
+
+- `mcp.enabled` ist die persisted Nutzerabsicht. Der Verbindungsstatus wird aus adoptierten Services
+  abgeleitet und schreibt nie eine Preference. Ein fehlgeschlagener Connect oder OAuth-Login ändert
+  die Nutzerabsicht nicht; Toggle-Off disconnectet und bleibt Off.
+- Mit konfigurierten Servern zeigt der Toggle die gespeicherte Absicht. Externe Änderungen von
+  `mcp.enabled` werden live angewandt; das eigene Toggle-Event löst wegen der serialisierten
+  `lastApplied`-Aktualisierung keinen zweiten Connect aus.
+- Ohne konfigurierte Server ist die Absicht auch gespeichert Off: Button deaktiviert und `MCP off`,
+  effective enabled false, kein Connect. Diese Normalisierung erfolgt nur im Config-Change-/Apply-Pfad
+  oder beim expliziten Preference-Save, niemals aus `publishState()`/Verbindungsstatus. Nach späterer
+  Wiederergänzung startet MCP Off, bis der Nutzer erneut einschaltet.
+- `applyConfig()` mit unveränderter Config reconnectet nicht und setzt keine Login-Aufforderung oder
+  Fehler zurück. Ein expliziter Save aus der MCP-Preference-Seite setzt inaktive Server und
+  Login-Aufforderungen zurück und versucht sie erneut; bereits verbundene unveränderte Server bleiben
+  verbunden.
+
+```gherkin
+Given konfigurierte MCP-Server sind vorhanden
+  And der Nutzer schaltet MCP ein
+When der Connect mit OAuth 401 scheitert
+Then bleibt die gespeicherte Absicht "true"
+  And der Toggle zeigt "MCP on"
+  And der Verbindungsstatus ist "false"
+```
+
+```gherkin
+Given keine MCP-Server sind konfiguriert
+  And die gespeicherte Absicht war "true"
+When die Config angewendet wird
+Then ist die gespeicherte Absicht "false"
+  And der Toggle ist deaktiviert und zeigt "MCP off"
+  And es wird kein Connect gestartet
+```
+
+```gherkin
+Given der letzte MCP-Server wird extern entfernt
+  And die gespeicherte Absicht war "true"
+When die Config angewendet wird
+Then ist die gespeicherte Absicht "false"
+  And der Toggle ist deaktiviert und zeigt "MCP off"
+When MCP-Server erneut extern eingetragen werden
+Then bleibt die Absicht "false"
+  And es wird kein Connect gestartet
+```
 
 ## R-MCP2 — Protocol-Version-Semantik ✅
 
@@ -75,7 +121,7 @@ ohne `READ_ONLY`):
 Jedes MCP-Ergebnis steht im Block für fremden Inhalt — geregelt in
 [Tool-Guardrails R-TG-3](tool-guardrails.md).
 
-## R-MCP6 — OAuth2-Login für einen MCP-Server im Plugin ✅ (Paul 2026-12-17; gebaut + reviewed 2026-12-17, Abnahme im Plugin gegen arc1 steht aus)
+## R-MCP6 — OAuth2-Login für einen MCP-Server im Plugin ❌ specified (Bestand gebaut; Toggle-/Save-/Fehler-/Logging-Erweiterung offen)
 
 Ein HTTP-Server, der OAuth2 verlangt, lässt sich im Plugin anmelden — wie in der Fabrik
 ([aifactory `docs/mcp.md`](../../../aifactory/docs/mcp.md) R-MCS-5/6). Erkennung und Login-Ablauf (Discovery,
@@ -157,6 +203,21 @@ When der Browser den Tab schließt, bevor die Bestätigungsseite gelesen ist
 Then holt das Plugin den Token und verbindet "arc1"
   And der Login gilt nicht als fehlgeschlagen
 ```
+
+Ergänzend zu R-MCP6 gilt für Save, Fehlerbericht und Logging:
+
+- Der Save aus der MCP-Preference-Seite ist ein explizites Signal, auch wenn die Serverliste unverändert
+  ist. Er setzt Login-Aufforderungen und inaktive Fehler zurück und versucht inaktive Server erneut;
+  bereits verbundene unveränderte Server bleiben verbunden. Ein gewöhnliches `applyConfig()` ohne
+  SaveSignal reconnectet nicht.
+- Jedem Connect-/Login-Fehler ist genau eine Problem-Meldung mit Servername und bereinigtem Grund
+  zugeordnet. Bei Connect ist der Eclipse-Job-Status der einzige Error-Log-Eintrag mit bereinigtem
+  Throwable; der Login-Fehler wird genau einmal explizit mit bereinigtem Throwable geloggt. Es gibt keine
+  doppelte Job-/Log-Ausgabe und keinen stillen Fehlerpfad.
+- Zugangstoken, Refresh-Token, Client-Secrets, API-Keys sowie Header- und Environment-Werte dürfen in
+  Chat-, State-, Status- und Logtexten einschließlich Causes/Suppressed nicht sichtbar werden. Rohe
+  Stacktraces und rohe Config-`toString()`-Ausgaben werden nicht geloggt. Zyklische Cause-Ketten müssen
+  terminieren.
 
 ## R-MCP4 — Ein HTTP-Server trägt beliebige Header ✅ (Paul 2026-12-06, nicht-brechend)
 

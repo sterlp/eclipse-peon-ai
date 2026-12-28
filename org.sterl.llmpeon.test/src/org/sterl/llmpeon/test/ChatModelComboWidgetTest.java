@@ -9,8 +9,12 @@ import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.concurrent.locks.ReentrantLock;
 
+import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Button;
@@ -24,9 +28,15 @@ import org.junit.Test;
 import org.sterl.llmpeon.agent.AgentModelSelection;
 import org.sterl.llmpeon.agent.AgentModelSelection.Target;
 import org.sterl.llmpeon.ai.ModelListCache;
+import org.sterl.llmpeon.mcp.McpServerConfig;
+import org.sterl.llmpeon.parts.AIChatView;
+import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.ai.PeonAiService;
+import org.sterl.llmpeon.parts.config.McpConnectionService;
+import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
-import org.sterl.llmpeon.parts.widget.ActionsBarWidget;
 import org.sterl.llmpeon.parts.widget.ChatModelComboWidget;
+import org.sterl.llmpeon.parts.widget.StatusLineWidget;
 
 /**
  * Workbench-display test for the chat dialog's model selector ({@link ChatModelComboWidget},
@@ -298,6 +308,119 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         // THEN the list has exactly one entry and the server's ID wins (R-ML4 canonical)
         assertArrayEquals(new String[] { "FOO" }, ui(() -> combo(built.parent()).getItems()));
         assertEquals("FOO", ui(built.widget()::getModel));
+    }
+
+    @Test
+    public void givenStateChangeCallback_thenDisplayRefreshedAsyncFromRawIntent() throws Exception {
+        var node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
+        var originalServers = node.get(PeonConstants.PREF_MCP_SERVERS, null);
+        var originalEnabled = node.get(PeonConstants.PREF_MCP_ENABLED, null);
+        McpCallbackFixture fixture = null;
+        try {
+            fixture = ui(() -> {
+                McpPreferenceInitializer.saveServers(List.of(new McpServerConfig("docs", null,
+                        "https://docs.example/mcp")));
+                McpPreferenceInitializer.setMcpEnabled(true);
+                var view = new AIChatView();
+                var parent = new Composite(shell, SWT.NONE);
+                var statusLine = new StatusLineWidget(parent, SWT.NONE, value -> {}, value -> {}, value -> {});
+                setField(view, "parent", parent);
+                setField(view, "statusLine", statusLine);
+                var service = mcpService(view);
+                statusLine.setMcpEnabled(false);
+                return new McpCallbackFixture(view, statusLine, service);
+            });
+            final var current = fixture;
+            var callback = stateCallback(current.service);
+            var transitionLock = transitionLock(current.service);
+
+            ui(() -> {
+                transitionLock.lock();
+                try {
+                    callback.accept(true);
+                    assertFalse("callback wrote the toggle while transitionLock was held",
+                            current.statusLine.isMcpEnabled());
+                } finally {
+                    transitionLock.unlock();
+                }
+                return null;
+            });
+            awaitMcpToggle(current.statusLine, true);
+
+            ui(() -> {
+                current.statusLine.setMcpEnabled(false);
+                transitionLock.lock();
+                try {
+                    callback.accept(false);
+                    assertFalse("callback wrote the toggle while transitionLock was held",
+                            current.statusLine.isMcpEnabled());
+                } finally {
+                    transitionLock.unlock();
+                }
+                return null;
+            });
+            awaitMcpToggle(current.statusLine, true);
+        } finally {
+            try {
+                if (fixture != null) fixture.service.disconnect();
+            } finally {
+                if (originalServers == null) node.remove(PeonConstants.PREF_MCP_SERVERS);
+                else node.put(PeonConstants.PREF_MCP_SERVERS, originalServers);
+                if (originalEnabled == null) node.remove(PeonConstants.PREF_MCP_ENABLED);
+                else node.put(PeonConstants.PREF_MCP_ENABLED, originalEnabled);
+            }
+        }
+    }
+
+    private record McpCallbackFixture(AIChatView view, StatusLineWidget statusLine,
+            McpConnectionService service) {}
+
+    private void awaitMcpToggle(StatusLineWidget statusLine, boolean expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            ui(() -> {
+                while (display.readAndDispatch()) {
+                    // Drain async UI work posted by the state callback.
+                }
+                return null;
+            });
+            if (ui(statusLine::isMcpEnabled) == expected) return;
+            Thread.sleep(10);
+        }
+        assertTrue("toggle was not refreshed from raw intent", ui(statusLine::isMcpEnabled) == expected);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Consumer<Boolean> stateCallback(McpConnectionService service) throws Exception {
+        var field = McpConnectionService.class.getDeclaredField("onStateChange");
+        field.setAccessible(true);
+        return (Consumer<Boolean>) field.get(service);
+    }
+
+    private static ReentrantLock transitionLock(McpConnectionService service) throws Exception {
+        var field = McpConnectionService.class.getDeclaredField("transitionLock");
+        field.setAccessible(true);
+        return (ReentrantLock) field.get(service);
+    }
+
+    private static McpConnectionService mcpService(AIChatView view) {
+        try {
+            var field = AIChatView.class.getDeclaredField("aiService");
+            field.setAccessible(true);
+            return ((PeonAiService) field.get(view)).getMcpConnectionService();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            var field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     // --- helpers ---

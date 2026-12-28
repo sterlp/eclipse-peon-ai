@@ -43,7 +43,6 @@ import org.sterl.llmpeon.memory.AgentErrorMemory;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
-import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.config.VoicePreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
@@ -94,8 +93,12 @@ public class AIChatView implements EclipseAiMonitor {
     private final PeonAiService aiService = new PeonAiService(
         this::doSendMessage,
         file -> EclipseUtil.runInUiThread(parent, () -> EclipseUtil.openInEditor(file)),
-        connected -> EclipseUtil.runInUiThread(parent,
-                () -> statusLine.setMcpEnabled(McpConnectionService.isEnabled())),
+        connected -> {
+            if (parent == null || parent.isDisposed()) return;
+            parent.getDisplay().asyncExec(() -> {
+                if (!parent.isDisposed()) refreshMcpToggleFromRawIntent();
+            });
+        },
         () -> EclipseUtil.runInUiThread(parent, this::refreshAgentUI),
         LlmPreferenceInitializer.buildWithDefaults().build(),
         this::showQuestion
@@ -494,11 +497,15 @@ public class AIChatView implements EclipseAiMonitor {
         refreshStatusLine();
     }
 
-    private void applyMcpConfig() {
+    private void refreshMcpToggleFromRawIntent() {
         var servers = McpPreferenceInitializer.loadServers();
         boolean hasServers = !servers.isEmpty();
         statusLine.setMcpAvailable(hasServers);
         statusLine.setMcpEnabled(hasServers && McpPreferenceInitializer.isMcpEnabled());
+    }
+
+    private void applyMcpConfig() {
+        refreshMcpToggleFromRawIntent();
         aiService.applyMcpConfig();
     }
 

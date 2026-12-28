@@ -57,15 +57,15 @@ Env:       PATH=/path/to/node22/bin:/usr/bin:/bin
 
 ## Enabling MCP
 
-Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If any server fails to connect, all servers are disconnected and an error is shown.
+Enable the **MCP** toggle in the chat toolbar to activate the configured servers. Peon AI connects to all servers on toggle-on and disconnects on toggle-off. If a server fails to connect, that server is reported with its name and reason and remains inactive until restart or saving MCP preferences; other configured servers remain connected.
 
-**Changes apply live:** saving the MCP preference page reconnects the servers with the new configuration immediately — no restart needed. If the configuration is unchanged, nothing is reconnected.
+**Changes apply live:** saving the MCP preference page applies the new configuration immediately — no restart needed. An ordinary `applyConfig()` with unchanged configuration does not reconnect. An explicit save from the MCP preference page resets inactive servers and login prompts and retries them, even when the configuration is unchanged; already connected unchanged servers stay connected. With no configured servers, the toggle is disabled and Off. Removing the last server sets the intent Off; adding servers later starts Off until you enable MCP again.
 
 ## Notes
 
 - MCP tools are exposed to every agent on the shared registry — **developer, planner and custom agents** — and to **Jon** via his own registry, and to the search sub-agent (which does include them). Exposed does **not** mean unrestricted: the per-agent **tool allowlist** (see [Custom agents](/setup/custom-agents) / agent config) filters MCP tools exactly like built-in tools.
 - The search sub-agent (used during planning and implementation) also has access to MCP tools, so read-only MCP servers (e.g. documentation lookup, web search) are useful there too.
-- If any configured server fails to connect, all servers are disconnected and an error is shown — this prevents the agent from working with an incomplete tool set.
+- If a configured server fails to connect, only that server remains inactive with an error naming the server and reason; the other configured servers stay connected.
 - Tool names are taken directly from the server. If two servers expose a tool with the same name, the last one registered wins.
 
 ## Codegraph (built-in)
