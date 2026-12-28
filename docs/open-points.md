@@ -3,18 +3,29 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
-## 2026-12-28 — CI ist rot seit e6fb890f (Jon)
+## 2026-12-28 — MCP-Platform-Log-Zähler: Rohzähler → zugewiesene Zählung (Jon)
 
-- 🔒 **Ein Test, der mehr prüft als die Regel → gebaut (28.12., Squash `9bda7ae7`, CI grün):**
-  `McpOAuthLoginTest.givenRefreshReconnectFails_whenRefreshJobRuns_thenOnePlatformErrorLog` zählte mit
-  globalem `Platform.addLogListener` jeden Log-Eintrag im Zeitfenster und wurde in CI rot (zwei statt
-  einer). Der legitime Eintrag stammt vom Job-Framework unter `org.eclipse.core.runtime`, nicht von
-  unserem Bundle. Fix: Zeuge am Assert, offene Refresh-Timer über Testgrenzen canceln, `runJob` wartet
-  auf das Job-Objekt statt auf den Namen. Die Zählung bleibt bewusst global — eine fremde
-  Bundle-Meldung darf einen Lauf weiterhin nicht unverdächtig grün machen.
-- ❓ **Auslöser der Rot-Phase ungeklärt:** zwischen `da9d20bc` (grün) und `e6fb890f` (rot) sind
-  Produktionsklasse und Test unverändert. Was die Zeitempfindlichkeit ab da regelmäßig trifft, ist
-  nicht gefunden — der Zeuge aus dem Fix soll es beim nächsten roten Lauf nennen.
+- 🔒 Roh über den globalen Platform-Log-Strom gezählte Tests sind nicht reproduzierbar → gebaut
+  (Branch `fix/mcp-platform-log-attribution`, `a93de999` + `ffd3c7f3`): `PlatformLogCapture` zählt jetzt
+  severity ERROR plus unsere Meldungsfamilie (`MCP server '<name>' failed to connect:` /
+  `… failed to login:`, Produzenten `McpConnectionService.java:994` und `:1060`); `report()` weist jeden
+  Eintrag mit Plugin, Severity, Thread-Name und Emittierer-Frames aus. Erwartungen bleiben exakt 1 bzw. 0,
+  alle Content-Asserts erhalten, falsifiziert durch zwei Mutationen (Phasen-Marker vertauscht;
+  `McpConnectionService.java:1265` `!connectPhase` → `true`). Verworfen: Bundle-Filter — der erwartete
+  Eintrag läuft selbst unter `org.eclipse.core.runtime`.
+  Damit ersetzt: die Aussage früher an diesem Tag, die Zählung bleibe bewusst global. Ein fremder Eintrag
+  macht einen Lauf nicht mehr rot, bleibt aber in `report()` sichtbar.
+- ❓ Störer benannt, Quelle nicht abgestellt: der Eintrag `sev=2`
+  `A retriable exception occurred. Remaining retries: 1 of 2` stammt aus langchain4j
+  `RetryUtils.java:226/292` (slf4j) und landet über unsere eigene slf4j→ILog-Bridge
+  `EclipseSlf4jLogger.java:70` im Platform-Log. Welcher Test einen retriable AI-Call über die Testgrenze
+  offen laufen lässt, ist unklar — Plans Inkrement 2 (Messung, nicht freigegeben), Skip-Liste seit
+  `ffd3c7f3` scharf genug, um ihn zu nennen.
+- ❓ Zwei Nebenbefunde am Turn-Kontext, nicht gebaut: `UserMessageBuilder.java:27` baut den
+  Projekt-Kontext vor der Dedup-Prüfung (`:31`), also auch dann, wenn er nicht injiziert wird; und
+  `StandingOrdersBuilderTest.java:117-119` lässt einen pom.xml-Editor offen. Beides harmlos — die vielen
+  pom.xml-Zugriffe im Testlauf sind nur `IContainer.findMember`-Lookups der Kontextzeile
+  (`EclipseUtil.java:520`), es wird nie ein pom.xml-Inhalt gelesen und kein Editor dafür geöffnet.
 
 
 ## 2026-12-28 — MCP-Zyklus bug/192 (Jon)
