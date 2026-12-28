@@ -15,10 +15,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.core.resources.IResource;
@@ -48,6 +50,7 @@ import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.ai.component.AgentContextComponent;
+import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.shared.JdtUtil;
 import org.sterl.llmpeon.parts.tools.AskUserTool;
 import org.sterl.llmpeon.parts.tools.EclipseGrepTool;
@@ -1396,6 +1399,67 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         var mcp = readField(aiService, "mcpConnectionService");
         var registries = (List<?>) readField(mcp, "toolServices");
         assertEquals(List.of(aiService.getSharedToolService(), jon.getToolService()), registries);
+    }
+
+    @Test
+    public void givenMcpProblemHandlerSet_whenDelegated_thenServiceHoldsThatHandlerAndNullClears() throws Exception {
+        var prefs = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
+        var previousServers = prefs.get(PeonConstants.PREF_MCP_SERVERS, "[]");
+        var previousEnabled = prefs.getBoolean(PeonConstants.PREF_MCP_ENABLED, false);
+        var ccm = new ConfiguredChatModel(LlmConfig.builder()
+                .model("test")
+                .url("http://localhost:0")
+                .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                .build()
+        );
+        List<String> received = new ArrayList<>();
+        Consumer<String> handler = received::add;
+        PeonAiService service = null;
+        try {
+            // GIVEN: no server can be connected while the handler seam is inspected.
+            McpPreferenceInitializer.saveServers(List.of());
+            McpPreferenceInitializer.setMcpEnabled(false);
+            service = new PeonAiService(() -> {}, null, null, null, ccm);
+
+            // WHEN: PeonAiService delegates the handler without wrapping or copying it.
+            setMcpProblemHandler(service, handler);
+
+            // THEN: the service holds exactly this consumer and passes text through unchanged, once.
+            var mcp = readField(service, "mcpConnectionService");
+            var problemHandler = (Consumer<?>) readField(mcp, "problemHandler");
+            assertSame("delegation must preserve the installed consumer identity", handler, problemHandler);
+            @SuppressWarnings("unchecked")
+            var installed = (Consumer<String>) problemHandler;
+            installed.accept("MCP server 'docs' failed");
+            assertEquals(List.of("MCP server 'docs' failed"), received);
+
+            // WHEN: the view logs itself off.
+            setMcpProblemHandler(service, null);
+
+            // THEN: the service owns a non-null no-op and delivers nothing further.
+            var cleared = (Consumer<?>) readField(mcp, "problemHandler");
+            assertNotNull("null must be replaced by the service's no-op", cleared);
+            assertNotSame(handler, cleared);
+            @SuppressWarnings("unchecked")
+            var noOp = (Consumer<String>) cleared;
+            noOp.accept("late problem");
+            assertEquals(1, received.size());
+            assertEquals("MCP server 'docs' failed", received.get(0));
+        } finally {
+            prefs.put(PeonConstants.PREF_MCP_SERVERS, previousServers);
+            prefs.putBoolean(PeonConstants.PREF_MCP_ENABLED, previousEnabled);
+            prefs.flush();
+            PeonAiService.clearCurrent();
+        }
+    }
+
+    private static void setMcpProblemHandler(PeonAiService service, Consumer<String> handler) {
+        try {
+            var method = PeonAiService.class.getMethod("setMcpProblemHandler", Consumer.class);
+            method.invoke(service, handler);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("PeonAiService must expose setMcpProblemHandler(Consumer<String>)", failure);
+        }
     }
 
     /** Read-only inspection of the production wiring (PeonAiService keeps mcpConnectionService private). */

@@ -454,6 +454,17 @@ public class PeonAiService {
         mcpConnectionService.applyConfig();
     }
 
+    /**
+     * Installs the MCP problem-text receiver. This is a single slot: the latest non-null
+     * consumer wins. Null logs the caller off and leaves the no-op owned by
+     * {@link McpConnectionService}.
+     *
+     * @see org.sterl.llmpeon.core/docs/mcp-architektur.md:48-62
+     */
+    public void setMcpProblemHandler(Consumer<String> handler) {
+        mcpConnectionService.setProblemHandler(handler);
+    }
+
     public void disconnectMcp() {
         mcpConnectionService.disconnect();
         codegraph.disconnect();
