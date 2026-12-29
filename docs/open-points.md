@@ -28,9 +28,28 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
   `ChatSessionPanel` kann nicht wissen, ob sich für *dieses* Panel etwas geändert hat, weil die Werte
   im geteilten Kontext liegen. Label-Texte setzen ist billig; observed werden muss es in Pauls Smoke
   (Tippen/Auswahl darf nicht flackern oder spürbar langsamer werden).
+- ❓ **Codegraph-E2E-Fall im PDE-Vollauf rot — Ursache noch nicht zugeordnet** (Fund 29.12., nach
+  Ink 3): `CodegraphConnectionServiceTest.givenRealBinaryAndIndexedRepo_whenApply_thenRealToolVisibleWithInstructions`
+  meldet `expected:<CONNECTED> but was:<ERROR>`, Platform-Log: der echte `codegraph serve`
+  antwortet weder auf die Protokoll-Erkennung noch auf die Initialisierung (Timeout). Im
+  Maven-Headflow läuft er durch, die Klasse allein in PDE ist grün, im Vollauf rot — das Muster
+  zeigt Interferenz, nicht einen produktiven Defekt. **Messung läuft:** Vollauf auf `41ba42ef`
+  (Zyklus-Basis) gegen HEAD gegen HEAD mit reintegriertem `if (changed)`-Gate. Liegt es an
+  Ink 1 (Bindung jetzt ungegattert → mehrere echte `serve`-Prozesse), ist die Konsequenz nicht
+  „Test reparieren", sondern die Frage, ob sich Codegraph überhaupt verbinden darf, wenn das Projekt
+  keinen Index hat — oder ob der Stack fenster-geteilt werden muss (R-LANE-4). owner: Jon.
+- ❓ **Renamed ein leerer Tab, geht der Name verloren** (gemessen 29.12., nicht angefasst):
+  `LaneStore.writeLabel` öffnet den Stream ohne Verzeichnisanlage; das Lane-Dir entsteht heute erst
+  durch den History-Write. Ein Tab ohne Conversation hat also kein Verzeichnis — sein Label scheitert
+  still (`LOG.warn`) und der Tab selbst verschwindet beim nächsten Start. Zwei Fixformen (Dir bei
+  `writeLabel`, oder `addTab` legt das Verzeichnis an) machen leere Tabs wiederherstellbar und
+  entscheiden damit den Punkt „leerer Tab und Restore" im Feature-Doc. owner: Paul. (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
+  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md):
+  Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
 - 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
   ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
+  Gebaut in Ink 3, Rename entfernt nur das **eigene** Präfix (`#22 lane` bleibt erhalten).
 - 🔒 **MCP: Meldung entkoppeln, geteilten Stack später** (Paul 29.12., Option A; Details und
   Workaround-Kennzeichnung in seinem Doc R-TABS-12). R-LANE-4 bleibt ❌.
 
