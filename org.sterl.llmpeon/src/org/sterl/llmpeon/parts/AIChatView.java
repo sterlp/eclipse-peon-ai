@@ -3,6 +3,13 @@ package org.sterl.llmpeon.parts;
 import java.util.function.Consumer;
 
 import org.eclipse.e4.ui.di.Focus;
+import org.eclipse.e4.ui.model.application.MApplication;
+import org.eclipse.e4.ui.model.application.commands.MCommand;
+import org.eclipse.e4.ui.model.application.ui.basic.MPart;
+import org.eclipse.e4.ui.model.application.ui.menu.MHandledToolItem;
+import org.eclipse.e4.ui.model.application.ui.menu.MMenuFactory;
+import org.eclipse.e4.ui.model.application.ui.menu.MToolItem;
+import org.eclipse.e4.ui.model.application.ui.menu.MToolBar;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.jface.text.ITextSelection;
 import org.eclipse.jface.viewers.ISelection;
@@ -55,6 +62,52 @@ public class AIChatView {
     @Focus
     public void setFocus() {
         if (tabbedPane != null) tabbedPane.setFocus();
+    }
+
+    public void openAgentMemoryDialog() {
+        if (parent == null || parent.isDisposed()) return;
+        var memory = aiService.getWorkspaceMemoryTool();
+        AgentMemoryDialog.open(parent.getShell(), memory::guidelines, memory::forgetSlot);
+    }
+
+    private void ensureChatToolbar() {
+        if (part == null) return;
+        boolean dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
+        MToolBar toolbar = part.getToolbar();
+        if (toolbar == null) {
+            toolbar = MMenuFactory.INSTANCE.createToolBar();
+            toolbar.setElementId("org.sterl.llmpeon.toolbar.chat");
+        }
+        var children = toolbar.getChildren();
+        if (children.isEmpty()) {
+            MHandledToolItem item = createAgentMemoryToolItem(dark);
+            if (item == null) return;
+            children.add(item);
+            part.setToolbar(toolbar);
+        } else {
+            children.stream()
+                    .filter(MToolItem.class::isInstance)
+                    .map(MToolItem.class::cast)
+                    .filter(item -> AGENT_MEMORY_TOOL_ITEM_ID.equals(item.getElementId()))
+                    .findFirst()
+                    .ifPresent(item -> item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN));
+        }
+    }
+
+    private MHandledToolItem createAgentMemoryToolItem(boolean dark) {
+        MCommand command = application == null ? null : application.getCommand(AGENT_MEMORY_COMMAND_ID);
+        if (command == null) {
+            LOG.error("Command " + AGENT_MEMORY_COMMAND_ID
+                    + " not found in the application model — the agent-memory toolbar button is skipped");
+            return null;
+        }
+        MHandledToolItem item = MMenuFactory.INSTANCE.createHandledToolItem();
+        item.setElementId(AGENT_MEMORY_TOOL_ITEM_ID);
+        item.setLabel("");
+        item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN);
+        item.setTooltip("Show what the agent remembers (Agent Memory)");
+        item.setCommand(command);
+        return item;
     }
 
     // -------------------------------------------------------------------------

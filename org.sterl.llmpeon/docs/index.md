@@ -1,7 +1,7 @@
 # Plugin-Docs — `org.sterl.llmpeon` (Feature-Index)
 
 Eclipse/OSGi: SWT/JFace-Views & Widgets, Preference-Pages, Header/Roster, `eclipse*`-Adapter,
-Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). 25 Docs · Build/Test: Tycho <!-- sh: count +1 — chat tabs entry -->, siehe Skill `peon-build-test`.
+Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). Build/Test: Tycho, siehe Skill `peon-build-test`.
 
 * Register: [Root index](../../docs/index.md) (pro Turn auto-geladen, Link-Doc)
 * ADRs (globaler Nummernraum): [adr/index.md](../../docs/adr/index.md)
@@ -18,6 +18,7 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
 * [Chat Markdown Links](chat-markdown-links.md) - **✅ done.** Klickbare Dateiverweise im Chat öffnen im Eclipse Editor (Workspace-Pfade, relative Doc-Links, Fallback-Suche, externe URLs im Browser).
 * [Agenten-Namen im Chat-Header](agenten-namen-im-chat.md) - **✅ umgesetzt (2026-10-30, ADR-0078/0079).** AI-Header zeigt den sprechenden Agenten (`origin`-Stempel: Jon/Plan/Dev/Review, Custom-Agents, Search/Compact) statt „Peon"; ohne Agenten-Bezug kein Kopf.
 * [Interaction Design](interaction-design.md) - **✅ done.** the chat view layout: history, input block, action bar and status line.
+* [Agent Memory Dialog](agent-memory-dialog.md) - 🚧 Read-only Ansicht gemerged (PR #196), ✅ nach Pauls Smoke-Test; Forget-Knopf (R-AMD-1) und sauberes Dispose ohne Workbench-NPE (R-AMD-2) spezifiziert, nicht gebaut. Read-only agent memory view: an "Agent Memory" button in the chat view's tab row (runtime toolbar, single mechanism) → dialog with table (fixed slot / created at / text), platform-style filter field, sortable columns, sash detail pane, one write action (forget). Architektur: [agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md). User docs: [peon-memory.md](../../homepage/src/peon-memory.md).
 * [SWT Integrated Input Buttons](swt-integrated-input-buttons.md) - **✅ done.** flat icon buttons beside a `StyledText` that read as one white field on macOS + Windows.
 * [Einheitliche Köpfe (flach, selbst gemalt)](flat-action-buttons.md) - ein Kopf-System für Text und Bild, damit Antwortzeile, Statuszeile und Leisten nicht mehr zwei Zeichensprachen mischen. **🚧 design** (2026-12-19), fünf offene Punkte; Vorarbeit [ADR-0082](../../docs/adr/0082-answer-row-33px-hotfix-before-flat-heads.md).
 * [Ask User Tool](user-question-tool-design.md) - the LLM pausing mid-task to ask a clarifying question inline in the chat. **R-UI1 ✅ (2026-09-06, inc-3):** Frage bleibt beim Widget-Erscheinen vollständig sichtbar — finaler Scroll-to-bottom nach Widget-Completion (ScrollToBottomCommand → chat.html); manuelle Verifikation (kein SWT-Test-Harness). **R-UI2 ✅ (2026-12-15, User-Smoke):** answer buttons submit directly (click = submit), edit icon copies the full answer into the text field (caret at end); radios + "Enter own answer" gone; buttons individually text-sized (width cap = widget width − edit column, resize-adaptive). **R-UI3 ✅ (2026-12-16, User-Smoke):** multi-line answers max. 3 lines (left-aligned) + `…`, answer area scrollable — cap = 40 % upper bound, fit-based when less space (input row always visible; answer area may collapse to 0 on very small windows), resize-adaptive incl. purely vertical shrink.

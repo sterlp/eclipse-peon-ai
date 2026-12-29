@@ -33,7 +33,8 @@ public class McpOAuthLoginTest {
     private final Service service = new Service(registry, states::add);
     private Consumer<Boolean> answer;
 
-    @Before public void setup() {
+    @Before public void setup() throws InterruptedException {
+        McpConnectionServiceTest.cancelPendingRefreshJobs();
         var node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
         originalServers = node.get(PeonConstants.PREF_MCP_SERVERS, null);
         originalEnabled = node.get(PeonConstants.PREF_MCP_ENABLED, null);
@@ -42,8 +43,9 @@ public class McpOAuthLoginTest {
         McpPreferenceInitializer.setMcpEnabled(true);
         service.setLoginPrompter((name, response) -> { questions.add(name); answer = response; });
     }
-    @After public void cleanup() {
+    @After public void cleanup() throws InterruptedException {
         service.disconnect();
+        McpConnectionServiceTest.cancelPendingRefreshJobs();
         var node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
         if (originalServers == null) node.remove(PeonConstants.PREF_MCP_SERVERS);
         else node.put(PeonConstants.PREF_MCP_SERVERS, originalServers);
@@ -197,12 +199,11 @@ public class McpOAuthLoginTest {
         service.saveTokenBeforeFailure = true;
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             problems.clear();
+            logs.clear();
             answer.accept(true);
             var failedLogin = service.pending;
             service.loginAction = () -> { throw loginFailure(); };
@@ -210,12 +211,12 @@ public class McpOAuthLoginTest {
             failedLogin.run();
 
             assertEquals(1, problems.size());
-            assertEquals(1, logs.size());
-            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logs.get(0).getSeverity());
+            var logged = logs.error(McpConnectionServiceTest.mcpLoginError("arc1"));
+            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logged.getSeverity());
             assertTrue(problems.get(0).contains("'arc1'"));
-            assertTrue(logs.get(0).getMessage().contains("'arc1'"));
-            McpConnectionServiceTest.assertStatusRedacted(logs.get(0), loginSecrets());
-            assertTrue(McpConnectionServiceTest.hasThrowable(logs.get(0)));
+            assertTrue(logged.getMessage().contains("'arc1'"));
+            McpConnectionServiceTest.assertStatusRedacted(logged, loginSecrets());
+            assertTrue(McpConnectionServiceTest.hasThrowable(logged));
             assertNull(openLoginContext(service));
             var error = stateField(service, "arc1", "error");
             McpConnectionServiceTest.assertRedacted(
@@ -223,7 +224,7 @@ public class McpOAuthLoginTest {
             McpConnectionServiceTest.assertThrowableRedacted(
                     (Throwable) McpConnectionServiceTest.recordComponent(error, "failure"), loginSecrets());
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.loginAction = () -> {};
         }
     }
@@ -234,12 +235,11 @@ public class McpOAuthLoginTest {
         service.saveTokenBeforeFailure = true;
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             problems.clear();
+            logs.clear();
             service.loginAction = () -> { throw loginFailure(); };
 
             var job = McpConnectionServiceTest.runJob(() -> answer.accept(true), "MCP browser login");
@@ -247,15 +247,15 @@ public class McpOAuthLoginTest {
 
             assertTrue(status != null && status.isOK());
             assertEquals(1, problems.size());
-            assertEquals(1, logs.size());
-            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logs.get(0).getSeverity());
+            var logged = logs.error(McpConnectionServiceTest.mcpLoginError("arc1"));
+            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logged.getSeverity());
             assertTrue(problems.get(0).contains("'arc1'"));
-            assertTrue(logs.get(0).getMessage().contains("'arc1'"));
-            McpConnectionServiceTest.assertStatusRedacted(logs.get(0), loginSecrets());
-            assertTrue(McpConnectionServiceTest.hasThrowable(logs.get(0)));
+            assertTrue(logged.getMessage().contains("'arc1'"));
+            McpConnectionServiceTest.assertStatusRedacted(logged, loginSecrets());
+            assertTrue(McpConnectionServiceTest.hasThrowable(logged));
             assertNull(openLoginContext(service));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.loginAction = () -> {};
         }
     }
@@ -265,12 +265,11 @@ public class McpOAuthLoginTest {
         service.realLoginJob = true;
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             problems.clear();
+            logs.clear();
             service.connectAction = () -> { throw loginFailure(); };
 
             var job = McpConnectionServiceTest.runJob(() -> answer.accept(true), "MCP browser login");
@@ -282,15 +281,15 @@ public class McpOAuthLoginTest {
             assertEquals(1, problems.size());
             assertTrue(problems.get(0).contains("'arc1'"));
             McpConnectionServiceTest.assertRedacted(problems.get(0), loginSecrets());
-            McpConnectionServiceTest.awaitLogSize(logs, 1);
-            assertEquals(1, logs.size());
-            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logs.get(0).getSeverity());
-            assertTrue(logs.get(0).getMessage().contains("'arc1'"));
-            McpConnectionServiceTest.assertStatusRedacted(logs.get(0), loginSecrets());
-            assertTrue(McpConnectionServiceTest.hasThrowable(logs.get(0)));
+            logs.awaitErrors(McpConnectionServiceTest.mcpConnectError("arc1"), 1);
+            var logged = logs.error(McpConnectionServiceTest.mcpConnectError("arc1"));
+            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logged.getSeverity());
+            assertTrue(logged.getMessage().contains("'arc1'"));
+            McpConnectionServiceTest.assertStatusRedacted(logged, loginSecrets());
+            assertTrue(McpConnectionServiceTest.hasThrowable(logged));
             assertNull(openLoginContext(service));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.connectAction = () -> {};
             service.realLoginJob = false;
         }
@@ -307,9 +306,7 @@ public class McpOAuthLoginTest {
         localService.setLoginPrompter((name, response) -> { questions.add(name); answer = response; });
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(localService, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(localService);
         try {
             localService.connectServers();
             assertNotNull(answer);
@@ -332,10 +329,11 @@ public class McpOAuthLoginTest {
             assertEquals(1, problems.size());
             assertTrue(problems.get(0).contains("'arc1'"));
             McpConnectionServiceTest.assertRedacted(problems.get(0), loginSecrets());
-            assertEquals(0, logs.size());
+            assertEquals(logs.report(), 0,
+                    logs.errorCount(McpConnectionServiceTest.mcpAnyError("arc1")));
             assertNull(openLoginContext(localService));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             localService.disconnect();
         }
     }
@@ -361,9 +359,7 @@ public class McpOAuthLoginTest {
         localService.setLoginPrompter((name, response) -> { questions.add(name); answer = response; });
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(localService, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(localService);
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
         try {
             localService.connectServers();
@@ -391,13 +387,14 @@ public class McpOAuthLoginTest {
             assertTrue("runLogin must return IStatus", result instanceof org.eclipse.core.runtime.IStatus);
             assertTrue(((org.eclipse.core.runtime.IStatus) result).isOK());
             assertEquals(0, problems.size());
-            assertEquals(0, logs.size());
+            assertEquals(logs.report(), 0,
+                    logs.errorCount(McpConnectionServiceTest.mcpAnyError("arc1")));
             assertSame(freshContext, openLoginContext(localService));
         } finally {
             armDisconnect.set(false);
             disconnectRelease.countDown();
             executor.shutdownNow();
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             localService.disconnect();
         }
     }
@@ -953,23 +950,23 @@ public class McpOAuthLoginTest {
         McpPreferenceInitializer.setMcpEnabled(true);
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             assertEquals(1, service.created.size());
             service.changed = List.of("docs");
             service.connectAction = () -> { throw connectFailure(); };
+            logs.clear();
 
             service.refreshTokens();
 
             assertEquals(1, problems.size());
             assertTrue(problems.get(0).contains("'docs'"));
             McpConnectionServiceTest.assertRedacted(problems.get(0), connectSecrets());
-            assertEquals(0, logs.size());
+            assertEquals(logs.report(), 0,
+                    logs.errorCount(McpConnectionServiceTest.mcpAnyError("docs")));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.connectAction = () -> {};
         }
     }
@@ -979,14 +976,13 @@ public class McpOAuthLoginTest {
         McpPreferenceInitializer.setMcpEnabled(true);
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             assertEquals(1, service.created.size());
             service.changed = List.of("docs");
             service.connectAction = () -> { throw connectFailure(); };
+            logs.clear();
 
             var status = runRefreshJob(service);
 
@@ -996,14 +992,14 @@ public class McpOAuthLoginTest {
             assertEquals(1, problems.size());
             assertTrue(problems.get(0).contains("'docs'"));
             McpConnectionServiceTest.assertRedacted(problems.get(0), connectSecrets());
-            McpConnectionServiceTest.awaitLogSize(logs, 1);
-            assertEquals(1, logs.size());
-            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logs.get(0).getSeverity());
-            assertTrue(logs.get(0).getMessage().contains("'docs'"));
-            McpConnectionServiceTest.assertStatusRedacted(logs.get(0), connectSecrets());
-            assertTrue(McpConnectionServiceTest.hasThrowable(logs.get(0)));
+            logs.awaitErrors(McpConnectionServiceTest.mcpConnectError("docs"), 1);
+            var logged = logs.error(McpConnectionServiceTest.mcpConnectError("docs"));
+            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logged.getSeverity());
+            assertTrue(logged.getMessage().contains("'docs'"));
+            McpConnectionServiceTest.assertStatusRedacted(logged, connectSecrets());
+            assertTrue(McpConnectionServiceTest.hasThrowable(logged));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.connectAction = () -> {};
         }
     }
@@ -1014,9 +1010,7 @@ public class McpOAuthLoginTest {
         McpPreferenceInitializer.setMcpEnabled(true);
         var problems = new CopyOnWriteArrayList<String>();
         McpConnectionServiceTest.installProblemHandler(service, problems::add);
-        var logs = new CopyOnWriteArrayList<org.eclipse.core.runtime.IStatus>();
-        var listener = (org.eclipse.core.runtime.ILogListener) (status, plugin) -> logs.add(status);
-        org.eclipse.core.runtime.Platform.addLogListener(listener);
+        var logs = McpConnectionServiceTest.capturePlatformLogs(service);
         try {
             service.connectServers();
             assertEquals(2, service.created.size());
@@ -1049,13 +1043,13 @@ public class McpOAuthLoginTest {
                 assertTrue(McpConnectionServiceTest.hasThrowable(child));
                 McpConnectionServiceTest.assertStatusRedacted(child, connectSecrets());
             }
-            McpConnectionServiceTest.awaitLogSize(logs, 1);
-            assertEquals(1, logs.size());
-            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logs.get(0).getSeverity());
-            McpConnectionServiceTest.assertStatusRedacted(logs.get(0), connectSecrets());
-            assertTrue(McpConnectionServiceTest.hasThrowable(logs.get(0)));
+            logs.awaitErrors(McpConnectionServiceTest.MCP_CONNECT_ERROR, 1);
+            var logged = logs.error(McpConnectionServiceTest.MCP_CONNECT_ERROR);
+            assertEquals(org.eclipse.core.runtime.IStatus.ERROR, logged.getSeverity());
+            McpConnectionServiceTest.assertStatusRedacted(logged, connectSecrets());
+            assertTrue(McpConnectionServiceTest.hasThrowable(logged));
         } finally {
-            org.eclipse.core.runtime.Platform.removeLogListener(listener);
+            logs.remove();
             service.connectAction = () -> {};
         }
     }
@@ -1394,16 +1388,17 @@ public class McpOAuthLoginTest {
     }
 
     private static org.eclipse.core.runtime.IStatus runRefreshJob(McpConnectionService service) throws Exception {
-        var refreshField = McpConnectionService.class.getDeclaredField("refresh");
-        refreshField.setAccessible(true);
-        var refreshJob = (org.eclipse.core.runtime.jobs.Job) refreshField.get(service);
+        var refreshJob = McpConnectionServiceTest.refreshJobOf(service);
         try {
             var generationField = McpConnectionService.class.getDeclaredField("generation");
             generationField.setAccessible(true);
             var refreshGenerationField = McpConnectionService.class.getDeclaredField("refreshGeneration");
             refreshGenerationField.setAccessible(true);
             refreshGenerationField.setLong(service, generationField.getLong(service));
-            return McpConnectionServiceTest.runJob(() -> refreshJob.schedule(0), "Refreshing MCP logins").getResult();
+            var job = McpConnectionServiceTest.runJob(() -> refreshJob.schedule(0),
+                    McpConnectionServiceTest.REFRESH_JOB_NAME);
+            assertSame("waited for the refresh job of another service", refreshJob, job);
+            return job.getResult();
         } finally {
             refreshJob.cancel();
         }

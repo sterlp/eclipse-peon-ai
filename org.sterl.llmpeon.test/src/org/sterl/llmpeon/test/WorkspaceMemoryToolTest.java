@@ -6,14 +6,24 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.model.TaggedInput;
+import org.sterl.llmpeon.ai.LlmConfig;
+import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.shared.AiMonitor;
+import org.sterl.llmpeon.shared.WorkspaceGuideline;
+import org.sterl.llmpeon.tool.ToolLoopRequest;
+import org.sterl.llmpeon.tool.model.SimpleMessage;
 
 /**
- * Inc 1 (ADR-0032): WorkspaceMemoryTool as ContextItem — render/dedupKey/label unit tests.
+ * Inc 1 (ADR-0032): WorkspaceMemoryTool as ContextItem — render/dedupKey/label unit tests, plus the
+ * store's two write paths (chat tool vs. dialog operation, ADR-0086).
  */
 public class WorkspaceMemoryToolTest {
 
@@ -82,6 +92,100 @@ public class WorkspaceMemoryToolTest {
         assertEquals(TaggedInput.PREFIX + wmt.render().head(), d2);
         assertTrue(wmt.render().head().startsWith("context: workspace-memory#"));
     }
+
+    /**
+     * UC-AMD-1: the dialog's operation. Removes the slot and says nothing — a monitor belongs to the
+     * round that set it and the dialog has none (ADR-0086).
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetSlot_removesWithoutEmittingAToolLine() {
+        // GIVEN two stored guidelines and a chat line recorder attached
+        wmt.memoryAdd("keep me");
+        wmt.memoryAdd("drop me");
+        var lines = new ArrayList<SimpleMessage>();
+        wmt.withToolRequest(roundRecordingToolLines(lines));
+
+        try {
+            // WHEN the 1-based slot is forgotten
+            wmt.forgetSlot(2);
+
+            // THEN the store renumbered without it, and the chat stayed silent
+            assertEquals(List.of("keep me"), storedTexts());
+            assertEquals("forgetting from the UI must write no chat line: " + lines,
+                    List.of(), lines);
+        } finally {
+            wmt.withToolRequest(null);
+        }
+    }
+
+    /**
+     * UC-AMD-1: the chat-side tool keeps its observation line while sharing the store's one remove
+     * path with {@link WorkspaceMemoryTool#forgetSlot(int)}.
+     */
+    // UC-AMD-1
+    @Test
+    public void memoryRemove_stillEmitsTheForgotLine() {
+        // GIVEN two stored guidelines and a chat line recorder attached
+        wmt.memoryAdd("keep me");
+        wmt.memoryAdd("drop me");
+        var lines = new ArrayList<SimpleMessage>();
+        wmt.withToolRequest(roundRecordingToolLines(lines));
+
+        try {
+            // WHEN the tool removes the same slot
+            wmt.memoryRemove(2);
+
+            // THEN
+            assertEquals(List.of("keep me"), storedTexts());
+            assertEquals(1, lines.size());
+            assertEquals(SimpleMessage.Type.TOOL, lines.get(0).role());
+            assertEquals("Forgot: drop me", lines.get(0).message());
+        } finally {
+            wmt.withToolRequest(null);
+        }
+    }
+
+    /**
+     * UC-AMD-1: a slot outside the stored range forgets nothing and throws nothing — silently
+     * deleting the neighbour of the intended slot would be the most expensive outcome here, so both
+     * edges are pinned (the dialog may hand over a slot that a second dialog or the chat shifted).
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetSlot_outsideTheStoredSlots_forgetsNothing() {
+        // GIVEN two stored guidelines
+        wmt.memoryAdd("first");
+        wmt.memoryAdd("second");
+
+        // WHEN the slot below the first, the one past the last and a negative one are forgotten
+        wmt.forgetSlot(0);
+        wmt.forgetSlot(3);
+        wmt.forgetSlot(-7);
+
+        // THEN the store stands untouched, in order
+        assertEquals(List.of("first", "second"), storedTexts());
+    }
+
+
+    /** An agent-less round carrying only the recorder — what a tool's {@code onTool} line lands in. */
+    private static ToolLoopRequest roundRecordingToolLines(List<SimpleMessage> lines) {
+        return ToolLoopRequest.builder()
+                .memory(new ThreadSafeMemory())
+                .chatModel(LlmConfig.newOpenAi("test-model").build())
+                .monitor(new AiMonitor() {
+                    @Override
+                    public void onChatResponse(SimpleMessage message) {
+                        lines.add(message);
+                    }
+                })
+                .build();
+    }
+
+    private List<String> storedTexts() {
+        return wmt.guidelines().stream().map(WorkspaceGuideline::text).toList();
+    }
+
 
     private static void assertContains(String value, String expected) {
         assertNotNull("Expected to find " + expected, value);

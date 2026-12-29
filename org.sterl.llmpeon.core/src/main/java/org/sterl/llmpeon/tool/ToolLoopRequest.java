@@ -122,8 +122,8 @@ public class ToolLoopRequest {
     private final PendingCompact pendingCompact = new PendingCompact();
 
     private static class PendingCompact {
-        boolean scheduled;
-        @Nullable String handover;
+        volatile boolean scheduled;
+        volatile @Nullable String handover;
     }
 
     public boolean requestCompact(@Nullable String handover) {

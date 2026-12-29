@@ -120,6 +120,8 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   so a stub that reads its HTTP response inline blocks both sides and the launch hangs inside
   `readAllBytes` until the receiver's timeout. Run the stub on its own thread
   (`CompletableFuture.runAsync`) and join it with a bounded `get(5, TimeUnit.SECONDS)` after `login()`.
+- **Never two PDE runs in parallel** — no re-launch while one hangs: both results are worthless, and the second launch gets misread („kein key window") instead of the first being checked.
+- **A `readAndDispatch` pump needs a measured cap:** cocoa serves an `asyncExec` only after ~1,900 passes in a full suite — a 500-pass pump is a false red test.
 
 
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
@@ -134,10 +136,11 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   releng/llmpeon-target,org.sterl.llmpeon,org.sterl.llmpeon.test -am verify` (the target module must
   stay in `-pl` for the TEST gate too — offline, the target-platform artifact is not in `~/.m2`, hit
   2026-10-30: `-pl` without it dies with `ProvisionException … releases/2026-09` before any compile).
-- **SWT tests are skipped headless (hit 2026-10-23):** Tycho-surefire runs without a workbench
-  display, so every `AbstractSwtUiTest` subclass is `Assume`-skipped (visible as ~50 skips). A widget
-  test is therefore only *compiled* by `mvn … verify` — run it once with `eclipseRunJavaTests` against
-  the live workbench and prove its mutation there; never count headless skips as coverage.
+- **SWT tests run wherever a workbench exists (corrects the 2026-10-23 "skipped headless" claim):**
+  `org.sterl.llmpeon.test` runs Tycho with `useUIHarness=true` + `useUIThread=true` (pom:35-36), so its SWT
+  classes run in Maven/CI (xvfb) as well; the `Assume`-skip in `AbstractSwtUiTest` applies only WITHOUT a
+  workbench. Prove a widget mutation locally via `eclipseRunJavaTests` (cocoa) — GTK behaviour is only
+  proven by the CI run.
 - **Persistent agents are invisible to `getAgent(name)` (hit 2026-10-24, Story 3):** `AgentService.get(name)`
   reads only the `agents` map of *loaded custom* agents (`AgentService.java:227-230`), never `persistentAgents`
   — the built-ins (Scaffold, PO, Dev/Plan/Review) come back `Optional.empty()`, which reads like "not wired"

@@ -3,6 +3,47 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-29 — Agent Memory: Funde aus Pauls Smoke-Test (Jon)
+
+- ⏳ **Forget schreibt keine Chat-Zeile** (Jon 29.12., Regel R-AMD-1): der Dialog erhält beim Öffnen
+  nur `read` und `forget(slot)` und ruft nie eine `@Tool`-Methode. `memoryRemove` emittiert in den
+  Monitor des Tool-Rounds, der ihn zuletzt gesetzt hat — ein Dialog hat keinen Round und würde die
+  Zeile in einen fremden oder längst beendeten Turn schreiben. Anders entschieden hieße: ein eigener
+  View-seitiger Emit-Pfad mit eigener Regel.
+- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): die Assertion pumpt maximal
+  500 `readAndDispatch()`-Pässe; gemessen im seriellen Vollauf braucht cocoa ~1.900 Pässe, bis der
+  `asyncExec` aus `AgentMemoryDialog.focusTableInitially` bedient wird (`pumped=1896`,
+  `asyncProbeRan=1`, `activeShell=Shell` — ein früher gemeldeter „key window"-Blocker stammte aus
+  zwei parallelen PDE-Läufen). `display.getFocusControl()` bleibt damit ein unzuverlässiger Zeuge,
+  Fokus beim Öffnen gilt nach Pauls Smoke-Test: Assertion raus, `asyncExec` bleibt
+  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md)).
+- ⏳ **Nutzerdoku-Obergrenze 200 plus Überlauf-Satz** (Jon 29.12.): `homepage/src/peon-memory.md`
+  nannte 500, die Ablage grenzt bei 200 (`WorkspaceMemoryTool.MAX_ENTRIES`); der Satz „when full, the
+  oldest guideline is automatically removed" bleibt stehen, weil er das gebaute Verhalten beschreibt —
+  die Abweichung von R-MEM-1 (ablehnen statt still entfernen) ist O-MEM-1, nicht die Doku.
+- ⏳ **Speicherfehler beim Vergessen** (Jon 29.12., neue Zeile in R-AMD-1): fehlgeschlagener Write
+  vergisst nichts, Liste bleibt, Dialog bleibt offen, ein Log-Eintrag — begründet über R-AMD-2
+  (kein Unhandled-Event-Loop-Exception). Eigentlich naheliegend; falls du eine Rückmeldung im Dialog
+  willst (statt nur Log), kommt sie als neue Regel dazu.
+- 🔒 **Dialog durch den Eclipse-JSON-Editor ersetzen** — verworfen, siehe
+  [resolved-points.md](resolved-points.md): Workspace Memory ist keine Datei, die wir besitzen.
+
+## 2026-12-28 — Platform-Log in Tests: offene Flanken (Jon)
+
+Zählung und Seam sind gebaut und entschieden → [ADR-0085](adr/0085-platform-log-in-tests-zaehlt-nur-mit-zuordnung.md).
+- ❓ Störer benannt, Quelle nicht abgestellt: der Eintrag `sev=2`
+  `A retriable exception occurred. Remaining retries: 1 of 2` stammt aus langchain4j
+  `RetryUtils.java:226/292` (slf4j) und landet über unsere eigene slf4j→ILog-Bridge
+  `EclipseSlf4jLogger.java:70` im Platform-Log. Welcher Test einen retriable AI-Call über die Testgrenze
+  offen laufen lässt, ist unklar — Plans Inkrement 2 (Messung, nicht freigegeben), Skip-Liste seit
+  `ffd3c7f3` scharf genug, um ihn zu nennen.
+- ❓ Zwei Nebenbefunde am Turn-Kontext, nicht gebaut: `UserMessageBuilder.java:27` baut den
+  Projekt-Kontext vor der Dedup-Prüfung (`:31`), also auch dann, wenn er nicht injiziert wird; und
+  `StandingOrdersBuilderTest.java:117-119` lässt einen pom.xml-Editor offen. Beides harmlos — die vielen
+  pom.xml-Zugriffe im Testlauf sind nur `IContainer.findMember`-Lookups der Kontextzeile
+  (`EclipseUtil.java:520`), es wird nie ein pom.xml-Inhalt gelesen und kein Editor dafür geöffnet.
+
+
 ## 2026-12-28 — MCP-Zyklus bug/192 (Jon)
 
 - ⏳ **Zwei Nachweise für R-MCP6 nur im Produktionspfad:** kein Test, dass ein exception-fehlgeschlagener
@@ -168,18 +209,9 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-05 — Nachlese Plan-Werkzeug (Jon, Review zu 42befb95)
 
-- 🔒 **✅ ohne Testlauf** → erledigt (2026-12-05, gemessen): der PDE-Launch fährt sehr wohl. Der
-  Runtime-Workspace `…/.metadata/peon-test-ws` hielt `test_project` auf einem toten Repo-Pfad, deshalb
-  starteten die workspace-abhängigen Suites mit 0 Tests. Nach dem Umlegen des Workspaces:
-  `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
-  **493/493, 0 Failures** (History-XML, nicht Tool-Meldung). ✅ bleibt. Prozedur steht im Skill
-  `peon-build-test`.
-- 🔒 **Plan-Lesefehler wirft** → entschieden und gebaut (Paul 2026-12-05): R-PLN-8, `UC-PLN-8` grün.
-- 🔒 **Diff-Körnigkeit beim Plan-Schreiben** → **Befund war falsch**, daher kein Punkt: `planSave` und
-  `planUpdate` melden wie jedes andere Update-Werkzeug alte und neue Voll-Inhalte, `SimpleDiff`
-  kürzt auf die Changed-Region und kappt bei 500 Zeilen (file-update-diff.md R-SD-2). Der Chat zeigt
-  also bereits das kleine Diff. Zur Sicherheit als Regel festgehalten (plan-tool.md R-PLN-1), damit
-  niemand es „zurückrepariert".
+Die drei geklärten Punkte dieses Zyklus sind erledigt und an ihrem Ort: PDE-Lauf und
+Workspace-Reset im Skill `peon-build-test`, Plan-Lesefehler als R-PLN-8/UC-PLN-8, Diff-Körnigkeit als
+Regel in plan-tool.md R-PLN-1 (der Befund selbst war falsch).
 - ❓ **Eine Plugin-Assertion aus `PlanToolTest` ohne Nachfolger:** Archivieren refresht den Plan-Ordner
   rekursiv. War 2026-10-24 hart erkämpft (T-8/T-8b). Nachbau im nächsten Plugin-Zyklus mit Testlauf.
   (Die zweite — Move-Fehler nennt Pfad und Grund — ist jetzt R-PLN-8 und gebaut.)
@@ -281,19 +313,14 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## ❓ Doc-Aufräum-Slice: Belege, Messungen, Vorfälle raus aus den Feature-Docs (Paul 2026-10-19)
 
-- **Paul-Entscheid:** Die Regel im PO-Prompt („Belege, Messungen und Gegenproben liegen in
-  `peon-plan/`, nie in `${docs}`") **bleibt** — es trägt keinen Mehrwert im Fachdoc.
-- **Was bleibt:** fachliches SOLL **und** fachliches IST je Regel — genau ein Statusmarker
-  (🚧 / ❌ / ✅). Der Anker ist die **ID**, nie der Testname: 1 BDD → 1..n Tests, der Test trägt
-  `// UC-…` (seit 2026-11-29 nur noch die UC-ID — der Linter prüft keine R-IDs). **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
-  Vorfall-Erzählungen, Beleg-Tabellen **und Testnamen im Fließtext** (sie brechen bei jedem Rename).
-- **Stand 2026-10-23 (Docs-Slim-Zyklus):** Hashes, Surefire-/Test-Zahlen, Messwerte und
-  Beleg-Tabellen sind aus allen drei Docs-Bäumen entfernt (Review: Hash-Grep 0 Treffer).
-  **Offen:** **Testnamen im Fließtext** (dieser Entscheidung folgend — überall) und Zeilen-Anker
-  (`File.java:24`, gleiche Drift-Klasse).
-- **Ablage:** ersatzlos — Evidenz lebt in **Commit-Messages** (je Inkrement 1–2 Zeilen, nur
-  tatsächlich gefahrene Gates) + memory-Tools (Paul 2026-10-22: `nachweise/`/`peon-plan/belege`
-  verworfen); git hat die Historie.
+Entschieden und für den Bestand umgesetzt (2026-10-23): Belege, Messungen und Vorfälle gehören nicht
+in Feature-Docs, Evidenz lebt in Commit-Messages und memory-Tools, ein `nachweise/`-Ordner ist
+verworfen. Volltext der Entscheidung: [resolved-points.md](resolved-points.md). Offen bleiben zwei
+Drift-Flanken:
+
+- ❓ **Testnamen und Zeilen-Anker im Fließtext:** seit der Entscheidung vom 19.10. fliegen sie bei
+  jeder Berührung, der Bestand ist nie nachgezählt worden. Gleiche Drift-Klasse wie Commit-Hashes —
+  sie brechen bei jedem Rename. Ein eigener Sweep war nie freigegeben.
 - ❓ **Linter-Guard gegen Drift (Review 2026-10-23):** Evidenz-Muster (Commit-Hashes,
   Test-Zahlen) als Linter-FindingType oder Gate-Grep über `docs/**`, damit der Bestand nicht
   wieder schleichend wächst. Positiv nachweisen: eine Testzahl in ein teilnehmendes Doc setzen

@@ -187,3 +187,27 @@ Begründung: die Koerzierung liefert gemessen eine Liste der Größe 1 mit dem r
 Nutzer sähe einen einzigen Knopf mit Klammern und Anführungszeichen statt einer Antwortauswahl. Eine
 sichtbare Fehlermeldung an das Modell ist weniger schädlich als eine still falsche Oberfläche.
 
+## Belege, Messungen und Vorfälle raus aus den Feature-Docs — entschieden (Paul 2026-10-19, Bestand 2026-10-23)
+
+Punkt: Sollen Belege (Commit-Hashes, Testzahlen, Messreihen, Vorfall-Erzählungen, Testnamen im
+Fließtext) in den Feature-Docs stehen, damit eine Abnahme nachvollziehbar bleibt?
+Entscheidung: nein. Ein Feature-Doc trägt fachliches SOLL und mit genau einem Statusmarker das IST;
+Evidenz lebt in Commit-Messages (je Inkrement ein, zwei Zeilen, nur tatsächlich gefahrene Gates) und
+in den memory-Tools. Ein `nachweise/`- oder `peon-plan/belege`-Ordner ist verworfen — historische
+Zahlen sind stale und irreführen. Der Anker ist die ID, nie der Testname.
+Begründung: Was doppelte Evidenz kosten würde, ist ein Doc, das nach einem Rename oder einem
+Re-Run still lügt. git hat die Historie, die Docs haben das SOLL. Offene Flanken stehen in
+[open-points.md](open-points.md) (Bestands-Sweep nach Testnamen und Zeilenankern, Linter-Guard).
+
+## Agent Memory im Eclipse-JSON-Editor statt eigenem Dialog — verworfen (Paul 2026-12-29)
+
+Punkt: Statt eines eigenen Dialogs den eingebauten Eclipse-JSON-Editor auf die guidelines setzen —
+View und Bearbeitung wären mit Bordmitteln erledigt, bei schöner Struktur (eine Memory pro Zeile).
+Entscheidung: verworfen. Pauls eigene Bedingung („ist ja nur ein file, wenn nicht: Idee vergessen")
+ist nicht erfüllt: Workspace Memory liegt als ein einziger Jackson-Wert in den
+Instance-Scope-Preferences (`PREF_KEY = workspaceGuidelineMemory`), nicht als Datei, die wir
+besitzen oder schön drucken könnten.
+Begründung: Ein Editieren dieser Datei umginge den Speicherpfad und die Nummern, die die Agenten im
+Memory-Block sehen. Über Bearbeiten im Dialog entscheiden die offenen Punkte in
+[open-points.md](open-points.md).
+
