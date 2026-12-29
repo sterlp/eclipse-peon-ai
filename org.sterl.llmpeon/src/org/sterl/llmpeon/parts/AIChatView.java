@@ -290,7 +290,8 @@ public class AIChatView implements EclipseAiMonitor {
 
     public void openAgentMemoryDialog() {
         if (parent == null || parent.isDisposed()) return;
-        AgentMemoryDialog.open(parent.getShell(), aiService.getWorkspaceMemoryTool().guidelines());
+        var memory = aiService.getWorkspaceMemoryTool();
+        AgentMemoryDialog.open(parent.getShell(), memory::guidelines, memory::forgetSlot);
     }
 
     private void ensureChatToolbar() {

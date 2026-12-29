@@ -9,29 +9,18 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Added
 
-- **Agent Memory im Chat** — ein Knopf in der Tab-Leiste des Chat-Views öffnet einen schreibgeschützten
-  Dialog über alle gespeicherten Richtlinien: Tabelle mit Slot, Erstellungsdatum und Text, ein
-  Filterfeld über alle drei Spalten, sortierbare Spalten und darunter, hinter einer ziehbaren Leiste,
-  der Text des markierten Eintrags. Die Slot-Nummer ist dieselbe, die auch die Agenten im Memory-Block
-  sehen — „Remove guideline #3" aus dem Dialog ist dieselbe Nummer wie im Chat. Blättern kostet keinen
-  Chat-Turn und keine Tokens; pflegen bleibt der Chat. Der Knopf sitzt zur Laufzeit in der
-  View-Werkzeugleiste und erscheint deshalb auch in bestehenden Workspaces sofort, ohne View neu zu
-  öffnen. Die Auswahl folgt der Guideline, nicht der Zeilenposition: Sortieren oder Filtern vor dem
-  ersten Klick verstellt nicht den Detailtext auf einen anderen Eintrag.
+- **Agent Memory im Chat** — ein Knopf in der Tab-Leiste zeigt alle gespeicherten Richtlinien: Slot,
+  Erstellungsdatum und Text, Filter über alle Spalten, sortierbare Spalten, Detail darunter —
+  dieselben Slot-Nummern wie im Chat, ohne Chat-Turn und ohne Tokens.
   ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md),
   [Nutzerdoku](homepage/src/peon-memory.md))
 
-- **Richtlinie aus dem Dialog vergessen** — ein Papierkorb-Knopf in der Knopfleiste des
-  Agent-Memory-Dialogs entfernt die markierte Richtlinie dauerhaft aus derselben Ablage, die auch
-  „Remove guideline #3" im Chat führt; der Dialog selbst schreibt keine Chat-Zeile. Danach liest die
-  Liste neu, Slot-Nummern, Filter und Sortierung bleiben erhalten. Ohne Auswahl ist der Knopf
-  deaktiviert; eine Rückfrage und ein Rückgängig gibt
-  es bewusst nicht ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md)).
+- **Vergessen im Dialog** — der Papierkorb entfernt die markierte Richtlinie in einem Klick, ohne
+  Rückfrage und ohne Rückgängig; Slots, Filter und Sortierung ziehen nach.
 
 ### Fixed
 
-- Schließen des Agent-Memory-Dialogs wirft keinen Nullpointer mehr: das Caret wird vom Textfeld
-  gelöst, bevor sein Bild freigegeben wird.
+- Schließen des Agent-Memory-Dialogs wirft keinen Nullpointer mehr.
 
 
 ## [2.20.7] - 28.12.2026

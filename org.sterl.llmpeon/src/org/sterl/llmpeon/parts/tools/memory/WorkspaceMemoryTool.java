@@ -10,6 +10,7 @@ import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.jspecify.annotations.Nullable;
 import org.osgi.service.prefs.BackingStoreException;
 import org.sterl.llmpeon.agent.model.ContextInput;
 import org.sterl.llmpeon.agent.model.TaggedInput;
@@ -73,15 +74,9 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
 
         ArgsUtil.requireNonNull(index, "index");
 
-        int listIndex = index - 1;
-        synchronized (this) {
-            if (listIndex < 0 || listIndex >= entries.size())
-                return;
-            var forgot = entries.remove(listIndex);
-            if (forgot != null) {
-                onTool("Forgot: " + forgot.text());
-                save();
-            }
+        var forgot = removeAt(index - 1);
+        if (forgot != null) {
+            onTool("Forgot: " + forgot.text());
         }
     }
 
@@ -116,12 +111,38 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     }
 
     // ---------------------------------------------------------------------
-    // Read-only access for the UI (Agent Memory button)
+    // Read and forget for the UI (Agent Memory button)
     // ---------------------------------------------------------------------
 
-    /** Snapshot of the stored guidelines — the same numbered list the agents see in the Memory block. */
+    /**
+     * Snapshot of the stored guidelines — the same numbered list the agents see in the Memory block.
+     * The Agent Memory dialog reads through this and writes through {@link #forgetSlot(int)}: the
+     * store stays the only owner of the guidelines (ADR-0086,
+     * docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md).
+     */
     public List<WorkspaceGuideline> guidelines() {
         return List.copyOf(entries);
+    }
+
+    /**
+     * Forget the guideline at the 1-based slot the dialog shows. Writes no chat line on purpose: a
+     * monitor belongs to the round that last set it and a dialog has none (ADR-0086,
+     * docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md). An out-of-range
+     * slot removes nothing — another dialog or a chat-side change may have shifted the numbering.
+     */
+    public void forgetSlot(int slot) {
+        removeAt(slot - 1);
+    }
+
+    /** The one place a guideline leaves the store by slot; answers null if the slot was not there. */
+    private @Nullable WorkspaceGuideline removeAt(int listIndex) {
+        synchronized (this) {
+            if (listIndex < 0 || listIndex >= entries.size())
+                return null;
+            var removed = entries.remove(listIndex);
+            save();
+            return removed;
+        }
     }
 
     // ---------------------------------------------------------------------

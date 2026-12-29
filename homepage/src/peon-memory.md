@@ -29,7 +29,7 @@ You can also ask the AI directly to manage stored guidelines:
 - **Edit**: "Change guideline #2 to ..." 
 - **Reset**: "Clear all memory" (requires explicit confirmation)
 
-Alternatively, click the **Agent Memory button** in the chat view's tab bar to browse all stored guidelines in a read-only dialog.
+Alternatively, click the **Agent Memory button** in the chat view's tab bar to browse all stored guidelines and forget the selected one — the trash button does it in one click, without asking and without an undo. Adding and editing guidelines stays in the chat.
 
 ### How it works
 
@@ -48,4 +48,4 @@ The **Clear** button deletes only the active agent's chat history and queued mes
 
 Guidelines are injected as a `Memory:` block at the start of every conversation. The AI sees them before processing your request and follows them whenever they apply.
 
-Storage is workspace-scoped — each Eclipse workspace maintains its own independent set of guidelines. A maximum of 500 entries is supported; when full, the oldest guideline is automatically removed.
+Storage is workspace-scoped — each Eclipse workspace maintains its own independent set of guidelines. A maximum of 200 entries is supported; when full, the oldest guideline is automatically removed.

@@ -10,12 +10,21 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   Monitor des Tool-Rounds, der ihn zuletzt gesetzt hat — ein Dialog hat keinen Round und würde die
   Zeile in einen fremden oder längst beendeten Turn schreiben. Anders entschieden hieße: ein eigener
   View-seitiger Emit-Pfad mit eigener Regel.
-- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): gemessen — im Vollauf läuft
-  der `asyncExec` aus `AgentMemoryDialog.focusTableInitially` nie, 520 `readAndDispatch()`-Pässe
-  melden alle „events", SWT-cocoa ruft `runAsyncMessages` nur in einem eventlosen Pass, und
-  `shell.forceActive()` behebt den Async-Hunger nicht. Fokus beim Öffnen funktioniert nach Pauls
-  Smoke-Test, die Assertion ist also nicht bedienbar statt falsch: sie raus, der `asyncExec` bleibt
+- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): die Assertion pumpt maximal
+  500 `readAndDispatch()`-Pässe; gemessen im seriellen Vollauf braucht cocoa ~1.900 Pässe, bis der
+  `asyncExec` aus `AgentMemoryDialog.focusTableInitially` bedient wird (`pumped=1896`,
+  `asyncProbeRan=1`, `activeShell=Shell` — ein früher gemeldeter „key window"-Blocker stammte aus
+  zwei parallelen PDE-Läufen). `display.getFocusControl()` bleibt damit ein unzuverlässiger Zeuge,
+  Fokus beim Öffnen gilt nach Pauls Smoke-Test: Assertion raus, `asyncExec` bleibt
   ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md)).
+- ⏳ **Nutzerdoku-Obergrenze 200 plus Überlauf-Satz** (Jon 29.12.): `homepage/src/peon-memory.md`
+  nannte 500, die Ablage grenzt bei 200 (`WorkspaceMemoryTool.MAX_ENTRIES`); der Satz „when full, the
+  oldest guideline is automatically removed" bleibt stehen, weil er das gebaute Verhalten beschreibt —
+  die Abweichung von R-MEM-1 (ablehnen statt still entfernen) ist O-MEM-1, nicht die Doku.
+- ⏳ **Speicherfehler beim Vergessen** (Jon 29.12., neue Zeile in R-AMD-1): fehlgeschlagener Write
+  vergisst nichts, Liste bleibt, Dialog bleibt offen, ein Log-Eintrag — begründet über R-AMD-2
+  (kein Unhandled-Event-Loop-Exception). Eigentlich naheliegend; falls du eine Rückmeldung im Dialog
+  willst (statt nur Log), kommt sie als neue Regel dazu.
 - 🔒 **Dialog durch den Eclipse-JSON-Editor ersetzen** — verworfen, siehe
   [resolved-points.md](resolved-points.md): Workspace Memory ist keine Datei, die wir besitzen.
 

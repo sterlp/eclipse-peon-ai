@@ -2,16 +2,20 @@ package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.custom.StyledText;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
@@ -34,11 +38,13 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             new WorkspaceGuideline("x".repeat(150), "2026-01-03");
     private static final WorkspaceGuideline MULTILINE =
             new WorkspaceGuideline("line1\r\nline2\nline3", "2026-01-04");
+    /** The trash button's tooltip — the tests find the button by it, never by a child index. */
+    private static final String FORGET_TOOLTIP = "Forget this guideline";
 
     @Test
     public void content_showsSlotDateAndTextColumns() {
         // WHEN the content is built on a parent
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), List.of(FIRST)));
+        var content = content(List.of(FIRST));
 
         // THEN the table shows a header row with the zero-width spacer and the three real
         // columns with their widths — the spacer keeps the slot column off index 0, which
@@ -64,7 +70,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         for (int i = 0; i < 60; i++) {
             many.add(new WorkspaceGuideline("rule " + i, "2026-01-01"));
         }
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), many));
+        var content = content(many);
         var table = table(content);
         var columns = ui(() -> table.getColumns());
 
@@ -115,7 +121,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var guidelines = List.of(FIRST, SECOND, LONG, MULTILINE);
 
         // WHEN the content is built on a parent
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), guidelines));
+        var content = content(guidelines);
 
         // THEN every row shows its 1-based slot, the creation date and the full text
         var items = ui(() -> table(content).getItems());
@@ -138,11 +144,11 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     @Test
     public void content_splitsTableAndDetailByDraggableSash() {
         // WHEN the content is built on a parent
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), List.of(FIRST)));
+        var content = content(List.of(FIRST));
 
         // THEN the single child is a vertical SashForm (horizontal draggable divider,
         // table on top / detail below — like the divider between Eclipse views stacked vertically)
-        var children = ui(() -> content.getChildren());
+        var children = ui(() -> content.composite().getChildren());
         assertEquals(1, children.length);
         var sash = ui(() -> (SashForm) children[0]);
         assertEquals(SWT.VERTICAL, ui(() -> sash.getOrientation()).intValue());
@@ -165,7 +171,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     @Test
     public void selection_updatesDetailWithPlainText() {
         // GIVEN a content with a short and a long guideline
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), List.of(FIRST, LONG)));
+        var content = content(List.of(FIRST, LONG));
         var table = table(content);
         var detail = detail(content);
 
@@ -173,11 +179,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         assertEquals(FIRST.text(), ui(detail::getText));
 
         // WHEN row 2 is selected
-        ui(() -> {
-            table.setSelection(1);
-            table.notifyListeners(SWT.Selection, new Event());
-            return null;
-        });
+        selectRow(table, 1);
 
         // THEN the detail shows the plain text of the long entry — the full text, untruncated
         assertEquals(LONG.text(), ui(detail::getText));
@@ -185,41 +187,20 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     }
 
     /**
-     * The dialog must open with the focus on the table, not the filter field — otherwise the
-     * "type filter text" prompt vanishes the moment the dialog appears. Pins the seam the
-     * dialog's createDialogArea wires in (one visible line): open shell + content + the focus
-     * call, pump the event loop the way Window.open does, and the table holds the focus — with
-     * the first row selected and its text in the detail.
+     * The content opens with the first row preselected and its text in the detail. The focus is
+     * deliberately not asserted here: SWT focus is not observable in the PDE harness (ADR-0080) and
+     * on cocoa the queued focus request is only served while the event loop is idle — focus on open
+     * is accepted by user smoke (org.sterl.llmpeon/docs/agent-memory-dialog.md). The production
+     * path {@code focusTableInitially} stays as it is.
      */
     @Test
-    public void dialogArea_opensWithFocusOnTheTableNotTheFilter() {
-        ui(() -> {
-            shell.open();
-            var content = AgentMemoryDialog.createContent(shell, List.of(FIRST));
-            var table = table(content);
-            var detail = detail(content);
+    public void content_opensWithTheFirstRowSelectedAndItsTextInTheDetail() {
+        var content = content(List.of(FIRST));
 
-            AgentMemoryDialog.focusTableInitially(content);
-
-            // Window.open() runs its readAndDispatch loop after shell.open() — the asyncExec
-            // queued by the focus call lands there, after GTK's initial focus assignment
-            for (int i = 0; i < 500 && !table.isFocusControl(); i++) {
-                if (!display.readAndDispatch()) {
-                    break;
-                }
-            }
-            // drain a few more events so a late GTK focus steal-back cannot hide
-            for (int i = 0; i < 20 && display.readAndDispatch(); i++) {
-                // keep draining
-            }
-            assertSame("the table must hold the initial focus, not the filter field",
-                    table, display.getFocusControl());
-            assertEquals("the first row must be selected on open",
-                    0, ui(table::getSelectionIndex).intValue());
-            assertEquals("the detail must show the first guideline's text on open",
-                    FIRST.text(), ui(detail::getText));
-            return null;
-        });
+        assertEquals("the first row must be selected on open",
+                0, ui(() -> table(content).getSelectionIndex()).intValue());
+        assertEquals("the detail must show the first guideline's text on open",
+                FIRST.text(), ui(() -> detail(content).getText()));
     }
 
     /**
@@ -233,8 +214,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var charlie = new WorkspaceGuideline("charlie", "2026-01-01"); // slot 1
         var alpha = new WorkspaceGuideline("alpha", "2026-01-03");     // slot 2
         var bravo = new WorkspaceGuideline("bravo", "2026-01-02");     // slot 3
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(charlie, alpha, bravo)));
+        var content = content(List.of(charlie, alpha, bravo));
         var table = table(content);
         var detail = detail(content);
 
@@ -265,8 +245,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var charlie = new WorkspaceGuideline("charlie", "2026-01-01"); // slot 1
         var alpha = new WorkspaceGuideline("alpha", "2026-01-03");     // slot 2
         var bravo = new WorkspaceGuideline("bravo", "2026-01-02");     // slot 3
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(charlie, alpha, bravo)));
+        var content = content(List.of(charlie, alpha, bravo));
         var table = table(content);
         var detail = detail(content);
         assertEquals(charlie.text(), ui(detail::getText));
@@ -292,7 +271,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     @Test
     public void emptyMemory_showsNoMemoryStored() {
         // WHEN the content is built without guidelines
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE), List.of()));
+        var content = content(List.of());
 
         // THEN the table stays empty and the detail area says "no memory stored"
         assertEquals(0, ui(() -> table(content).getItemCount()).intValue());
@@ -306,8 +285,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var zebra = new WorkspaceGuideline("zebra stripes", "1991-05-11"); // slot 1
         var apple = new WorkspaceGuideline("apple pie", "1993-07-04");     // slot 2
         var mango = new WorkspaceGuideline("mango tart", "1994-06-03");    // slot 3
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(zebra, apple, mango)));
+        var content = content(List.of(zebra, apple, mango));
         var table = table(content);
         var filter = filter(content);
 
@@ -347,8 +325,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var zebra = new WorkspaceGuideline("zebra stripes", "2026-01-01"); // slot 1
         var apple = new WorkspaceGuideline("apple pie", "2026-01-02");     // slot 2
         var mango = new WorkspaceGuideline("mango tart", "2026-01-03");    // slot 3
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(zebra, apple, mango)));
+        var content = content(List.of(zebra, apple, mango));
         var table = table(content);
         var columns = ui(() -> table.getColumns());
         var filter = filter(content);
@@ -369,15 +346,10 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
     @Test
     public void filterField_selectedRowFilteredAway_detailClearsAndReturnsWhenVisibleAgain() {
         // GIVEN two guidelines and row 2 selected
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(FIRST, SECOND)));
+        var content = content(List.of(FIRST, SECOND));
         var table = table(content);
         var detail = detail(content);
-        ui(() -> {
-            table.setSelection(1);
-            table.notifyListeners(SWT.Selection, new Event());
-            return null;
-        });
+        selectRow(table, 1);
         assertEquals(SECOND.text(), ui(detail::getText));
 
         // WHEN a filter hides the selected row, the table deselects and the detail clears
@@ -401,8 +373,7 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         var charlie = new WorkspaceGuideline("charlie", "2026-01-01"); // slot 1
         var alpha = new WorkspaceGuideline("alpha", "2026-01-03");     // slot 2
         var bravo = new WorkspaceGuideline("bravo", "2026-01-02");     // slot 3
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(charlie, alpha, bravo)));
+        var content = content(List.of(charlie, alpha, bravo));
         var table = table(content);
         var columns = ui(() -> table.getColumns());
 
@@ -452,19 +423,14 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
 
         // THEN the detail follows the SELECTED row's guideline, not a row position:
         // after the slot sort, row 2 is bravo (slot 3)
-        ui(() -> {
-            table.setSelection(2);
-            table.notifyListeners(SWT.Selection, new Event());
-            return null;
-        });
+        selectRow(table, 2);
         assertEquals(bravo.text(), ui(() -> detail(content).getText()));
     }
 
     @Test
     public void firstClickOnTheSlotHeader_reversesTheDefaultOrder() {
         // GIVEN the default order, marked as slot ascending
-        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
-                List.of(FIRST, SECOND)));
+        var content = content(List.of(FIRST, SECOND));
         var table = table(content);
         var columns = ui(() -> table.getColumns());
 
@@ -474,6 +440,46 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
         // THEN the order and the marker reverse
         assertEquals(List.of("2", "1"), columnTexts(table, 1));
         assertEquals(SWT.DOWN, ui(table::getSortDirection).intValue());
+    }
+
+    /**
+     * The detail hands its caret a transparent image to hide the blink. The cocoa caret paints
+     * through that image's handle, so the image has to be handed over before it is freed — freeing
+     * it while the caret still points at it ends in an "Unhandled event loop exception" on close
+     * (R-AMD-2, org.sterl.llmpeon/docs/agent-memory-dialog.md). Needs no OS focus.
+     */
+    // UC-AMD-2
+    @Test
+    public void detailDispose_caretNeverHoldsAFreedImage() {
+        // GIVEN a detail showing one guideline, its caret holding the dialog's image
+        var content = content(List.of(FIRST));
+        var detail = detail(content);
+        var caret = ui(detail::getCaret);
+        var image = ui(caret::getImage);
+        assertTrue("the caret must hold a live image before the detail goes away — without it "
+                + "nothing below is observable", image != null && !image.isDisposed());
+
+        // WHEN the detail is released, watching the moment the caret itself is released
+        var probeRan = new boolean[1];
+        var pointsAtAFreedImage = new boolean[1];
+        ui(() -> {
+            caret.addDisposeListener(e -> {
+                probeRan[0] = true;
+                var held = caret.getImage();
+                pointsAtAFreedImage[0] = held != null && held.isDisposed();
+            });
+            detail.dispose();
+            return null;
+        });
+
+        // THEN the caret gives up the image before it is freed, and the image is freed with the
+        // detail (the dialog is its only owner)
+        assertTrue("the probe must observe the caret's release, otherwise nothing was measured",
+                probeRan[0]);
+        assertFalse("the caret must not be released while it still points at a freed image",
+                pointsAtAFreedImage[0]);
+        assertTrue("the dialog owns the caret image and must free it with the detail",
+                image.isDisposed());
     }
 
     private void clickHeader(TableColumn column) {
@@ -497,23 +503,443 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
                 .map(item -> item.getText(column)).toList());
     }
 
-    private Table table(Composite content) {
+    private Table table(AgentMemoryDialog.Content content) {
         return ui(() -> (Table) topPane(content).getChildren()[1]);
     }
 
-    private Text filter(Composite content) {
+    private Text filter(AgentMemoryDialog.Content content) {
         return ui(() -> (Text) topPane(content).getChildren()[0]);
     }
 
-    private Composite topPane(Composite content) {
+    private Composite topPane(AgentMemoryDialog.Content content) {
         return ui(() -> (Composite) sash(content).getChildren()[0]);
     }
 
-    private StyledText detail(Composite content) {
+    private StyledText detail(AgentMemoryDialog.Content content) {
         return ui(() -> (StyledText) sash(content).getChildren()[1]);
     }
 
-    private SashForm sash(Composite content) {
-        return ui(() -> (SashForm) content.getChildren()[0]);
+    private SashForm sash(AgentMemoryDialog.Content content) {
+        return ui(() -> (SashForm) content.composite().getChildren()[0]);
+    }
+
+    private void selectRow(Table table, int row) {
+        ui(() -> {
+            table.setSelection(row);
+            table.notifyListeners(SWT.Selection, new Event());
+            return null;
+        });
+    }
+
+    /**
+     * A widget somewhere below {@code parent}, found by a property instead of a child index: a
+     * foreign control must never shift our assertions by being added.
+     */
+    private static <T extends Control> T findControl(Composite parent, Class<T> type,
+            java.util.function.Predicate<T> matches) {
+        for (var child : parent.getChildren()) {
+            if (type.isInstance(child) && matches.test(type.cast(child))) {
+                return type.cast(child);
+            }
+            if (child instanceof Composite composite) {
+                var found = findControl(composite, type, matches);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The dialog's own widgets, reached through its shell — the dialog exposes no getters for them. */
+    private static Table tableOfShell(Composite dialogShell) {
+        return findControl(dialogShell, Table.class, table -> true);
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_removesTheSlotAndRenumbersTheRowsAndShowsTheNeighbour() {
+        // GIVEN alpha, bravo, charlie with the row "bravo" selected
+        var alpha = new WorkspaceGuideline("alpha", "2026-01-01");
+        var bravo = new WorkspaceGuideline("bravo", "2026-01-02");
+        var charlie = new WorkspaceGuideline("charlie", "2026-01-03");
+        var store = new FakeStore(List.of(alpha, bravo, charlie));
+        var content = content(store);
+        selectRow(table(content), 1);
+        assertEquals("the selection must point at bravo's slot",
+                2, ui(content::selectedSlot).intValue());
+
+        // WHEN bravo is forgotten
+        forget(content);
+
+        // THEN the store holds alpha and charlie — slots are positional, everything below shifts up
+        assertEquals(List.of(alpha, charlie), store.read());
+        // THEN the table shows two rows, renumbered from the re-read store
+        assertEquals(List.of("1", "2"), columnTexts(table(content), 1));
+        assertEquals(List.of("alpha", "charlie"), columnTexts(table(content), 3));
+        // THEN the guideline that now sits at the deleted position is selected and shown
+        assertEquals(1, ui(() -> table(content).getSelectionIndex()).intValue());
+        assertSame(charlie, ui(() -> table(content).getItem(1).getData()));
+        assertEquals(charlie.text(), ui(() -> detail(content).getText()));
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_onTheLastRow_selectsTheNewLastRow() {
+        // GIVEN three guidelines with the last row selected
+        var third = new WorkspaceGuideline("third", "2026-01-03");
+        var store = new FakeStore(List.of(FIRST, SECOND, third));
+        var content = content(store);
+        selectRow(table(content), 2);
+
+        // WHEN the last guideline is forgotten
+        forget(content);
+
+        // THEN the new last row is selected — the user never stands on a row that is not there
+        assertEquals(List.of(FIRST.text(), SECOND.text()), columnTexts(table(content), 3));
+        assertEquals(1, ui(() -> table(content).getSelectionIndex()).intValue());
+        assertEquals(SECOND.text(), ui(() -> detail(content).getText()));
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_onTheOnlyGuideline_showsNoMemoryStored() {
+        // GIVEN a single guideline, preselected on open
+        var store = new FakeStore(List.of(FIRST));
+        var content = content(store);
+        assertEquals(1, ui(content::selectedSlot).intValue());
+
+        // WHEN it is forgotten
+        forget(content);
+
+        // THEN store, table and detail agree on the empty state
+        assertEquals(List.of(), store.read());
+        assertEquals(0, ui(() -> table(content).getItemCount()).intValue());
+        assertEquals("no memory stored", ui(() -> detail(content).getText()));
+        // THEN nothing points at a slot any more
+        assertEquals(-1, ui(content::selectedSlot).intValue());
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_keepsFilterAndSortOrder() {
+        // GIVEN an active filter and a text sort (apple, mango, zebra) with mango selected. The
+        // fixture dates avoid "a" and digits of the slot order, so only the text can match here.
+        var zebra = new WorkspaceGuideline("zebra stripes", "1991-05-11"); // slot 1
+        var apple = new WorkspaceGuideline("apple pie", "1993-07-04");     // slot 2
+        var mango = new WorkspaceGuideline("mango tart", "1994-06-03");    // slot 3
+        var store = new FakeStore(List.of(zebra, apple, mango));
+        var content = content(store);
+        typeFilter(filter(content), "a");
+        clickHeader(ui(() -> table(content).getColumns())[3]);
+        selectRow(table(content), 1);
+        assertEquals("the fixture must sort by text with mango (slot 3) in the middle row",
+                3, ui(content::selectedSlot).intValue());
+
+        // WHEN mango is forgotten
+        forget(content);
+
+        // THEN filter and sort order survived, and the slots are the re-read store's: apple is
+        // slot 2 and zebra slot 1, in the text-sorted row order — never the row number
+        assertEquals("a", ui(() -> filter(content).getText()));
+        assertEquals(List.of("apple pie", "zebra stripes"), columnTexts(table(content), 3));
+        assertEquals(List.of("2", "1"), columnTexts(table(content), 1));
+        assertSame("the sort marker must stay on the text column",
+                ui(() -> table(content).getColumns())[3], ui(() -> table(content).getSortColumn()));
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_reReadsTheStoreInsteadOfACopy() {
+        // GIVEN a guideline stored on the side, after the dialog was built
+        var third = new WorkspaceGuideline("third", "2026-01-03");
+        var store = new FakeStore(List.of(FIRST, SECOND));
+        var content = content(store);
+        ui(() -> {
+            store.add(third);
+            return null;
+        });
+
+        // WHEN the selected guideline is forgotten
+        forget(content);
+
+        // THEN the table shows what the store holds now — including the entry the dialog never had
+        assertEquals(List.of(SECOND.text(), third.text()), columnTexts(table(content), 3));
+        assertEquals(List.of("1", "2"), columnTexts(table(content), 1));
+    }
+
+    // UC-AMD-1
+    @Test
+    public void selectedSlot_isMinusOneWithoutSelection() {
+        // GIVEN an empty store — nothing can be pointed at
+        var content = content(List.of());
+
+        assertEquals(-1, ui(content::selectedSlot).intValue());
+    }
+
+    // UC-AMD-1
+    @Test
+    public void trashButton_forgetsTheSelectedGuidelineInOneClick() {
+        // GIVEN an opened dialog over alpha, bravo with bravo selected. create() without open():
+        // the full dialog incl. its button bar, but no modal loop the harness could wait on.
+        var alpha = new WorkspaceGuideline("alpha", "2026-01-01");
+        var bravo = new WorkspaceGuideline("bravo", "2026-01-02");
+        var store = new FakeStore(List.of(alpha, bravo));
+        var dialog = new AgentMemoryDialog(shell, store::read, store::forget);
+        dialog.setBlockOnOpen(false);
+        try {
+            var dialogShell = ui(() -> {
+                shell.open();
+                dialog.create();
+                return dialog.getShell();
+            });
+            var forgetButton = ui(() -> findControl(dialogShell, Button.class,
+                    button -> FORGET_TOOLTIP.equals(button.getToolTipText())));
+            var table = ui(() -> tableOfShell(dialogShell));
+            assertNotNull("the button bar must carry the trash button", forgetButton);
+            assertNotNull("the dialog must show its table", table);
+            selectRow(table, 1);
+            assertTrue("a selection must enable the trash button", ui(forgetButton::getEnabled));
+
+            // WHEN the trash is clicked
+            ui(() -> {
+                forgetButton.notifyListeners(SWT.Selection, new Event());
+                return null;
+            });
+
+            // THEN the guideline is gone from the store and from the table — one click, no asking
+            assertEquals(List.of(alpha), store.read());
+            assertEquals(List.of("alpha"), columnTexts(table, 3));
+            // THEN the dialog is still open and OK is untouched (found by its label — Dialog's
+            // getButton(int) is protected)
+            assertFalse("forgetting must not close the dialog", ui(dialogShell::isDisposed));
+            var ok = ui(() -> findControl(dialogShell, Button.class,
+                    button -> IDialogConstants.OK_LABEL.equals(button.getText())));
+            assertNotNull("OK must still be there with its label", ok);
+        } finally {
+            close(dialog);
+        }
+    }
+
+    // UC-AMD-1
+    @Test
+    public void forgetButton_disabledWithoutSelection() {
+        // GIVEN an opened dialog over an empty store — nothing is selected
+        var dialog = new AgentMemoryDialog(shell, () -> List.of(), slot -> { });
+        dialog.setBlockOnOpen(false);
+        try {
+            var dialogShell = ui(() -> {
+                shell.open();
+                dialog.create();
+                return dialog.getShell();
+            });
+            var forgetButton = ui(() -> findControl(dialogShell, Button.class,
+                    button -> FORGET_TOOLTIP.equals(button.getToolTipText())));
+            assertNotNull("the button bar must carry the trash button", forgetButton);
+
+            // THEN it is dull: nothing can be forgotten that nothing points at
+            assertFalse("without a selection the trash button must be disabled",
+                    ui(forgetButton::getEnabled));
+        } finally {
+            close(dialog);
+        }
+    }
+
+    /**
+     * The button bar listens to the content's selection changes (R-AMD-1: no selection means a
+     * disabled button), so the enablement must follow the last guideline being forgotten.
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetButton_disabledAfterTheOnlyGuidelineIsForgotten() {
+        // GIVEN an opened dialog over one guideline: sharp, since its row is preselected
+        var store = new FakeStore(List.of(FIRST));
+        var dialog = new AgentMemoryDialog(shell, store::read, store::forget);
+        dialog.setBlockOnOpen(false);
+        try {
+            var dialogShell = ui(() -> {
+                shell.open();
+                dialog.create();
+                return dialog.getShell();
+            });
+            var forgetButton = ui(() -> findControl(dialogShell, Button.class,
+                    button -> FORGET_TOOLTIP.equals(button.getToolTipText())));
+            var detail = ui(() -> findControl(dialogShell, StyledText.class, styled -> true));
+            assertNotNull("the button bar must carry the trash button", forgetButton);
+            assertNotNull("the dialog must show its detail pane", detail);
+            assertTrue("the preselected row makes the button sharp", ui(forgetButton::getEnabled));
+
+            // WHEN that only guideline is forgotten through the button
+            ui(() -> {
+                forgetButton.notifyListeners(SWT.Selection, new Event());
+                return null;
+            });
+
+            // THEN the empty state shows and the button is dull — the end state R-AMD-1 names
+            assertEquals(List.of(), store.read());
+            assertEquals("no memory stored", ui(detail::getText));
+            assertFalse("after the last guideline nothing is left to forget",
+                    ui(forgetButton::getEnabled));
+        } finally {
+            close(dialog);
+        }
+    }
+
+    /**
+     * The other direction of the same wiring: a selection the filter hides dulls the button, and a
+     * row that becomes visible and selected makes it sharp again.
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetButton_followsSelectionThroughTheFilter() {
+        // GIVEN an opened dialog whose filter hides every row
+        var store = new FakeStore(List.of(FIRST, SECOND));
+        var dialog = new AgentMemoryDialog(shell, store::read, store::forget);
+        dialog.setBlockOnOpen(false);
+        try {
+            var dialogShell = ui(() -> {
+                shell.open();
+                dialog.create();
+                return dialog.getShell();
+            });
+            var forgetButton = ui(() -> findControl(dialogShell, Button.class,
+                    button -> FORGET_TOOLTIP.equals(button.getToolTipText())));
+            // the dialog's only Text is the filter field — the detail pane is a StyledText
+            var filterField = ui(() -> findControl(dialogShell, Text.class, text -> true));
+            var table = ui(() -> tableOfShell(dialogShell));
+            assertNotNull("the button bar must carry the trash button", forgetButton);
+            assertNotNull("the dialog must show its filter field", filterField);
+            assertNotNull("the dialog must show its table", table);
+
+            ui(() -> {
+                filterField.setText("nothing matches");
+                return null;
+            });
+            assertEquals(0, ui(table::getItemCount).intValue());
+            assertFalse("a selection the filter hides cannot be pointed at",
+                    ui(forgetButton::getEnabled));
+
+            // WHEN the filter is cleared, so a row is visible and selected again
+            ui(() -> {
+                filterField.setText("");
+                return null;
+            });
+
+            // THEN
+            assertEquals(2, ui(table::getItemCount).intValue());
+            assertEquals(0, ui(table::getSelectionIndex).intValue());
+            assertTrue("a selection makes the button sharp again", ui(forgetButton::getEnabled));
+        } finally {
+            close(dialog);
+        }
+    }
+
+
+    /**
+     * Forgetting the only visible row of an active filter leaves the list empty while the store is
+     * not — the detail must not keep showing the text of the guideline that is gone
+     * (org.sterl.llmpeon/docs/agent-memory-dialog.md, "if filtered away, the detail pane clears").
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_whenTheFilterLeavesNothingVisible_detailClears() {
+        // GIVEN three guidelines and a filter that leaves exactly one visible, that one selected
+        var zebra = new WorkspaceGuideline("zebra stripes", "1991-05-11"); // slot 1
+        var apple = new WorkspaceGuideline("apple pie", "1993-07-04");     // slot 2
+        var mango = new WorkspaceGuideline("mango tart", "1994-06-03");    // slot 3
+        var store = new FakeStore(List.of(zebra, apple, mango));
+        var content = content(store);
+        typeFilter(filter(content), "mango");
+        selectRow(table(content), 0);
+        assertEquals("mango tart", ui(() -> detail(content).getText()));
+
+        // WHEN that visible guideline is forgotten
+        forget(content);
+
+        // THEN the table is empty, nothing points at a slot
+        assertEquals(List.of(zebra, apple), store.read());
+        assertEquals(0, ui(() -> table(content).getItemCount()).intValue());
+        assertEquals(-1, ui(content::selectedSlot).intValue());
+        // THEN the detail is empty — no text of the forgotten guideline may stay on screen
+        assertEquals("", ui(() -> detail(content).getText()));
+    }
+
+    /**
+     * A refused storage write forgets nothing and never leaves the dialog: the failure stays out of
+     * the event loop, the list keeps showing what it showed
+     * (org.sterl.llmpeon/docs/agent-memory-dialog.md, R-AMD-1).
+     */
+    // UC-AMD-1
+    @Test
+    public void forgetSelected_whenTheStoreFailsKeepsTheListAndThrowsNothing() {
+        // GIVEN two guidelines and a forget operation that fails (refused preferences flush)
+        var store = new FakeStore(List.of(FIRST, SECOND));
+        var content = ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
+                store::read, slot -> {
+                    throw new RuntimeException("preferences flush refused");
+                }));
+        selectRow(table(content), 0);
+
+        // WHEN the selected guideline is forgotten — nothing may be thrown at the caller
+        forget(content);
+
+        // THEN nothing was forgotten: the store and every visible row stand
+        assertEquals(List.of(FIRST, SECOND), store.read());
+        assertEquals(List.of(FIRST.text(), SECOND.text()), columnTexts(table(content), 3));
+        assertEquals(1, ui(content::selectedSlot).intValue());
+    }
+
+
+    private void forget(AgentMemoryDialog.Content content) {
+        ui(() -> {
+            content.forgetSelected();
+            return null;
+        });
+    }
+
+    private void close(AgentMemoryDialog dialog) {
+        ui(() -> {
+            var shell = dialog.getShell();
+            if (shell != null && !shell.isDisposed()) {
+                dialog.close();
+            }
+            return null;
+        });
+    }
+
+    /**
+     * The two operations the dialog is handed, on a plain list with the store's contract: 1-based
+     * slots, out-of-range forgets remove nothing.
+     */
+    private static final class FakeStore {
+
+        private final List<WorkspaceGuideline> slots = new ArrayList<>();
+
+        FakeStore(List<WorkspaceGuideline> guidelines) {
+            slots.addAll(guidelines);
+        }
+
+        List<WorkspaceGuideline> read() {
+            return List.copyOf(slots);
+        }
+
+        void add(WorkspaceGuideline guideline) {
+            slots.add(guideline);
+        }
+
+        void forget(int slot) {
+            if (slot >= 1 && slot <= slots.size()) {
+                slots.remove(slot - 1);
+            }
+        }
+    }
+
+    private AgentMemoryDialog.Content content(List<WorkspaceGuideline> guidelines) {
+        return content(new FakeStore(guidelines));
+    }
+
+    private AgentMemoryDialog.Content content(FakeStore store) {
+        return ui(() -> AgentMemoryDialog.createContent(new Composite(shell, SWT.NONE),
+                store::read, store::forget));
     }
 }

@@ -69,14 +69,18 @@ The rule covers as well:
 - Swapping the storage behind the dialog — O-MEM-1 moving the plugin onto the core memory store
   ([memory-tool.md](../org.sterl.llmpeon.core/docs/memory-tool.md)) — changes neither this rule nor
   the slot numbering; the dialog is not touched by it.
+- A storage write that fails forgets nothing: the list keeps showing what it showed, the dialog stays
+  open, and the failure is logged once — it never leaves the UI as an unhandled event-loop exception.
 
 ### R-AMD-2 — Closing the dialog logs no unhandled loop exception 🚧
 
 The detail pane hides its caret with a transparent 1×1 image. That image must never outlive the
-caret that holds it: on dispose the caret is taken away from the detail first, then the image is
-disposed. Reversing the order makes cocoa paint into a freed image and the workbench reports
-"Unhandled event loop exception — `NSImage.size()` because `this.image.handle` is null" (found in
-Paul's workspace log 2026-12-29, `Caret.drawCaret` from `StyledText.handleDispose`).
+caret's hold on it: on dispose the caret gives up its image first, and only then is the image
+disposed. Detaching the caret from the field does not do it — the crash is the image the caret widget
+still points at, and SWT detaches the caret itself. Reversing the order makes cocoa paint into a
+freed image and the workbench reports "Unhandled event loop exception — `NSImage.size()` because
+`this.image.handle` is null" (found in Paul's workspace log 2026-12-29, `Caret.drawCaret` from
+`StyledText.handleDispose`).
 
 #### UC-AMD-2: Disposing the detail area while the caret holds the image
 

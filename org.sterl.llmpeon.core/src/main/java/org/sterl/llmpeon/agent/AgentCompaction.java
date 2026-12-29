@@ -20,6 +20,7 @@ import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.shared.CallStats;
 import org.sterl.llmpeon.shared.ChatMessageUtil;
+import org.sterl.llmpeon.shared.StringUtil;
 
 final class AgentCompaction {
     private final ThreadSafeMemory memory;
@@ -107,15 +108,15 @@ final class AgentCompaction {
     }
 
     private CompactResult doCompact(AiMonitor monitor, @Nullable String handover) {
-        var text = handover == null ? "" : handover.strip();
+        var text = StringUtil.trimToEmpty(handover);
         boolean useHandover = text.length() >= CompactConstants.HANDOVER_MIN_CHARS;
         if (!useHandover && memory.size() < CompactConstants.MIN_COMPACT_MESSAGES) return CompactResult.skippedSmall();
         compacting.accept(true);
         try {
-            var requestTokens = memory.getLastProviderInputTokens();
             var messages = memory.getCopy();
             CompactResult result = null;
             if (!useHandover) {
+                var requestTokens = memory.getLastProviderInputTokens();
                 var compactCfg = configuredModel.getConfig().compactAgentConfig();
                 monitor.onTool(CompactFeedback.startLine(name.get(), messages.size(),
                         ChatMessageUtil.estimateTokens(messages), compactCfg.getModel()));

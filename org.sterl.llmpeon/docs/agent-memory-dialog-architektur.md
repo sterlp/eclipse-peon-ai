@@ -52,9 +52,9 @@ sequenceDiagram
   Note over D: Filter und Sortierung bleiben,<br/>Auswahl folgt der Guideline
 ```
 
-Dispose: das Detail-Pane hält ein transparentes Caret-Bild (R-AMD-2). Beim Dispose muss zuerst das
-Caret vom Textfeld weggenommen werden, danach darf das Bild freigegeben werden — die Reihenfolge ist
-die einzige Invariante, die der Dialog hier besitzt.
+Dispose: das Detail-Pane hält ein transparentes Caret-Bild (R-AMD-2). Beim Dispose gibt zuerst das
+Caret sein Bild ab, danach darf das Bild freigegeben werden — die Reihenfolge ist die einzige
+Invariante, die der Dialog hier besitzt.
 
 ## Architektur-Check
 
