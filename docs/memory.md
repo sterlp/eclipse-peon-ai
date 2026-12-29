@@ -3,10 +3,11 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-29 — Flake-Fix gemerged, Release-Tag und die zwei Fork-PRs offen
+## Stand 2026-12-29 — Release 2.20.7 neu gesetzt und grün, #196 gemerged, #195 läuft in der CI
 
-- `origin/main = ead7c002` — Pauls squash-merge von PR #197 (Zähler-Flakes), Branch gelöscht.
-  Tag `2.20.7` steht weiter auf `4d2f63ef` und ist verbrannt — kein Artefakt, ein neuer Tag fehlt.
+- `origin/main = 1498b176` — PR #196 (Agent Memory) ist gemerged; Docs-Nacharbeit `fe9ea8ed` folgt.
+  Pauls Tag `2.20.7` sitzt jetzt auf `ead7c002` (Flake-Fix), Release-Lauf grün — die
+  p2-Site enthält den Fix, aber noch nicht Agent Memory.
 - Ursache der Flakes (bleibt relevant, der Fix ist drin): die Tests zählten den globalen
   Platform-Log-Strom roh — eigene Setup-Einträge im Zeitfenster plus fremde Einträge (langchain4j
   `RetryUtils`, `sev=2`, über unsere eigene slf4j→ILog-Bridge `EclipseSlf4jLogger.java:70`).
@@ -20,17 +21,22 @@
 
 ## Nächste Schritte
 
-1. Paul: neuen Tag auf dem aktuellen main setzen — release.yml erzeugt das Artefakt, Smoke-Test.
+1. Release: erledigt — `2.20.7` neu auf `ead7c002` gesetzt, release-Lauf grün, Pages deployed.
+   Agent Memory (`1498b176`) ist damit NICHT ausgeliefert — die p2-Site baut aus dem Tag-Commit.
+   Kein Versionsthema: release.yml setzt die Nummer aus dem Tag (tycho-versions-plugin), die
+   gehaltene `Bundle-Version: 2.8.1.qualifier` ist nur Arbeitsstand. Nächstes Release = neuer Tag.
 2. Plans Inkrement 2 (Messung: welcher Test lässt einen retriable AI-Call über die Testgrenze
    laufen) — nach dem Release, noch nicht freigegeben.
 3. PR #196 ist gemerged (`1498b176`, main = lokal synchron). Meine Nacharbeit sitzt: Doc-Status auf
    🚧 (✅ erst nach deinem Smoke-Test), Glossar-Zeile "Agent Memory", `Require-Bundle` und das
    entfernte `ImageUtil.THINK` als ungefahrlich gepruft. Smoke-Test-Punkte: Button in einem
    bestehenden Workspace ohne View-Reset, Icon hell/dunkel, Sortierung vor dem ersten Klick.
-4. PR #195 danach in eigenem Zyklus (Multi chat tabs): Fork-CI braucht Pauls Workflow-Freigabe,
-   dann ein grüner Lauf; textueller Konflikt in `AIChatView` (beide Merge-Richtungen gemessen) und
-   ein fachlicher mit `lanes.md` (R-LANE-5 ❌ specified, Paul-Anweisung 24.12. "erst gebaut, wenn
-   ein Produkt sie braucht"), R-LANE-4 (geteilte MCP-Verbindungen) fehlt. Notizen:
+4. PR #195 danach in eigenem Zyklus (Multi chat tabs): Fork-CI läuft seit 10:10 auf `da90961f`
+   (Ergebnis abwarten). Seit #196 in main ist der Konflikt real: `AIChatView.java` — der Autor muss
+   die Agent-Memory-Toolbar in `ChatSessionPanel` portieren. Fachlich offen bleibt der Streit mit
+   `lanes.md` (R-LANE-5 ❌ specified, Paul-Anweisung 24.12. "erst gebaut, wenn ein Produkt sie
+   braucht"), R-LANE-4 (geteilte MCP-Verbindungen) fehlt, dazu `_sh-`-Marker und ein zweites
+   R-LANE-5-Doc. Notizen + Kommentar-Entwurf:
    [peon-plan/pr-195-multi-chat-tabs.md](../peon-plan/pr-195-multi-chat-tabs.md).
 5. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump. Entscheidung gefallen
    (Paul 28.12.), Reihenfolge nach dem grünen Release. Zielversion noch offen — Pins 1.23.0 /
