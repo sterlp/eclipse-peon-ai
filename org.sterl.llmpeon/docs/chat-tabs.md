@@ -223,7 +223,10 @@ Then the stored label is "debug startup two"
 ### R-TABS-10 — One row above the chat, and the new-tab action sits with the view's other actions 🚧
 
 The tab folder is the first row of the chat view's client area. Opening a new tab is an entry in the
-view toolbar, next to the Agent Memory icon, with an icon instead of the text `+`. A separate tool
+view toolbar, **to the right of the Agent Memory icon** (Paul 2026-12-29: the memory button stays the
+first item, "new" belongs at the end of the strip), with an icon instead of the text `+` —
+`icons/add-new-tab.svg` plus its gray `icons/add-new-tab_dark.svg`, because a toolbar icon that only
+carries `currentColor` renders as black on a dark theme. A separate tool
 row above the tabs costs a line of the smallest area in the IDE and puts the action where nobody
 looks for it. Placement and appearance are checked in Paul's smoke test, not by a harness.
 
