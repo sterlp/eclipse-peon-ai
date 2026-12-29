@@ -136,6 +136,16 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
   cause `ClassNotFoundException` / unresolved-compilation failures, and stale Surefire reports under
   `target/` mislead result reading.
+- **Mutation gate = scoped Tycho run, not the reactor (measured 2026-12-29: ~26 s):** `mvn -o -B clean
+  verify -pl releng/llmpeon-target,org.sterl.llmpeon,org.sterl.llmpeon.test -am -Dtest='<Class>'
+  -Dsurefire.failIfNoSpecifiedTests=false` — one class, headless, no dialog. `eclipseBuildProject`
+  between edit and run AND between two mutation runs (see "`eclipseRunJavaTests` never builds"). Quote
+  the report's failure message, not the red count: a mutation that leaves the suite green found a
+  non-test — and check that a second production path isn't doing the work you meant to prove.
+- **A plan-named test helper must be FOUND before it is restored (hit 2026-12-29):** a plan cited
+  `PlatformLogWatch.withThreshold(LogLevel…)` — neither the class nor that method existed anywhere (the
+  class had been deleted in `836e9098`). `eclipseFindJavaType` (or grep over `*/src`) first, then build
+  against the real path and the real method names; "the plan says it exists" is not evidence.
 - **Headless plugin suite — name the host explicitly (hit 2026-09-19):** `-pl org.sterl.llmpeon.test
   -am` does **not** pull the host plugin into the reactor (the fragment requires it as an OSGi bundle,
   not a Maven dependency) → stale local-p2 host → phantom `NoSuchMethodError` on green code
