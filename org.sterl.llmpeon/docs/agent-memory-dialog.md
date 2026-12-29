@@ -2,7 +2,8 @@
 
 Technical home: `org.sterl.llmpeon` — `parts/widget/AgentMemoryDialog.java`, `parts/AIChatView.java` (toolbar), `parts/toolbar/AgentMemoryHandler.java`; data from `org.sterl.llmpeon.core` (`memory/guideline`). The UI term "Agent Memory" refers to the workspace-stored guidelines managed by `WorkspaceMemoryTool` (`parts/tools/memory`) — "workspace" names the storage scope, "agent memory" the user-facing view.
 
-**Status: ✅ done (2026-12-27).**
+Status: 🚧 in design (gebaut und gemerged, PR #196, CI grün; ✅ nach Pauls Smoke-Test im laufenden
+Workspace — dieselbe Regel wie bei den User-Smoke-Abnahmen der Ask-User-Regeln).
 
 ## Goal
 

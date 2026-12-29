@@ -73,6 +73,7 @@ entschieden · 🔒 geklärt.
 | **Tagged Item** | Jeder Block `//-- Start <head>` … `//-- End <head>`, mit dem wir dem LLM Metadaten geben (Herkunft, Vertrauen): Datei-Anhang, Bild, Queue-Nachricht, Web-/MCP-Ergebnis, ContextItem. Jedes ContextItem ist ein Tagged Item, nicht umgekehrt | Tag, Harness-Block |
 | **Compact** | Verdichten der History — siehe Agenten-Tabelle (Stempel-Name `Compact`) | Compress, Zusammenfassen, Summarize |
 | **Workspace Memory** | Der projektlokale Merkspeicher (memory*-Tools) | Guidelines, Notizen |
+| **Agent Memory** | Der Nutzername für dieselbe Workspace Memory im Chat-View-Dialog; "workspace" benennt den Speicherbereich, "agent memory" die Ansicht | Agent-Gedächtnis, AI Memory |
 
 ## Domäne — Tools
 
