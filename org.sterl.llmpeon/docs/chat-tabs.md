@@ -189,8 +189,8 @@ The title is `#<n>` followed by the stored label when one exists (`#2 debug star
 every state, including after a restart. Reason: the number is the lane's address (its history dir,
 its messages) and the user's only handle to name a conversation; the smoke test lost `#1` from the
 title after a rename, and nothing on screen identified that lane again. The stored value remains the
-bare label — nothing is migrated, the composition is a display rule. The exact format is Jon's
-proposal, Paul's word still outstanding.
+bare label — nothing is migrated, the composition is a display rule. Format accepted by Paul on
+2026-12-29, with one condition: renaming stays clean (UC-TABS-13).
 
 #### UC-TABS-9: A renamed tab keeps its number visible
 
@@ -204,6 +204,21 @@ Then the title still reads "#2 debug startup"
 ```
 
 Lane 1 behaves the same, its label living in the state root: renaming it gives `#1 <label>`.
+
+Renaming must be clean — the condition Paul attached to accepting the format: the dialog is prefilled
+with the stored **label**, never with the composed title, and a leading `#<n>` matching this lane's
+number is dropped before storing. Otherwise every rename stacks another number into the label.
+
+#### UC-TABS-13: Renaming never stacks the number
+
+```gherkin
+Given lane 2 is open with the label "debug startup"
+When the rename dialog opens
+Then the field is prefilled with "debug startup"
+When the user submits "#2 debug startup two"
+Then the stored label is "debug startup two"
+  And the title reads "#2 debug startup two"
+```
 
 ### R-TABS-10 — One row above the chat, and the new-tab action sits with the view's other actions 🚧
 
@@ -232,17 +247,35 @@ Then both have the project skill directory set
   And the shared context reports "demo" as its one current project
 ```
 
+### R-TABS-12 — One server failure reads as one message, not one per tab 🚧
+
+The user decides about a server, not about a tab: a failing MCP server produces one message per
+window, however many tabs are open. Connection counts stay per tab for now — the shared stack is
+[lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4 and not built — so this rule sits on
+top of a duplication we knowingly accept. The code has to say so: the class or method that dedupes
+names R-LANE-4 as the real fix, so nobody mistakes the dedupe for the design (Paul 2026-12-29:
+stabilize first, build the small thing, show that it is a workaround).
+
+#### UC-TABS-14: Two tabs, one failure, one message
+
+```gherkin
+Given two chat tabs of one window both report the MCP server "github" as failing
+When the failures arrive
+Then the user reads one message about "github"
+  And the message names the server and the reason
+```
+
 ## Open
 
 - ❓ **Ctrl+T / Ctrl+W stay dark.** The workbench key bindings win before the view sees them; E4
   command contributions would be needed. Bind them properly, or leave the mouse paths and say so in
   the user docs (owner: Paul, 2026-12-29).
-- ❓ **One MCP connection set per tab** breaks R-LANE-4 ("all lanes share the MCP connections"), and
-  the smoke test shows the cost: every server failure appears once per open tab, so the user reads
-  the same MCP error twice. Same multiplication for codegraph — one `codegraph serve` per tab on the
-  same project. Two ways, and they are not mutually exclusive: build the shared pool (R-LANE-4), or
-  first decouple the reporting so one server failure produces one message per window. Jon recommends
-  decoupling now and the pool before the tab count grows (owner: Paul).
+- 🔒 **One MCP connection set per tab — decided 2026-12-29 (Paul): stabilize first.** Connections and
+  the per-tab `codegraph serve` process stay as they are; what we fix now is the reporting, so one
+  server failure reads as one message per window (R-TABS-12). The shared stack
+  ([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4) remains the correct design and
+  stays ❌ — the dedupe is a knowingly accepted workaround and must be labelled as one in the code.
+  Revisit when the tab count grows or when the RAM of a multi-tab session becomes a topic.
 - ❓ **`VoiceInputService` per tab** — two tabs can hold a microphone recording at once. Decide:
   window-wide service with the active tab as receiver, or record only in the focused tab.
 - ❓ **TurnClaim versus R-ST1** — `chat-job-lifecycle.md` R-ST1 names an `AtomicInteger inFlight` and
