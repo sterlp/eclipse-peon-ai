@@ -20,6 +20,7 @@ import org.sterl.llmpeon.parts.tab.ChatTabs;
  */
 public class ChatTabsTest {
 
+    // UC-TABS-6
     @Test
     public void emptyRegistryHasNoActiveService() {
         var tabs = new ChatTabs();
@@ -28,6 +29,7 @@ public class ChatTabsTest {
         assertEquals(0, tabs.size());
     }
 
+    // UC-TABS-6
     @Test
     public void withoutActivationTheLastRegisteredTabStandsIn() {
         var tabs = new ChatTabs();
@@ -40,6 +42,7 @@ public class ChatTabsTest {
                 second, tabs.activeService().orElseThrow());
     }
 
+    // UC-TABS-6
     @Test
     public void setActivePinsTheActiveTab() {
         var tabs = new ChatTabs();
@@ -51,6 +54,7 @@ public class ChatTabsTest {
         assertSame(first, tabs.activeService().orElseThrow());
     }
 
+    // UC-TABS-6
     @Test
     public void unregisteringTheActiveTabFallsBackToTheRemaining() {
         var tabs = new ChatTabs();

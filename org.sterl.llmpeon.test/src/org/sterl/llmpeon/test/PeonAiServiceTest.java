@@ -917,6 +917,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
      * tab services. Nulls keep the single-view defaults (covered by
      * {@link #persistentAgentsLiveInWorkspaceMetadataState()}).
      */
+    // UC-TABS-1
     @Test
     public void test_tabScope_isolatesHistoryFiles_andSharesUserContext() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());

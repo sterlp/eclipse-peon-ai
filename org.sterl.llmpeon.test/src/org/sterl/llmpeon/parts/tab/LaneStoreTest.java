@@ -36,6 +36,7 @@ public class LaneStoreTest {
 
     // --- smallestFreeNumber ---
 
+    // UC-TABS-2
     @Test
     public void firstFreeNumberIsTwoBecauseOneIsTheReservedLegacyLane() throws IOException {
         assertEquals("no lanes yet → 2 (1 is the reserved legacy lane)",
@@ -46,6 +47,7 @@ public class LaneStoreTest {
         assertEquals(4, LaneStore.smallestFreeNumber(lanesDir(), Set.of()));
     }
 
+    // UC-TABS-7
     @Test
     public void closedLaneNumbersAreReused() throws IOException {
         mkLane(2);
@@ -77,6 +79,7 @@ public class LaneStoreTest {
 
     // --- labels ---
 
+    // UC-TABS-3
     @Test
     public void labelRoundTripsAndBlankMeansDefault() throws IOException {
         var lane = lanesDir().resolve("2");

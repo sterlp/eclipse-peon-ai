@@ -72,6 +72,7 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
         }
     }
 
+    // UC-TABS-4
     @Test
     public void closeTabDisposesTheTabWidgets() {
         pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs()));

@@ -23,6 +23,7 @@ public class TurnClaimTest {
         assertEquals(TurnClaim.Kind.TURN, claim.kind());
     }
 
+    // UC-TABS-5
     @Test
     public void neverBoth_turnBlocksAction() {
         var claim = new TurnClaim();
@@ -32,6 +33,7 @@ public class TurnClaimTest {
                 TurnClaim.Kind.TURN, claim.kind());
     }
 
+    // UC-TABS-8
     @Test
     public void neverBoth_actionBlocksTurn() {
         var claim = new TurnClaim();
@@ -40,6 +42,7 @@ public class TurnClaimTest {
         assertEquals(TurnClaim.Kind.ACTION, claim.kind());
     }
 
+    // UC-TABS-8
     @Test
     public void releaseAllowsReclaimAndIsIdempotent() {
         var claim = new TurnClaim();
