@@ -54,10 +54,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   `mvn -o -B clean test -pl org.sterl.llmpeon.core -Dtest='ClassA,ClassB'` runs exactly those classes;
   no reactor needed. KEEP `clean` — without it the m2e auto-build/Lombok trap below yields phantom
   testCompile failures.
-- **Der ganze Reactor ist der billige Gate (hit 2026-10-25):** `mvn -o -B clean verify` offline dauert ~50 s
-   (Target-Platform gecacht) und ist damit billiger als jede Scoped-Variante. Wer trotzdem scoped
-   (`-pl … -am -Dtest=<Klasse>`), muss für Core `-Dsurefire.failIfNoSpecifiedTests=false` mitgeben —
-   sonst bricht Core mit „No tests matching pattern".
+- **Der ganze Reactor ist der Gate, aber nicht billig (korrigiert 2026-12-29, gemessen 1:37–1:40):**
+   `mvn -o -B clean verify` offline, Target-Platform gecacht. Der Wert „~50 s" von 2026-10-25 gilt nicht
+   mehr; pro Iteration ist die Scoped-Variante klar schneller (gemessen ~26 s für
+   `-pl releng/llmpeon-target,org.sterl.llmpeon,org.sterl.llmpeon.test -am -Dtest='<Klasse>'`). Wer scoped
+   fährt, muss für Core `-Dsurefire.failIfNoSpecifiedTests=false` mitgeben — sonst bricht Core mit
+   „No tests matching pattern". Der volle Reactor bleibt der Abnahme-Lauf, nicht der Iterations-Gate.
 
 ## aifactory gate (separate reactor, hit 2026-10-31)
 
@@ -84,10 +86,15 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   (`ShellToolTest`) and ran **one method instead of the class** with `testClassName` (2×
   `PoDelegateToolTest` → 1 of 21, 2026-11-29). So no class or package count comes from the
   tool: run the **full suite**, then read the JUnit history XML
-  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** — the
-  name holds only the session start, a later run writes into the older file, and the file is
-  written only at **session end** (the next launch), so right after a run it does not exist yet —
-  that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
+  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** (match the
+  launch, never the file name — the names are UUIDs). Measured 2026-12-29, two families:
+  `swap-<uuid>.xml` is the file of the RUNNING session — created at launch (mtime = launch START, not run
+  end) and after the run it carries the final counts (`tests="669" started="669" failures="0"`; the
+  16:38 entry proves the header does reflect results: `failures="1"`). So it is there immediately,
+  contrary to the old 2026-11-29 claim "written only at session end". Only the `history-<uuid>.xml`
+  family is flushed in one batch when the session closes (all nine entries shared one mtime of the
+  previous day) — a missing `history-*` right after a run is no proof of "did not run"; read the newest
+  `swap-*`. Require `started>0`, `failures=0`, `errors=0`, no
   `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
 - `started` must equal `tests` (hit 2026-12-05): the tool prints the number of STARTED tests plus
   `Failures: 0` — a run where 254 of 493 never started reads as fully green (`Tests: 239` while the
