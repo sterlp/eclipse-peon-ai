@@ -324,8 +324,11 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // would resolve a source IType to its .java file and kill the type. Resource and
         // project stay untouched on a type event.
         if (selectionElement instanceof IType || selectionElement instanceof IClassFile) {
-            if (aiService.getUserContext().setJavaType((IJavaElement) selectionElement))
-                EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
+            aiService.getUserContext().setJavaType((IJavaElement) selectionElement);
+            // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): the type name is part of THIS panel's
+            // status line (UserContext.getSelectedFile() reads it) — the shared context's flag fired
+            // for the first panel of the window only, so it cannot decide here either.
+            EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
             return;
         }
         var selection = EclipseUtil.resolveResource(selectionElement).orElse(null);
@@ -334,9 +337,10 @@ public class ChatSessionPanel implements EclipseAiMonitor {
                 && aiService.getConfig().isDebugMode()) {
             LOG.info("Unknown resource type selected " + selectionElement.getClass());
         }
-        if (aiService.getUserContext().setSelectedResource(selection)) {
-            EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
-        }
+        // R-TABS-11: same rule as the type branch above — the selected resource shows in this
+        // panel's status line, so its repaint never waits for the flag of the shared context.
+        aiService.getUserContext().setSelectedResource(selection);
+        EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
         EclipseUtil.resolveProject(selection).ifPresent(this::updateSelectedProject);
     }
 
