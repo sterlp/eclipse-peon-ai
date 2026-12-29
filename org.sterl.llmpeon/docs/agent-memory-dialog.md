@@ -39,9 +39,11 @@ forget a 1-based slot — and owns no copy of the guidelines and no `@Tool` meth
 lives in one place while the dialog stays a view
 ([architecture](agent-memory-dialog-architektur.md)). It writes no chat line: a tool's monitor
 belongs to the round that last set it, and a dialog has no round — emitting there would drop a
-"Forgot: …" line into an unrelated or already finished turn. The icon is the trash glyph the chat
-already uses for clearing (`ImageUtil.CLEAR`), tooltip "Forget this guideline"; it is disabled while
-nothing is selected.
+"Forgot: …" line into an unrelated or already finished turn. It is a text button labelled "Forget" in the dialog's button bar, left of OK, tooltip
+"Forget this guideline"; it is disabled while nothing is selected. The flat trash glyph the chat uses
+for clearing is deliberately not reused here: a dialog button bar is native and its buttons carry
+labels, so a bare icon among bezeled buttons reads as a misaligned text field — one flat look across
+chat and dialogs is `flat-action-buttons.md`, still in design.
 
 #### UC-AMD-1: The user forgets the selected guideline
 

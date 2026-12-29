@@ -41,6 +41,12 @@
    Fokus-Assertion entfällt, Nutzerdoku 200 + Überlauf-Satz, Speicherfehler nur geloggt).
 8. `test-honesty` liegt im globalen Raum `~/.peon/skills` und hat dort zwei neue Punkte bekommen —
    die müssen nach `ai-skill-codex` zurück, sonst überschreibt Pauls Sync sie.
+9. Nach Pauls Smoke-Test: `fix/agent-memory-forget-button-look` auf main squashen (Forget-Knopf als
+   Textknopf, `cba1140e`), Branch danach lokal + remote löschen, dann Tag 2.20.8. Erst danach
+   ✅-Flip für R-AMD-1/R-AMD-2 und Plan archivieren.
+10. Kleine Code-Hygiene aus demselben Fund: `FORGET_LABEL` lebt auf der Testseite — gehört als
+    `public static final` in `AgentMemoryDialog`, der Test prüft dann „nicht leer" und „nicht der
+    OK-Knopf" (Fall 3 im Skill `test-honesty`).
 
 ## Fallstricke
 

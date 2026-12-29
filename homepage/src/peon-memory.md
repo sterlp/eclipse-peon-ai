@@ -29,7 +29,7 @@ You can also ask the AI directly to manage stored guidelines:
 - **Edit**: "Change guideline #2 to ..." 
 - **Reset**: "Clear all memory" (requires explicit confirmation)
 
-Alternatively, click the **Agent Memory button** in the chat view's tab bar to browse all stored guidelines and forget the selected one — the trash button does it in one click, without asking and without an undo. Adding and editing guidelines stays in the chat.
+Alternatively, click the **Agent Memory button** in the chat view's tab bar to browse all stored guidelines and forget the selected one — the **Forget** button does it in one click, without asking and without an undo. Adding and editing guidelines stays in the chat.
 
 ### How it works
 

@@ -15,7 +15,7 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md),
   [Nutzerdoku](homepage/src/peon-memory.md))
 
-- **Vergessen im Dialog** — der Papierkorb entfernt die markierte Richtlinie in einem Klick, ohne
+- **Vergessen im Dialog** — der Forget-Knopf entfernt die markierte Richtlinie in einem Klick, ohne
   Rückfrage und ohne Rückgängig; Slots, Filter und Sortierung ziehen nach.
 
 ### Fixed

@@ -28,7 +28,6 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.Text;
 import org.jspecify.annotations.Nullable;
-import org.sterl.llmpeon.parts.shared.ImageUtil;
 import org.sterl.llmpeon.shared.WorkspaceGuideline;
 
 public class AgentMemoryDialog extends Dialog {
@@ -92,8 +91,7 @@ public class AgentMemoryDialog extends Dialog {
     @Override
     protected void createButtonsForButtonBar(Composite parent) {
         // the dialog's only write action, left of OK: one click, no confirmation, no undo
-        forgetButton = createButton(parent, FORGET_ID, " ", false);
-        forgetButton.setImage(ImageUtil.loadImage(forgetButton, ImageUtil.CLEAR));
+        forgetButton = createButton(parent, FORGET_ID, "Forget", false);
         forgetButton.setToolTipText(FORGET_TOOLTIP);
         content.onSelectionChange(this::updateForgetEnablement);
         updateForgetEnablement();

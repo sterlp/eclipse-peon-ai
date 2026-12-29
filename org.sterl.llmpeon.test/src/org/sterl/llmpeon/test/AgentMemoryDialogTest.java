@@ -3,6 +3,7 @@ package org.sterl.llmpeon.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -40,6 +41,8 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
             new WorkspaceGuideline("line1\r\nline2\nline3", "2026-01-04");
     /** The trash button's tooltip — the tests find the button by it, never by a child index. */
     private static final String FORGET_TOOLTIP = "Forget this guideline";
+    /** R-AMD-1: the button is labelled like the others, not a bare glyph. */
+    private static final String FORGET_LABEL = "Forget";
 
     @Test
     public void content_showsSlotDateAndTextColumns() {
@@ -697,6 +700,9 @@ public class AgentMemoryDialogTest extends AbstractSwtUiTest {
                     button -> FORGET_TOOLTIP.equals(button.getToolTipText())));
             var table = ui(() -> tableOfShell(dialogShell));
             assertNotNull("the button bar must carry the trash button", forgetButton);
+            // THEN it sits in the button bar as a labelled button like OK, not as a bare glyph
+            assertEquals("the forget button must carry its label", FORGET_LABEL, ui(forgetButton::getText));
+            assertNull("the forget button must not set an image", ui(forgetButton::getImage));
             assertNotNull("the dialog must show its table", table);
             selectRow(table, 1);
             assertTrue("a selection must enable the trash button", ui(forgetButton::getEnabled));
