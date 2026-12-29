@@ -5,9 +5,10 @@ idPrefix: AMD
 
 Technical home: `org.sterl.llmpeon` — `parts/widget/AgentMemoryDialog.java`, `parts/AIChatView.java` (toolbar), `parts/toolbar/AgentMemoryHandler.java`; data from `org.sterl.llmpeon.core` (`memory/guideline`). The UI term "Agent Memory" refers to the workspace-stored guidelines managed by `WorkspaceMemoryTool` (`parts/tools/memory`) — "workspace" names the storage scope, "agent memory" the user-facing view.
 
-Status: 🚧 in design. The read-only view is built and merged (PR #196, CI green); ✅ after Paul's
-smoke test in a running workspace. The delete button (R-AMD-1) and the clean disposal (R-AMD-2) are
-specified here and not built yet.
+Status: ◐ partly done. The read-only view (PR #196), the forget button (R-AMD-1) and the clean
+disposal (R-AMD-2) are built and shipped with `2.21.0`. R-AMD-3 — the button follows the active chat
+tab — was added after PR #195 merged the tabbed view and is ✅ for the routing test, pending Paul's
+smoke test of the visible button in a tabbed window.
 
 ## Goal
 
@@ -31,7 +32,7 @@ Before this feature the stored guidelines could only be viewed through chat phra
 
 ## Rules
 
-### R-AMD-1 — Forget is the dialog's only write action 🚧
+### R-AMD-1 — Forget is the dialog's only write action ✅
 
 A trash button in the dialog's button bar forgets the selected guideline — one click, no
 confirmation, no undo. The dialog is handed exactly two operations when it opens — read the list,
@@ -74,7 +75,7 @@ The rule covers as well:
 - A storage write that fails forgets nothing: the list keeps showing what it showed, the dialog stays
   open, and the failure is logged once — it never leaves the UI as an unhandled event-loop exception.
 
-### R-AMD-2 — Closing the dialog logs no unhandled loop exception 🚧
+### R-AMD-2 — Closing the dialog logs no unhandled loop exception ✅
 
 The detail pane hides its caret with a transparent 1×1 image. That image must never outlive the
 caret's hold on it: on dispose the caret gives up its image first, and only then is the image
@@ -93,6 +94,34 @@ Then no "Unhandled event loop exception" is logged
   And the transparent caret image is disposed exactly once
 ```
 
+### R-AMD-3 — One button per window, it opens the active tab 🚧
+
+The chat view holds several chat tabs since
+[chat-tabs.md](chat-tabs.md). The button belongs to the window, not to a tab: the guidelines live in
+one workspace-wide store, so a second button per tab would show and change the same list. The view
+host builds the toolbar once and routes the click to the tab the user is looking at — resolved
+through the tab registry, never through a service the host keeps for itself (ADR-0086: the UI reaches
+for the store, and the registry is who says which tab is active). If no tab is registered, the click
+logs and opens nothing — an empty dialog claiming "no memory stored" would hide a wiring fault.
+
+#### UC-AMD-3: The button opens the guidelines of the active tab
+
+```gherkin
+Given two chat tabs are open and the second one is active
+  And the store holds the guidelines "alpha" and "bravo"
+When the user clicks the Agent Memory button
+Then the dialog shows both guidelines with the slots 1 and 2
+  And the store is read from the active tab's service, not from a service of the first tab
+```
+
+```gherkin
+Given no chat tab is registered
+When the user clicks the Agent Memory button
+Then no dialog opens
+  And one warning is logged
+```
+
+
 ## Open
 
 - ❓ Editable detail plus a save button (Paul 2026-12-29, parked): the write path exists
@@ -107,4 +136,6 @@ columns, sort toggle with its direction marker, sash structure and weights, empt
 width-fit invariant and the selection behaviour (preselected on open, follows the guideline under
 sorting, cleared when filtered away). One further test pins that the part descriptor carries no
 toolbar — the runtime path is the only mechanism. Focus on open is deliberately not among them, see
-the Behavior note above.
+the Behavior note above. `AgentMemoryRoutingTest` covers the route from the button to the active
+tab's store (UC-AMD-3), including the refused click; opening the modal dialog itself is not tested
+anywhere, it is a blocking loop in the harness.

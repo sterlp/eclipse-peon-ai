@@ -3,6 +3,28 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-29 — Nach dem Merge von PR #195 (Chat-Tabs) (Jon)
+
+Fachliche offene Punkte des Features selbst stehen in seinem Doc:
+[chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md) (Keys, geteilte MCP-Verbindungen, Mikrofon,
+TurnClaim gegen R-ST1). Hier nur, was kein eigenes Doc hat:
+
+- ⏳ **R-AMD-1 und R-AMD-2 auf ✅ gezogen** (Jon 29.12.): der Tag `2.21.0` sitzt auf `8b307b1f`, beide
+  Regeln sind gebaut, ihre BDD-Tests grün (UC-AMD-1, UC-AMD-2) — der Tag gilt als Pauls Abnahme.
+  Andere Lesart: zurück auf 🚧 bis er die Textknopf-Version in seiner laufenden Workbench gesehen hat.
+- ⏳ **CHANGELOG-Abschnitt `2.21.1` ist eine Setzung von Jon** (29.12.): die Überschriften folgen den
+  p2-Tags, die Nummer ist Pauls Hand. Inhalt: Multi chat tabs + „Agent Memory button follows the
+  active tab".
+- ⏳ **`PlatformLogWatch` ist der neue geteilte Log-Fänger im Test-Plugin** (Severity UND
+  Meldungsfamilie, ADR-0085). `McpConnectionServiceTest` behält in diesem Zyklus seine eigene
+  ERROR-only-Kopie — Migration ist ein eigenes, rein mechanisches Inkrement, weil ausgerechnet die
+  MCP-Suite am fragilsten ist und ihr `report()` Forensik an den Refresh-Jobs trägt.
+- ❓ **Fremd-PR ohne unsere Doc- und Testform** (Wiederfall von PR #186, jetzt zum zweiten Mal):
+  PR #195 kam mit eigenem Doc-Präfix `_sh-`, mit `<!-- sh: -->`-Markern im Code, mit ✅ in der
+  index-Zeile und mit Testzahlen im Doc. Von Jon in diesem Zyklus aufgeräumt. Offene Regel für uns:
+  gehört in `AGENTS.md` (oder die PR-Vorlage), dass ein beigesteuerter PR Docs nur **vorschlägt**
+  (🚧) und keine Marker, Zahlen oder Provenienz im Code hinterlässt?
+
 ## 2026-12-29 — Agent Memory: Funde aus Pauls Smoke-Test (Jon)
 
 - ⏳ **Forget schreibt keine Chat-Zeile** (Jon 29.12., Regel R-AMD-1): der Dialog erhält beim Öffnen

@@ -1,0 +1,108 @@
+# Chat Tabs Architektur
+
+> **Status:** 🚧 | **Fachdoc:** [chat-tabs.md](chat-tabs.md) | **ADRs:** ADR-0086 (UI greift den
+> Store, nie das Werkzeug) · Geplant: ADR "OSGi-Registry als Stopgap vor dem Core-`LaneRegistry`"
+
+## Verantwortung & Abgrenzung
+
+- **Zweck:** several independent conversations in one E4 part, with the workspace context shared.
+- **In scope:** the tab lifecycle (create, rename, activate, close), lane numbering and labels,
+  per-tab conversation state, one busy state per tab, the registry that answers "which tab is
+  active".
+- **Out of scope:** what a conversation does internally (core agents, tools, history format), the
+  lane *rules* ([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md)), a shared MCP connection pool
+  (R-LANE-4, not built), a durable lane registry in core (R-LANE-2, not built).
+- **Ownership of the one important process — "which conversation is the active one":** the
+  `ChatTabs` registry. Nothing else may answer that question, in particular no static field and no
+  "last built service" memory. The view host owns the registry instance and publishes it as an OSGi
+  service so components without an injection point can ask it.
+
+## Schnittstellen & Abhängigkeiten
+
+| Richtung | Gegenüber | Wofür |
+|---|---|---|
+| genutzt von | E4 workbench (`AIChatView` as part) | `@PostConstruct`/`@PreDestroy`/`@Focus`, selection injection fanned out to all tabs |
+| genutzt von | JFace preference pages | active tab's service through the OSGi registry (they have no injection point) |
+| genutzt von | Agent-Memory toolbar command | route to the active tab's memory store ([agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md)) |
+| nutzt | core `AgentService`, history files | one service instance and one history directory per lane |
+| nutzt | `LaneStore` (file logic) | smallest free number, lane scan, label read/write |
+| nutzt | OSGi bundle context | registering the registry; requires `Bundle-ActivationPolicy: lazy` |
+
+Input: SWT events on the tab bar, Eclipse selection events. Output: one visible conversation per tab,
+one lane directory per lane, one registry entry per live tab.
+
+## Diagramme
+
+Component view — who holds whom:
+
+```mermaid
+graph TD
+  Host["AIChatView (thin E4 host)<br/>lifecycle, focus, selection fan-out, toolbar"]
+  Reg["ChatTabs (registry)<br/>owns: which tab is active"]
+  Pane["ChatTabbedPane<br/>owns: tab lifecycle, numbering, restore"]
+  Store["LaneStore<br/>pure file logic: numbers, labels"]
+  Tab["ChatTab ×N<br/>lane number, item, state dir"]
+  Panel["ChatSessionPanel ×N<br/>the chat UI, EclipseAiMonitor"]
+  Svc["PeonAiService ×N<br/>agents, tools, history"]
+  Claim["TurnClaim (per tab)<br/>one busy state"]
+  Pages["JFace preference pages"]
+  Mem["Agent-Memory command + handler"]
+
+  Host --> Reg
+  Host --> Pane
+  Host --> Mem
+  Pane --> Store
+  Pane --> Tab
+  Tab --> Panel
+  Panel --> Svc
+  Panel --> Claim
+  Pane --> Reg
+  Pages --> Reg
+  Mem --> Reg
+  Svc -.-> Future["core LaneRegistry (R-LANE-1/2/4/5)<br/>will own numbering and activity later"]
+```
+
+Creating a tab and answering a click from outside the view:
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant P as ChatTabbedPane
+  participant L as LaneStore
+  participant Pn as ChatSessionPanel
+  participant R as ChatTabs
+  participant H as AIChatView
+  U->>P: "+" or context menu
+  P->>L: smallest free number
+  L-->>P: n
+  P->>Pn: new panel (state dir state/lanes/n, shared UserContext)
+  Pn->>R: register(service)
+  P->>R: setActive(service)
+  U->>H: Agent-Memory click (command)
+  H->>R: activeService()
+  R-->>H: the active tab's service
+  H-->>H: none -> one warning, no dialog (UC-AMD-3)
+```
+
+## Architectural decisions worth their cost
+
+- **One service per tab, chosen over a deep core change.** Full isolation comes for free (history
+  files, agents, jobs); the price is per-tab MCP connections and per-tab skill loading — R-TABS-8.
+- **The registry replaces a static handle.** A static "current service" is exactly the bug a tabbed
+  view produces: a dialog or preference page serving a conversation the user is not looking at.
+- **`TurnClaim` per tab, not a window-wide counter.** With several tabs a window-wide busy count
+  protects nothing; the claim is held by the tab whose turn it is. The open point in the feature doc
+  decides whether R-ST1 is restated or the counter returns.
+- **Numbering lives in a pure file helper.** When core ships `LaneRegistry`, the container moves
+  underneath `LaneStore` without touching the UI; that is the seam, and it is the reason no rule text
+  lives in this module.
+
+## Architecture-Check
+
+- [x] No component cycles — host → pane → panel → service, registry is a leaf held by the host.
+- [x] One responsibility per component, covers R-TABS-1…8.
+- [ ] Encapsulation: lane numbering is file logic in `LaneStore`, but the *rules* belong to core —
+      moving them is R-LANE-5, open.
+- [x] No duplicated behaviour — the active-tab question is answered in one place.
+- [ ] Reusable: the pane assumes one `PeonAiService` per tab; a shared-pool core (R-LANE-4) will
+      change that constructor seam.
