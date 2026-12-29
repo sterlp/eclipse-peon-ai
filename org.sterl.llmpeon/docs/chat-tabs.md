@@ -181,6 +181,10 @@ this rule is accepted only by Paul's smoke test.
 Every restored lane builds its service when the view is created. The cost is known and accepted
 (N lanes = N services, N MCP connection sets, N skill loads); a shared connection pool is
 [lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4 and not built — see open points.
+Since the project binding works in every tab (R-TABS-11), the count is no longer theoretical: each
+lane opens its own codegraph connection on the **same** project directory. Repeats for an unchanged
+directory are cheap by design, but N lanes mean N connections, and that is the price this rule takes
+on rather than leave a tab showing a state that does not hold for it.
 
 ### R-TABS-9 — The title carries the number, always 🚧
 

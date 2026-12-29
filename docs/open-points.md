@@ -19,6 +19,15 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
 - ⏳ **R-TABS-4 zurück auf 🚧** (Jon 29.12.): View-Teardown wirft `Widget is disposed` beim
   Fenster-Schließen (`ChatTabbedPane.dispose():244`). Die Regel war ✅, das Verhalten ist es nicht —
   Status folgt dem Verhalten, nicht dem Commit.
+- ⏳ **N codegraph-Verbindungen pro Fenster sind jetzt real** (Jon 29.12., nach Ink 1 von
+  R-TABS-11): vorher verband sich nur der erste Tab, jetzt jede Lane — mehrere `codegraph serve`
+  auf demselben Projektverzeichnis. Von R-TABS-8 als Preis ausdrücklich angenommen, geteilter Stack
+  bleibt R-LANE-4 (❌). Andere Entscheidung wäre: Fenster-geteilter Codegraph vor dem nächsten
+  Tab-Wachstum — dann gehört die RAM-Frage vor die Doku.
+- ⏳ **Statuszeile zeichnet jetzt bei jeder Auswahl neu** (Jon 29.12., Folge von R-TABS-11):
+  `ChatSessionPanel` kann nicht wissen, ob sich für *dieses* Panel etwas geändert hat, weil die Werte
+  im geteilten Kontext liegen. Label-Texte setzen ist billig; observed werden muss es in Pauls Smoke
+  (Tippen/Auswahl darf nicht flackern oder spürbar langsamer werden).
 - 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
   ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
