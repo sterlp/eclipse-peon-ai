@@ -9,8 +9,11 @@ Technical home: `org.sterl.llmpeon` — `parts/AIChatView.java` (thin E4 host), 
 
 Status: 🚧 in design/verification. Merged into `main` with PR #195 (issue #190) on 2026-12-29, and
 the Agent-Memory seam was re-attached to the active tab the same day
-([agent-memory-dialog.md](agent-memory-dialog.md) R-AMD-3). ✅ needs CI plus Paul's smoke test of the
-running workbench — the fork verified its own UI in its own workspace, which is not our evidence.
+([agent-memory-dialog.md](agent-memory-dialog.md) R-AMD-3). Paul's smoke test of the running
+workbench on 2026-12-29 did NOT accept it: eight findings, one of them a wrong
+architecture consequence shared by two of them (R-TABS-11). The work list with seams and evidence is
+`peon-plan/chat-tabs-smoke-defects.md`; the SOLL consequences of his findings are the rules below
+marked 🚧.
 
 ## Goal
 
@@ -21,9 +24,10 @@ stays the one they have selected.
 
 ## Behavior
 
-- **Tab bar with "+"** above the conversation; a tab is created, renamed, closed and cycled from the
-  tab bar or its context menu.
-- **Tab title** shows the lane number `#n`; a rename changes only the label. The agent speaking in
+- **New tab** from the view toolbar next to the Agent Memory icon, or from the tab context menu;
+  rename and close from the context menu. No separate row above the tab bar (R-TABS-10).
+- **Tab title** is always the lane number `#n`, followed by the label once one is set
+  (`#2 debug startup`); a rename changes only the label (R-TABS-9). The agent speaking in
   that tab never overwrites the title.
 - **Closing a tab** asks when its agent is still working and then cancels that turn.
 - **Reopening the view** (or restarting Eclipse) restores every open conversation with its history.
@@ -87,11 +91,16 @@ Then lane 5 still carries "debug startup"
   And a blank label means the default title, not a stored empty string
 ```
 
-### R-TABS-4 — Closing a tab frees it, closing the view keeps them ✅
+### R-TABS-4 — Closing a tab frees it, closing the view keeps them 🚧
 
 Closing a tab deletes its conversation and frees its number; closing the view keeps every
 conversation. The widgets of a closed tab are released, not only its model entry — a closed tab must
 not keep its whole widget tree (including the browser) alive.
+
+The same release duty applies on view teardown, and that is where the smoke test failed: the
+workbench disposes the tab folder and its items before the view is destroyed, so our own teardown
+walks over widgets that are already gone. One of the two paths has to notice, and the error log has
+to stay empty — a swallowed exception is not a fix, the ordering is the fix (UC-TABS-12).
 
 Exception, and the user meets it: **lane 1 is the legacy history root**, its directory is never
 deleted, so closing the first tab while others exist keeps conversation #1 intact and recreates that
@@ -106,6 +115,15 @@ Given two open chat tabs
 When the second tab is closed
 Then the controls of that tab are disposed
   And the remaining tab is unaffected
+```
+
+#### UC-TABS-12: Closing the view with open tabs leaves the error log empty
+
+```gherkin
+Given two open chat tabs whose tab folder the workbench already disposed
+When the view teardown releases the tab pane
+Then no "Widget is disposed" error reaches the error log
+  And the pane drops both tabs from its own list
 ```
 
 ### R-TABS-5 — One busy state per tab, never two ✅
@@ -153,8 +171,9 @@ Then the fallback is a remaining one, not null
 
 ### R-TABS-7 — Keys and mouse reach every tab action 🚧
 
-Cycle keys work while the chat view has focus; create/rename/close work from the context menu and
-the "+" button; middle-click closes. No harness exists for key bindings on a real `CTabFolder`, so
+Cycle keys work while the chat view has focus; create works from the view toolbar and the context
+menu, rename and close from the context menu; middle-click closes. No harness exists for key
+bindings on a real `CTabFolder`, so
 this rule is accepted only by Paul's smoke test.
 
 ### R-TABS-8 — Restoring does not rebuild the world more than once 🚧
@@ -163,19 +182,80 @@ Every restored lane builds its service when the view is created. The cost is kno
 (N lanes = N services, N MCP connection sets, N skill loads); a shared connection pool is
 [lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4 and not built — see open points.
 
+### R-TABS-9 — The title carries the number, always 🚧
+
+The title is `#<n>` followed by the stored label when one exists (`#2 debug startup`), and plain
+`#<n>` when none does. A rename stores and replaces the label only — the number stays visible in
+every state, including after a restart. Reason: the number is the lane's address (its history dir,
+its messages) and the user's only handle to name a conversation; the smoke test lost `#1` from the
+title after a rename, and nothing on screen identified that lane again. The stored value remains the
+bare label — nothing is migrated, the composition is a display rule. The exact format is Jon's
+proposal, Paul's word still outstanding.
+
+#### UC-TABS-9: A renamed tab keeps its number visible
+
+```gherkin
+Given lane 2 is open with the title "#2"
+When the user renames it to "debug startup"
+Then the title reads "#2 debug startup"
+  And the stored label is "debug startup"
+When the view is closed and reopened
+Then the title still reads "#2 debug startup"
+```
+
+Lane 1 behaves the same, its label living in the state root: renaming it gives `#1 <label>`.
+
+### R-TABS-10 — One row above the chat, and the new-tab action sits with the view's other actions 🚧
+
+The tab folder is the first row of the chat view's client area. Opening a new tab is an entry in the
+view toolbar, next to the Agent Memory icon, with an icon instead of the text `+`. A separate tool
+row above the tabs costs a line of the smallest area in the IDE and puts the action where nobody
+looks for it. Placement and appearance are checked in Paul's smoke test, not by a harness.
+
+### R-TABS-11 — Every tab binds the project, not only the first one to notice 🚧
+
+The workspace context is shared (R-TABS-2) while the effects of a project change are per tab: the
+project skill directory, the codegraph connection, the skill count in that tab's status line. An
+effect of a project change must therefore never depend on whether the shared context reported a
+change — with N tabs only the first one ever does, and every later tab silently keeps an unbound
+service. The smoke test showed both symptoms: a second tab reporting codegraph inactive while the
+first was connected, and a second tab showing `0 skills` although its skills were loaded. A tab must
+not display a state that does not hold for it.
+
+#### UC-TABS-11: Two tabs on one project both bind it
+
+```gherkin
+Given two chat services share one workspace context
+When the project "demo" is bound in both services
+Then both have the project skill directory set
+  And each of them is told that the project changed
+  And the shared context reports "demo" as its one current project
+```
+
 ## Open
 
 - ❓ **Ctrl+T / Ctrl+W stay dark.** The workbench key bindings win before the view sees them; E4
   command contributions would be needed. Bind them properly, or leave the mouse paths and say so in
   the user docs (owner: Paul, 2026-12-29).
-- ❓ **One MCP connection set per tab** breaks R-LANE-4 ("all lanes share the MCP connections").
-  Accept per-tab connections as the plugin-side state, or schedule the shared pool before the tab
-  count grows (owner: Paul).
+- ❓ **One MCP connection set per tab** breaks R-LANE-4 ("all lanes share the MCP connections"), and
+  the smoke test shows the cost: every server failure appears once per open tab, so the user reads
+  the same MCP error twice. Same multiplication for codegraph — one `codegraph serve` per tab on the
+  same project. Two ways, and they are not mutually exclusive: build the shared pool (R-LANE-4), or
+  first decouple the reporting so one server failure produces one message per window. Jon recommends
+  decoupling now and the pool before the tab count grows (owner: Paul).
 - ❓ **`VoiceInputService` per tab** — two tabs can hold a microphone recording at once. Decide:
   window-wide service with the active tab as receiver, or record only in the focused tab.
 - ❓ **TurnClaim versus R-ST1** — `chat-job-lifecycle.md` R-ST1 names an `AtomicInteger inFlight` and
   the "last finisher commits" rule; the tabs model refuses the second claim instead of counting it.
   Either restate R-ST1 as the claim model, or bring the counter back. One of the two, not both.
+- ❓ **A tab without a conversation is not restored.** Restore reads the lane directories that
+  exist, and a directory appears with the first persisted message — a freshly opened, untouched tab
+  is gone once the view closes. Either create the lane dir at tab creation, or say that an empty tab
+  is not a lane yet. Jon reads the current behavior as unintended, not as a decision (owner: Paul).
+- ❓ **Who owns the project binding** — R-TABS-11 says what must hold, not who does it: keep one
+  shared context with per-tab effects, or give every tab its own context kept in sync by the host.
+  Architect's question, answered in
+  [chat-tabs-architektur.md](chat-tabs-architektur.md) before the fix is planned (owner: Jon).
 
 ## Tests
 
@@ -183,6 +263,10 @@ Every restored lane builds its service when the view is created. The cost is kno
 (exclusion both ways, release, re-claim), `ChatTabbedPaneTest` (programmatic creation activates,
 restore selects the legacy lane, close disposes), `PeonAiServiceTest` (per-tab history isolation with
 a shared context).
+
+Still unwritten, because their rules are 🚧: UC-TABS-9 (title composition, `ChatTabbedPaneTest`),
+UC-TABS-11 (both services on one shared context bind the project, `PeonAiServiceTest`), UC-TABS-12
+(view teardown, nothing in the error log, `ChatTabbedPaneTest`).
 
 Honest gaps: `TurnClaimTest` proves the claim primitive, not that every callsite in the panel claims
 before clearing or compacting — those four callsites are read by review, not by a test. Keys and the

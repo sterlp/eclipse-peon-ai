@@ -3,6 +3,32 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
+
+Fachliche Punkte des Features stehen in seinem Doc
+([chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md) Open: MCP-Verdopplung, leerer Tab und
+Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
+`peon-plan/chat-tabs-smoke-defects.md`. Hier nur, was das Feature-Doc nicht trägt:
+
+- ❓ **main ist compile-rot und wird es bleiben, bis der Tab-Zyklus landet** (Fund 29.12., belegt in
+  `AIChatView.openAgentMemoryDialog()` auf `a561e06c`: liest `parent` und `aiService`, beide Felder
+  existieren auf main nicht). Der Branch `fix/chat-tabs-agent-memory-restore` repariert das.
+  Zwei Wege: (a) **fix forward** auf dem Branch — Jons Empfehlung, der Merge eines Fremd-PRs
+  zurückzunehmen und später wiederzusetzen ist teurer als die acht Funde, und der Branch enthält die
+  Reparaturen schon; (b) **Revert des Merges auf main**, Feature wieder raus, weiter auf einem
+  Wip-Branch. main ist nicht getaggt (`2.21.0` sitzt auf `8b307b1f` = ohne Tabs), Nutzer sind also
+  in beiden Fällen nicht betroffen. Entscheidung Paul.
+- ⏳ **R-TABS-4 zurück auf 🚧** (Jon 29.12.): View-Teardown wirft `Widget is disposed` beim
+  Fenster-Schließen (`ChatTabbedPane.dispose():244`). Die Regel war ✅, das Verhalten ist es nicht —
+  Status folgt dem Verhalten, nicht dem Commit.
+- ⏳ **Titelformat `#<n> <label>` ist eine Setzung von Jon** (R-TABS-9): Paul will die Nummer im
+  Titel behalten, das Format hat er nicht vorgegeben. Andere Lesart: Nummer ans Ende, oder
+  `#n — label`.
+- ⏳ **Doppelte MCP-Fehler sind kein neuer Fehler, sondern das bekannte Fehlen von R-LANE-4**
+  (Jon 29.12.): pro Tab ein eigener `McpConnectionService` und ein eigener codegraph-Prozess. Erst
+  die Meldung entkoppeln (billig, Symptom weg) oder gleich die geteilte Verbindung bauen. Steht als
+  ❓ im Feature-Doc; die Einordnung „kein Rückfall, sondern ausgebliebener Ausbau" ist Jons.
+
 ## 2026-12-29 — Nach dem Merge von PR #195 (Chat-Tabs) (Jon)
 
 Fachliche offene Punkte des Features selbst stehen in seinem Doc:

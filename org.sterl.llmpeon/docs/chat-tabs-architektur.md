@@ -23,6 +23,15 @@
   object handed to every tab. A tab must not build its own `WorkspaceMemoryTool`: it keeps the whole
   list in RAM and writes the whole list back, so a second instance resurrects what another tab forgot
   ([ADR-0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md), R-AMD-3).
+- **Ownership of the project binding — "which project does this tab work on":** undecided, and the
+  smoke test proved the gap is not free. The `UserContext` is shared, while every effect of binding a
+  project is per service: the project skill directory, the codegraph connection, that tab's status
+  line. Today those effects hang off the shared context's change flag, so only the first tab that
+  observes a change binds anything and the rest keep an unbound service (symptoms: R-TABS-11). Two
+  shapes, differing by more than a line: keep the shared context and make every per-service effect
+  unconditional, or give every tab its own context and let the host keep them in sync — the second is
+  what a tab bound to its own **project** (= a lane, the factory model) needs anyway, the first is
+  smaller and removes the whole symptom class. Decided before the fix is planned.
 
 ## Schnittstellen & Abhängigkeiten
 
@@ -52,6 +61,7 @@ graph TD
   Panel["ChatSessionPanel ×N<br/>the chat UI, EclipseAiMonitor"]
   Svc["PeonAiService ×N<br/>agents, tools, history"]
   Mem["WorkspaceMemoryTool<br/>owns: the guidelines — ONE per window"]
+  Ctx["UserContext<br/>shared — owner of the project binding undecided"]
   Claim["TurnClaim (per tab)<br/>one busy state"]
   Pages["JFace preference pages"]
   Cmd["Agent-Memory command + handler"]
@@ -67,6 +77,7 @@ graph TD
   Panel --> Svc
   Panel --> Claim
   Svc --> Mem
+  Svc --> Ctx
   Pane --> Reg
   Pages --> Reg
   Svc -.-> Future["core LaneRegistry (R-LANE-1/2/4/5)<br/>will own numbering and activity later"]
@@ -85,7 +96,8 @@ sequenceDiagram
   participant R as ChatTabs
   H->>M: created once in createPartControl
   H->>P: ChatTabbedPane(parent, chatTabs, m)
-  U->>P: "+" or context menu
+  U->>H: "+" in the view toolbar
+  H->>P: create a tab (the context menu on the tab bar reaches the pane directly)
   P->>L: smallest free number
   L-->>P: n
   P->>Pn: new panel (state dir state/lanes/n, shared UserContext, the window store)
@@ -114,7 +126,10 @@ sequenceDiagram
 ## Architecture-Check
 
 - [x] No component cycles — host → pane → panel → service; the store hangs off the host.
-- [x] One responsibility per component, covers R-TABS-1…8.
+- [x] One responsibility per component, covers R-TABS-1…10.
+- [ ] Exactly one path per responsibility **across tabs**: binding a project has to reach every
+      tab's service, and nobody owns that yet (R-TABS-11, ownership section above) — today the
+      shared context's change flag decides, which silently drops every tab but the first.
 - [ ] Encapsulation: lane numbering is file logic in `LaneStore`, but the *rules* belong to core —
       moving them is R-LANE-5, open.
 - [x] No duplicated behaviour — the active-tab question is answered in one place, the guidelines are
