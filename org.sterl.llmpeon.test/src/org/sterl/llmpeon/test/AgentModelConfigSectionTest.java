@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
@@ -65,7 +66,6 @@ public class AgentModelConfigSectionTest extends AbstractSwtUiTest {
             });
         }
         ollamaSection = null;
-        PeonAiService.clearCurrent();
     }
 
     @Test
@@ -270,41 +270,34 @@ public class AgentModelConfigSectionTest extends AbstractSwtUiTest {
 
     // R-ATC-8 / Q2: the search preview button is enabled as soon as a live service exists —
     // no AiAgent is needed (search resolves via SearchAgentTool, agentForPreviewSlot → null).
+    // The live service reaches the section through the injected supplier (GR-4 — no static handle).
     @Test
     public void searchPreviewButtonEnabledWithoutAiAgent() {
-        PeonAiService.clearCurrent();
+        var service = ui(() -> {
+            var ccm = new ConfiguredChatModel(LlmConfig.builder()
+                    .model("test").url("http://localhost:0")
+                    .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                    .build());
+            return new PeonAiService(() -> {}, null, null, null, ccm);
+        });
+        var search = ui(() -> newSection(AiProvider.ANTHROPIC, AgentModelConfig.SEARCH, true, () -> service));
         try {
-            // GIVEN a live service (search has no AiAgent, but the button only needs current() != null)
+            var button = ui(() -> findPreviewButton(search));
+            assertNotNull("search section carries the preview button", button);
+            assertTrue("search preview button is enabled with a live service", button.isEnabled());
+            assertNull("search has no AiAgent preview target",
+                    service.agentForPreviewSlot(AgentModelConfig.SEARCH));
+        } finally {
             ui(() -> {
-                var ccm = new ConfiguredChatModel(LlmConfig.builder()
-                        .model("test").url("http://localhost:0")
-                        .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
-                        .build());
-                new PeonAiService(() -> {}, null, null, null, ccm);
+                search.dispose();
                 return null;
             });
-            var search = ui(() -> newSection(AiProvider.ANTHROPIC, AgentModelConfig.SEARCH, true));
-            try {
-                var button = ui(() -> findPreviewButton(search));
-                assertNotNull("search section carries the preview button", button);
-                assertTrue("search preview button is enabled without an AiAgent", button.isEnabled());
-                assertNull("search has no AiAgent preview target",
-                        PeonAiService.current().agentForPreviewSlot(AgentModelConfig.SEARCH));
-            } finally {
-                ui(() -> {
-                    search.dispose();
-                    return null;
-                });
-            }
-        } finally {
-            PeonAiService.clearCurrent();
         }
     }
 
     // R-ATC-8: without a live service the preview button is disabled (nothing to resolve against).
     @Test
     public void previewButtonDisabledWithoutService() {
-        PeonAiService.clearCurrent();
         var button = ui(() -> findPreviewButton(section));
         assertNotNull("the tools section carries the preview button", button);
         assertFalse("no live service → preview button disabled", button.isEnabled());
@@ -317,11 +310,17 @@ public class AgentModelConfigSectionTest extends AbstractSwtUiTest {
         return newSection(provider, "test", true);
     }
 
-    /** UI-thread only. Builds a section; the mock server only supplies the URL. */
+    /** UI-thread only. Builds a section; the mock server only supplies the URL. No live service. */
     private AgentModelConfigSection newSection(AiProvider provider, String agentId, boolean toolsField) {
+        return newSection(provider, agentId, toolsField, () -> null);
+    }
+
+    /** UI-thread only. Builds a section with an explicit live-service supplier for the preview. */
+    private AgentModelConfigSection newSection(AiProvider provider, String agentId, boolean toolsField,
+            Supplier<PeonAiService> serviceSupplier) {
         var base = LlmConfig.builder().providerType(provider).model("claude-x")
                 .url(mockLlmServer.getUrl()).timeout(Duration.ofSeconds(30)).build();
-        return new AgentModelConfigSection(shell, agentId, () -> base, toolsField);
+        return new AgentModelConfigSection(shell, agentId, () -> base, serviceSupplier, toolsField);
     }
 
     /** UI-thread only. The "Tools (CSV, empty = all):" label, or null when the section has no tools field. */

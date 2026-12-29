@@ -32,9 +32,8 @@ import org.sterl.llmpeon.agent.AgentModelSelection;
 import org.sterl.llmpeon.agent.AgentModelSelection.Target;
 import org.sterl.llmpeon.ai.ModelListCache;
 import org.sterl.llmpeon.mcp.McpServerConfig;
-import org.sterl.llmpeon.parts.AIChatView;
+import org.sterl.llmpeon.parts.tab.ChatSessionPanel;
 import org.sterl.llmpeon.parts.PeonConstants;
-import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.config.McpPreferenceInitializer;
 import org.sterl.llmpeon.parts.config.widgets.ModelComboWidget;
@@ -326,10 +325,10 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
                 McpPreferenceInitializer.saveServers(List.of(new McpServerConfig("docs", null,
                         "https://docs.example/mcp")));
                 McpPreferenceInitializer.setMcpEnabled(true);
-                var view = new AIChatView();
+                // sh: #195 — ChatSessionPanel instead of the old AIChatView monolith
                 var parent = new Composite(shell, SWT.NONE);
+                var view = new ChatSessionPanel(parent, null, null);
                 var statusLine = new StatusLineWidget(parent, SWT.NONE, value -> {}, value -> {}, value -> {});
-                setField(view, "parent", parent);
                 setField(view, "statusLine", statusLine);
                 var service = mcpService(view);
                 statusLine.setMcpEnabled(false);
@@ -382,11 +381,16 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     // service's sanitized failure text. Only the last hop (chatHistory/browser) is replaced by the
     // recording override — construction, installation, asyncExec, guards and dispose are production.
 
+    // sh: #195 refactor — onChatResponse lives in ChatSessionPanel now (AIChatView is a thin host)
     /**
      * The view under test: production except that the chat line is recorded instead of rendered.
      */
-    private static final class RecordingView extends AIChatView {
+    private static final class RecordingView extends ChatSessionPanel {
         final List<SimpleMessage> received = Collections.synchronizedList(new ArrayList<>());
+
+        RecordingView(Composite parent) {
+            super(parent, null, null);
+        }
 
         @Override
         public void onChatResponse(SimpleMessage m) {
@@ -397,25 +401,14 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     private record ProblemFixture(RecordingView view, Composite parent, McpConnectionService service,
             List<SimpleMessage> received) {}
 
+    // sh: #195 — the panel takes its parent at construction; no reflection
     /** UI-thread only, MCP disabled and without a server: construction must never connect or fetch. */
     private ProblemFixture newProblemFixture() {
         McpPreferenceInitializer.saveServers(List.of());
         McpPreferenceInitializer.setMcpEnabled(false);
-        var view = new RecordingView();
         var host = new Composite(shell, SWT.NONE);
-        setViewParent(view, host);
+        var view = new RecordingView(host);
         return new ProblemFixture(view, host, mcpService(view), view.received);
-    }
-
-    /** {@code parent} is declared by AIChatView, not by the recording subclass. */
-    private static void setViewParent(AIChatView view, Composite host) {
-        try {
-            var field = AIChatView.class.getDeclaredField("parent");
-            field.setAccessible(true);
-            field.set(view, host);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("AIChatView.parent is not writable — the problem handler has no host", e);
-        }
     }
 
     /** Idempotent: the view's own dispose and the service disconnect tolerate a second call. */
@@ -428,7 +421,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
                 return null;
             });
         } finally {
-            PeonAiService.clearCurrent();
             fixture.service().disconnect();
         }
     }
@@ -658,7 +650,8 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     }
 
 
-    private record McpCallbackFixture(AIChatView view, StatusLineWidget statusLine,
+    // sh: #195 — adapted to ChatSessionPanel
+    private record McpCallbackFixture(ChatSessionPanel view, StatusLineWidget statusLine,
             McpConnectionService service) {}
 
     private void awaitMcpToggle(StatusLineWidget statusLine, boolean expected) throws Exception {
@@ -689,14 +682,9 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return (ReentrantLock) field.get(service);
     }
 
-    private static McpConnectionService mcpService(AIChatView view) {
-        try {
-            var field = AIChatView.class.getDeclaredField("aiService");
-            field.setAccessible(true);
-            return ((PeonAiService) field.get(view)).getMcpConnectionService();
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
+    // sh: #195 — getService() is public; no reflection on a private aiService
+    private static McpConnectionService mcpService(ChatSessionPanel panel) {
+        return panel.getService().getMcpConnectionService();
     }
 
     private static void setField(Object target, String name, Object value) {

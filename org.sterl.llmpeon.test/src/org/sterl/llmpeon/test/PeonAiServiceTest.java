@@ -127,8 +127,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     }
 
     @After
-    public void clearCurrentService() {
-        PeonAiService.clearCurrent();
+    public void forgetAgentAfterEach() {
         forgetRememberedAgent();
     }
     
@@ -913,6 +912,49 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     }
 
     /**
+     * Issue #190 (chat tabs): every tab owns a PeonAiService. The tab scope isolates the agents'
+     * history files into the tab's own state dir and shares one workspace UserContext across the
+     * tab services. Nulls keep the single-view defaults (covered by
+     * {@link #persistentAgentsLiveInWorkspaceMetadataState()}).
+     */
+    @Test
+    public void test_tabScope_isolatesHistoryFiles_andSharesUserContext() throws Exception {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        forgetRememberedAgent();
+        var tabDir = Files.createTempDirectory("peon-chat-tab-");
+        try {
+            var sharedContext = new UserContext();
+            var ccm = new ConfiguredChatModel(LlmConfig.builder()
+                    .model("test")
+                    .url("http://localhost:0")
+                    .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                    .build());
+            var tabService = new PeonAiService(() -> {}, null, null, null, ccm, null, sharedContext, tabDir);
+
+            // THEN the tab service uses the shared context and persists into the tab's state dir
+            assertSame("tab service shares the workspace UserContext", sharedContext, tabService.getUserContext());
+            var dev = tabService.getAgent(AiDevAgent.NAME).orElseThrow();
+            var historyFile = dev.getMemory().historyFile().orElseThrow();
+            assertTrue("history file must live in the tab dir: " + historyFile, historyFile.startsWith(tabDir));
+
+            // AND a written message really lands in the tab dir (isolation is on disk, not only in the path)
+            dev.getMemory().add(UserMessage.from("tab message"));
+            assertTrue("history file is written on append", Files.isRegularFile(historyFile));
+
+            // AND a second service on the same tab dir resolves the same history files
+            var tabService2 = new PeonAiService(() -> {}, null, null, null, ccm, null, sharedContext, tabDir);
+            assertEquals(historyFile, tabService2.getAgent(AiDevAgent.NAME).orElseThrow()
+                    .getMemory().historyFile().orElseThrow());
+        } finally {
+            try (var entries = Files.list(tabDir)) {
+                for (var file : entries.toList()) Files.deleteIfExists(file);
+            }
+            Files.deleteIfExists(tabDir);
+            forgetRememberedAgent();
+        }
+    }
+
+    /**
      * Narrow test cleanup (ADR-0042 skill tests): remove ONLY the test's own skill files, plus the
      * skills dir itself only when left empty (i.e. created by the test). The rest of the project's
      * .agents tree stays — never delete a parent the test did not create (over-delete).
@@ -1449,7 +1491,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             prefs.put(PeonConstants.PREF_MCP_SERVERS, previousServers);
             prefs.putBoolean(PeonConstants.PREF_MCP_ENABLED, previousEnabled);
             prefs.flush();
-            PeonAiService.clearCurrent();
+            // sh: PeonAiService.clearCurrent() removed — statics dropped by #195
         }
     }
 
@@ -2657,17 +2699,8 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
                 aiService.searchAgentTool().isEmpty());
     }
 
-    // F4 test hygiene: the static handle is the last-constructed service and reset clears it.
-    @Test
-    public void currentIsTheLastConstructedService() {
-        try {
-            assertSame("the constructed service is current", aiService, PeonAiService.current());
-            PeonAiService.clearCurrent();
-            assertNull("clearCurrent resets the static handle", PeonAiService.current());
-        } finally {
-            PeonAiService.clearCurrent();
-        }
-    }
+    // The former static-handle test (currentIsTheLastConstructedService) is GONE with the static
+    // handle — its semantics (registry, activation, fallback) are covered by ChatTabsTest (GR-4 / issue #190 point 4).
 
     /**
      * R2 (org.sterl.llmpeon/docs/active-agent-persistence.md): the remembered agent is active again in

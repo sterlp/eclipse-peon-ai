@@ -18,6 +18,15 @@ Eclipse Peon AI is an Eclipse RCP plugin that integrates a lightweight, context-
 - **Text Editing**: Full undo/redo support (Ctrl+Z / Ctrl+Shift+Z) with context menu for copy, paste, cut operations
 - **Local LLM Support**: Works with Ollama for privacy-focused local inference
 - **Multi-Provider**: Supports various LLM providers through LangChain4j
+<!-- sh: multi chat tabs (issue #190) -->
+- **Multi-Tab Chat**: run several independent conversations side by side in one window
+
+<!-- sh: multi chat tabs (issue #190) -->
+Each chat tab is an independent conversation — its own history, its own agents, its own running
+turn — while the workspace context (project, selection, open file) stays shared across all tabs.
+Every tab gets a lane number (`#1`, `#2`, …) that names it; the label is freely renameable without
+touching the number. Closing the chat view (or restarting Eclipse) keeps every conversation: all
+tabs are restored with their history at the next start.
 
 ![example](./assets/example.png)
 

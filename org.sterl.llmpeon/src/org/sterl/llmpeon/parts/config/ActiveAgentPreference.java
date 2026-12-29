@@ -5,9 +5,7 @@ import java.util.Optional;
 import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.osgi.service.prefs.BackingStoreException;
-import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.shared.StringUtil;
 
 /**
@@ -28,10 +26,6 @@ public final class ActiveAgentPreference {
 
     public ActiveAgentPreference(IEclipsePreferences prefs) {
         this.prefs = prefs;
-    }
-
-    public static ActiveAgentPreference instance() {
-        return new ActiveAgentPreference(InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID));
     }
 
     public void save(String agentName) {
