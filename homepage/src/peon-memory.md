@@ -29,6 +29,8 @@ You can also ask the AI directly to manage stored guidelines:
 - **Edit**: "Change guideline #2 to ..." 
 - **Reset**: "Clear all memory" (requires explicit confirmation)
 
+Alternatively, click the **Agent Memory button** in the chat view's tab bar to browse all stored guidelines in a read-only dialog.
+
 ### How it works
 
 
