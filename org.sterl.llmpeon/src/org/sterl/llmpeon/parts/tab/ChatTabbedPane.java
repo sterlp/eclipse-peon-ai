@@ -139,27 +139,25 @@ public class ChatTabbedPane {
     ChatTab addTab() { // package-private: test seam
         var open = tabs.stream().map(t -> t.laneNumber).toList();
         var number = LaneStore.smallestFreeNumber(lanesDir(), open);
-        return createTab(number, lanesDir().resolve(String.valueOf(number)), "#" + number);
+        return createTab(number, lanesDir().resolve(String.valueOf(number)), null);
     }
 
     /** The legacy first tab: number 1, history dir = the workspace state root (never deleted). */
     private ChatTab addLegacyTab() {
-        var label = LaneStore.readLabel(legacyStateDir());
-        return createTab(1, null, label != null ? label : "#1");
+        return createTab(1, null, LaneStore.readLabel(legacyStateDir()));
     }
 
     /** Restores every persisted lane (ascending) with its label; #1 stays selected (the anchor). */
     private void restoreExistingLanes(ChatTab legacy) {
         for (var number : LaneStore.existingLanes(lanesDir())) {
             var dir = lanesDir().resolve(String.valueOf(number));
-            var label = LaneStore.readLabel(dir);
-            createTab(number, dir, label != null ? label : "#" + number);
+            createTab(number, dir, LaneStore.readLabel(dir));
         }
         select(legacy);
     }
 
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
-    private ChatTab createTab(int number, @Nullable Path stateDir, String title) {
+    private ChatTab createTab(int number, @Nullable Path stateDir, @Nullable String label) {
         var composite = new Composite(folder, SWT.NONE);
         var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir, windowMemoryTool);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
@@ -167,7 +165,7 @@ public class ChatTabbedPane {
         var item = new CTabItem(folder, SWT.NONE);
         item.setControl(composite);
         item.setData(tab);
-        item.setText(title);
+        item.setText(titleFor(number, label));
         tab.item = item;
         tabs.add(tab);
         select(tab);
@@ -176,8 +174,8 @@ public class ChatTabbedPane {
 
     /**
      * The activated tab becomes the service the config UI resolves through the registry.
-     * The title is the persisted label ("#n" default) — set at creation/restore/rename ONLY,
-     * never dynamically: the agent name must not overwrite the user's label (R-LANE-5).
+     * The title (titleFor) is written at creation/restore/rename ONLY, never dynamically: the
+     * agent name must not overwrite the user's label (R-LANE-5).
      */
     private void activate(ChatTab tab) {
         chatTabs.setActive(tab.panel.getService());
@@ -222,15 +220,50 @@ public class ChatTabbedPane {
     private void renameTab(ChatTab tab) {
         if (tab == null) return;
         var dialog = new InputDialog(folder.getShell(), "Rename chat tab", "Tab name:",
-                tab.item.getText(), null);
+                renameInitialText(tab), null);
         if (dialog.open() == InputDialog.OK) {
-            var name = dialog.getValue().trim();
-            if (!name.isEmpty()) {
-                tab.item.setText(name);
-                // the label persists with the lane; the NUMBER (its address) never changes
-                LaneStore.writeLabel(labelDir(tab), name);
-            }
+            applyRename(tab, dialog.getValue());
         }
+    }
+
+    /**
+     * R-TABS-13 (org.sterl.llmpeon/docs/chat-tabs.md): the dialog opens with the stored LABEL,
+     * never with the composed title — that would stack another number into the label every round.
+     */
+    String renameInitialText(ChatTab tab) { // package-private: test seam
+        var label = LaneStore.readLabel(labelDir(tab));
+        return label == null ? "" : label;
+    }
+
+    /**
+     * Stores the typed name as this lane's label and repaints its title. A leading "#<n>" of THIS
+     * lane goes first (R-TABS-13) — the user may have copied the displayed title. What is left
+     * empty changes nothing: the current label and title stay.
+     */
+    void applyRename(ChatTab tab, String typed) { // package-private: test seam
+        var label = withoutOwnNumber(tab.laneNumber, typed == null ? "" : typed.trim());
+        if (label.isEmpty()) return;
+        tab.item.setText(titleFor(tab.laneNumber, label));
+        // the label persists with the lane; the NUMBER (its address) never changes
+        LaneStore.writeLabel(labelDir(tab), label);
+    }
+
+    /**
+     * R-TABS-9 (org.sterl.llmpeon/docs/chat-tabs.md): the ONE title rule — "#<n>" plus the label
+     * when one exists. The number is the lane's address (its history dir, its lane messages), so no
+     * state — fresh tab, restore, rename — may show a title without it. Persisted stays the bare
+     * label; the composition is a display rule, nothing is migrated.
+     */
+    private static String titleFor(int laneNumber, @Nullable String label) {
+        return label == null || label.isBlank() ? "#" + laneNumber : "#" + laneNumber + " " + label;
+    }
+
+    /** This lane's prefix only, and only when what follows starts apart from it — "#22" is not "#2". */
+    private static String withoutOwnNumber(int laneNumber, String text) {
+        var prefix = "#" + laneNumber;
+        if (!text.startsWith(prefix)) return text;
+        var rest = text.substring(prefix.length());
+        return rest.isEmpty() || Character.isWhitespace(rest.charAt(0)) ? rest.trim() : text;
     }
 
     /**

@@ -682,16 +682,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return panel.getService().getMcpConnectionService();
     }
 
-    private static void setField(Object target, String name, Object value) {
-        try {
-            var field = target.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(target, value);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
     // --- helpers ---
 
     /** The widget plus the RowLayout parent it builds into. */

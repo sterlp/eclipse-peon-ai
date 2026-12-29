@@ -74,4 +74,19 @@ public abstract class AbstractUnitTest {
         assertTrue("Could not find: \n" + content + "\nin:\n"
                 + textMessages.stream().collect(Collectors.joining("\n")), match.isPresent());
     }
+
+    /**
+     * Writes a private field of a production object — for the cases where a collaborator is built
+     * inside a constructor and the only honest observation point is that field (e.g. replacing a
+     * panel's status line to see what a repaint pushed into it).
+     */
+    public static void setField(Object target, String name, Object value) {
+        try {
+            var field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("field '" + name + "' not available on " + target.getClass(), e);
+        }
+    }
 }
