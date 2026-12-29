@@ -13,12 +13,19 @@ TurnClaim gegen R-ST1). Hier nur, was kein eigenes Doc hat:
   Regeln sind gebaut, ihre BDD-Tests grün (UC-AMD-1, UC-AMD-2) — der Tag gilt als Pauls Abnahme.
   Andere Lesart: zurück auf 🚧 bis er die Textknopf-Version in seiner laufenden Workbench gesehen hat.
 - ⏳ **CHANGELOG-Abschnitt `2.21.1` ist eine Setzung von Jon** (29.12.): die Überschriften folgen den
-  p2-Tags, die Nummer ist Pauls Hand. Inhalt: Multi chat tabs + „Agent Memory button follows the
-  active tab".
-- ⏳ **`PlatformLogWatch` ist der neue geteilte Log-Fänger im Test-Plugin** (Severity UND
-  Meldungsfamilie, ADR-0085). `McpConnectionServiceTest` behält in diesem Zyklus seine eigene
-  ERROR-only-Kopie — Migration ist ein eigenes, rein mechanisches Inkrement, weil ausgerechnet die
-  MCP-Suite am fragilsten ist und ihr `report()` Forensik an den Refresh-Jobs trägt.
+  p2-Tags, die Nummer ist Pauls Hand. Inhalt: Multi chat tabs (Added) + geteilter Agent-Memory-Store
+  (Fixed).
+- ❓ **Geteiltes Werkzeug, geteiltes Stadium** (Fund aus Inkrement 2, ADR-0087): der Agent-Memory-Store
+  ist jetzt einmal pro Fenster und hängt in jedem Tab-`ToolService`. `AbstractTool` hält `monitor` und
+  `request` pro Instanz (`core/.../tool/tools/AbstractTool.java:14,61-64`), also kann die
+  „Stored: …"-Zeile eines Tabs im Turn eines anderen landen, wenn zwei Tabs gleichzeitig Tool-Runden
+  fahren. Dieselbe Klasse von Problem ist für die disk-Tools schon notiert (Night-Cycle 4, 2026-10-15).
+  Richtiger Ort: O-MEM-1 (Core-`MemoryStore`) plus Request-/Monitor-Reichweite im Werkzeug — nicht im
+  Tab-Zyklus zu entscheiden.
+- ⏳ **Ein Log-Fänger für Tests wird wieder auftauchen müssen** (29.12.): der in diesem Zyklus gebaute
+  `PlatformLogWatch` wurde mit der Registry-Route wieder entfernt, die ihn brauchte (ADR-0087). Wenn
+  `McpConnectionServiceTest` auf eine gemeinsame Seam umzieht (Severity UND Meldungsfamilie), führt sie
+  jemand Neues ein — dann mit Emittierer-Vorspann, damit ein Störer einen Namen hat.
 - ❓ **Fremd-PR ohne unsere Doc- und Testform** (Wiederfall von PR #186, jetzt zum zweiten Mal):
   PR #195 kam mit eigenem Doc-Präfix `_sh-`, mit `<!-- sh: -->`-Markern im Code, mit ✅ in der
   index-Zeile und mit Testzahlen im Doc. Von Jon in diesem Zyklus aufgeräumt. Offene Regel für uns:
@@ -32,13 +39,11 @@ TurnClaim gegen R-ST1). Hier nur, was kein eigenes Doc hat:
   Monitor des Tool-Rounds, der ihn zuletzt gesetzt hat — ein Dialog hat keinen Round und würde die
   Zeile in einen fremden oder längst beendeten Turn schreiben. Anders entschieden hieße: ein eigener
   View-seitiger Emit-Pfad mit eigener Regel.
-- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): die Assertion pumpt maximal
-  500 `readAndDispatch()`-Pässe; gemessen im seriellen Vollauf braucht cocoa ~1.900 Pässe, bis der
-  `asyncExec` aus `AgentMemoryDialog.focusTableInitially` bedient wird (`pumped=1896`,
-  `asyncProbeRan=1`, `activeShell=Shell` — ein früher gemeldeter „key window"-Blocker stammte aus
-  zwei parallelen PDE-Läufen). `display.getFocusControl()` bleibt damit ein unzuverlässiger Zeuge,
-  Fokus beim Öffnen gilt nach Pauls Smoke-Test: Assertion raus, `asyncExec` bleibt
-  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md)).
+- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): SWT-Fokus ist im PDE-Harness
+  nicht beweisbar — im seriellen Vollauf braucht cocoa deutlich mehr `readAndDispatch()`-Pässe, als der
+  bisherige Pump-Rahmen zulässt, und `display.getFocusControl()` ist kein Zeuge. Fokus beim Öffnen gilt
+  nach Pauls Smoke-Test: Assertion raus, `asyncExec` in `AgentMemoryDialog.focusTableInitially` bleibt
+  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md); Pump-Grenze im Skill `peon-swt-measure-probe`).
 - ⏳ **Nutzerdoku-Obergrenze 200 plus Überlauf-Satz** (Jon 29.12.): `homepage/src/peon-memory.md`
   nannte 500, die Ablage grenzt bei 200 (`WorkspaceMemoryTool.MAX_ENTRIES`); der Satz „when full, the
   oldest guideline is automatically removed" bleibt stehen, weil er das gebaute Verhalten beschreibt —

@@ -6,9 +6,8 @@ idPrefix: AMD
 Technical home: `org.sterl.llmpeon` — `parts/widget/AgentMemoryDialog.java`, `parts/AIChatView.java` (toolbar), `parts/toolbar/AgentMemoryHandler.java`; data from `org.sterl.llmpeon.core` (`memory/guideline`). The UI term "Agent Memory" refers to the workspace-stored guidelines managed by `WorkspaceMemoryTool` (`parts/tools/memory`) — "workspace" names the storage scope, "agent memory" the user-facing view.
 
 Status: ◐ partly done. The read-only view (PR #196), the forget button (R-AMD-1) and the clean
-disposal (R-AMD-2) are built and shipped with `2.21.0`. R-AMD-3 — the button follows the active chat
-tab — was added after PR #195 merged the tabbed view and is ✅ for the routing test, pending Paul's
-smoke test of the visible button in a tabbed window.
+disposal (R-AMD-2) are built and shipped with `2.21.0`. R-AMD-3 — one shared store per window — is
+🚧: it came out of the review of the merged tab view (PR #195) and is not built yet.
 
 ## Goal
 
@@ -34,7 +33,7 @@ Before this feature the stored guidelines could only be viewed through chat phra
 
 ### R-AMD-1 — Forget is the dialog's only write action ✅
 
-A trash button in the dialog's button bar forgets the selected guideline — one click, no
+A text button in the dialog's button bar forgets the selected guideline — one click, no
 confirmation, no undo. The dialog is handed exactly two operations when it opens — read the list,
 forget a 1-based slot — and owns no copy of the guidelines and no `@Tool` method, so the mutation
 lives in one place while the dialog stays a view
@@ -51,7 +50,7 @@ chat and dialogs is `flat-action-buttons.md`, still in design.
 ```gherkin
 Given the dialog is open with the guidelines "alpha", "bravo" and "charlie"
   And the row "bravo" is selected
-When the user presses the trash button
+When the user presses the Forget button
 Then the stored guidelines are "alpha" and "charlie"
   And the table shows two rows with the slots 1 and 2
   And the detail shows the text of the guideline that now sits at the deleted position
@@ -94,31 +93,34 @@ Then no "Unhandled event loop exception" is logged
   And the transparent caret image is disposed exactly once
 ```
 
-### R-AMD-3 — One button per window, it opens the active tab 🚧
+### R-AMD-3 — One store per window, the button opens it 🚧
 
 The chat view holds several chat tabs since
-[chat-tabs.md](chat-tabs.md). The button belongs to the window, not to a tab: the guidelines live in
-one workspace-wide store, so a second button per tab would show and change the same list. The view
-host builds the toolbar once and routes the click to the tab the user is looking at — resolved
-through the tab registry, never through a service the host keeps for itself (ADR-0086: the UI reaches
-for the store, and the registry is who says which tab is active). If no tab is registered, the click
-logs and opens nothing — an empty dialog claiming "no memory stored" would hide a wiring fault.
+[chat-tabs.md](chat-tabs.md). Guidelines are workspace knowledge, not conversation knowledge, so the
+window owns exactly one store: the view host creates it and hands it to every tab it opens. The
+button belongs to the window too — one button, not one per tab — and opens that single store.
 
-#### UC-AMD-3: The button opens the guidelines of the active tab
+Consequences the user can feel, and must be able to trust:
+
+- A guideline forgotten through the dialog is gone for every tab, and the slot numbers every tab
+  injects shift the same way.
+- A guideline one tab's agent stores is in every other tab's Memory block from its next turn.
+- Two Eclipse **windows** are two stores in RAM over the same stored value; the last writer wins.
+  That is the pre-tab behaviour and is not improved here — one window is the supported shape.
+
+**WEIL** (found in review 2026-12-29, before this rule existed): with one tab per conversation, a
+store per tab means a RAM copy per tab and a save of the whole list per tab — forgetting in one tab
+left the other tabs showing the old list, and the next `memoryAdd` there wrote their stale copy back
+and resurrected what was forgotten. The number of stored guidelines is capped at 200 and the list is
+saved whole, so a stale copy does not merely miss an update, it overwrites.
+
+#### UC-AMD-3: All tabs of a window share one store
 
 ```gherkin
-Given two chat tabs are open and the second one is active
-  And the store holds the guidelines "alpha" and "bravo"
-When the user clicks the Agent Memory button
-Then the dialog shows both guidelines with the slots 1 and 2
-  And the store is read from the active tab's service, not from a service of the first tab
-```
-
-```gherkin
-Given no chat tab is registered
-When the user clicks the Agent Memory button
-Then no dialog opens
-  And one warning is logged
+Given a window with two chat tabs and the guidelines "alpha" and "bravo"
+When the dialog forgets "bravo"
+Then both tabs report the stored guidelines as "alpha"
+  And no tab still holds a private copy that could write "bravo" back
 ```
 
 

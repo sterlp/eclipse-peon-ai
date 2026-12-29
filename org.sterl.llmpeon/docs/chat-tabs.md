@@ -93,6 +93,12 @@ Closing a tab deletes its conversation and frees its number; closing the view ke
 conversation. The widgets of a closed tab are released, not only its model entry — a closed tab must
 not keep its whole widget tree (including the browser) alive.
 
+Exception, and the user meets it: **lane 1 is the legacy history root**, its directory is never
+deleted, so closing the first tab while others exist keeps conversation #1 intact and recreates that
+tab at the next view creation. Surprising but intentional — deleting it would delete the history of
+every workspace that had a single chat before tabs
+([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-5).
+
 #### UC-TABS-4: A closed tab releases its widgets
 
 ```gherkin
@@ -176,4 +182,10 @@ Every restored lane builds its service when the view is created. The cost is kno
 `LaneStoreTest` (numbering, scan, labels), `ChatTabsTest` (registry semantics), `TurnClaimTest`
 (exclusion both ways, release, re-claim), `ChatTabbedPaneTest` (programmatic creation activates,
 restore selects the legacy lane, close disposes), `PeonAiServiceTest` (per-tab history isolation with
-a shared context). Keys and the visible tab bar are not among them — R-TABS-7.
+a shared context).
+
+Honest gaps: `TurnClaimTest` proves the claim primitive, not that every callsite in the panel claims
+before clearing or compacting — those four callsites are read by review, not by a test. Keys and the
+visible tab bar are not among them either (R-TABS-7). Two Eclipse **windows** (not tabs) still build
+one AI service each with their own MCP set and their own history root; that is unchanged from before
+tabs and not covered here.

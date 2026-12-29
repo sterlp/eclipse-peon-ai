@@ -12,8 +12,11 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 - **Multi chat tabs** — every tab is its own conversation with its own model and its own history,
   while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/chat-tabs.md))
 
-- **The Agent Memory button follows the active tab** — one button per window opens the tab you are
-  looking at; while no chat tab is open it logs instead of showing an empty dialog.
+### Fixed
+
+- **Agent memory is shared by all chat tabs of a window** — forgetting a guideline now forgets it
+  everywhere. Before this every tab kept its own copy of the list, so the next thing a tab stored
+  wrote its stale copy back and brought the forgotten guideline to life again.
   ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md))
 
 

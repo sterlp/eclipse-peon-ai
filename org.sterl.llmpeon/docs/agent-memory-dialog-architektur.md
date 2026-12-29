@@ -1,6 +1,8 @@
 # Agent Memory Dialog — Architektur
 
-> **Status:** 🚧 · **Fachdoc:** [agent-memory-dialog.md](agent-memory-dialog.md) (R-AMD-1, R-AMD-2) ·
+> **Status:** 🚧 · **Fachdoc:** [agent-memory-dialog.md](agent-memory-dialog.md) (R-AMD-1, R-AMD-2,
+> R-AMD-3) · **ADR:** [0086](../../docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md),
+> [0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md) ·
 > Technische Heimat: `org.sterl.llmpeon` — `parts/widget/AgentMemoryDialog.java`,
 > `parts/AIChatView.java` (Öffnen), Ablage in `parts/tools/memory/WorkspaceMemoryTool.java`
 
@@ -25,9 +27,15 @@ löschte der Dialog in einen fremden oder längst beendeten Turn.
 
 | Richtung | Gegenüber | Wofür |
 |---|---|---|
-| genutzt von | `AIChatView.openAgentMemoryDialog()` (Laufzeit-Toolbar) | öffnet den Dialog und übergibt die Ablage |
+| genutzt von | `AIChatView.openAgentMemoryDialog()` (Laufzeit-Toolbar) | öffnet den Dialog und übergibt die Ablage des Fensters |
 | nutzt | Ablage: `read()` · `forget(slot)` | Liste anzeigen, ein Slot dauerhaft entfernen |
-| nicht genutzt | `WorkspaceMemoryTool`-Werkzeugmethoden, `AiMonitor` | bewusste Grenze — der Dialog emittiert nicht in den Chat |
+| nicht genutzt | `WorkspaceMemoryTool`-Werkzeugmethoden, `AiMonitor`, `ChatTabs` | bewusste Grenze — der Dialog emittiert nicht in den Chat und fragt nicht, welcher Tab aktiv ist |
+
+**Besitz der Ablage:** das Fenster. `AIChatView` erzeugt das eine `WorkspaceMemoryTool` in
+`createPartControl` und reicht es an jeden Chat-Tab weiter
+([chat-tabs-architektur.md](chat-tabs-architektur.md)); der Dialog bekommt dasselbe Objekt. Ein Tab
+darf keine eigene Instanz bauen — die würde die vollständige Richtlinienliste zurückgeschrieben und
+näme anderen Tabs etwas weg ([ADR-0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md)).
 
 Input: die beiden Vorgänge beim Öffnen. Output: geänderte Ablage; sonst nichts (kein Chat, kein Log).
 
@@ -44,7 +52,7 @@ sequenceDiagram
   D->>S: read()
   S-->>D: Guidelines in Slot-Reihenfolge
   Note over D: Zeilenmodell, Filter und Sortierung<br/>leben nur hier
-  U->>D: Papierkorb bei Zeile "bravo" (Slot 2)
+  U->>D: Forget bei Zeile "bravo" (Slot 2)
   D->>S: forget(2)
   S-->>S: entfernen und persistieren
   D->>S: read()

@@ -3,81 +3,62 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-29 — Agent Memory: Vergessen + Caret-Fix gebaut, wartet auf Pauls Smoke
+## Stand 2026-12-29 abends — Chat-Tabs gemerged, Agent-Memory-Store repariert, wartet auf Pauls Smoke
 
-- Branch `feature/agent-memory-forget` (Base `71ec6048`): `c1a06bee` Caret gibt sein Bild ab
-  (UC-AMD-2), `e2d16744` Vergessen über die Ablage (UC-AMD-1), `8b6ef717` Review-Nacharbeit, dazu
-  Docs-Commits `06c1bc9b` und der Docs-Nacharbeit-Zug. Gate: 642 Tests / 0 Failures (PDE cocoa),
-  `lintDocsAndTests` meldet für UC-AMD-1/UC-AMD-2 weder VERWAIST noch UNBELEGT.
-- Review einmal, REJECTED, eine Nacharbeit: `writeRows` durfte bei fehlender Auswahl nicht vor dem
-  Leeren des Detail-Bereichs zurückkehren (Vergessen mit Filter ließ den Text der gelöschten
-  Richtlinie stehen), Knopf-Enablement war unbelegt, fehlgeschlagener Write jetzt gefangen und
-  geloggt. Architektur-Check passt: Dialog kennt weder `WorkspaceMemoryTool` noch `AiMonitor` noch
-  eine `@Tool`-Methode, eine Remove-Stelle in der Ablage.
-- Docs: R-AMD-1 + R-AMD-2 in `org.sterl.llmpeon/docs/agent-memory-dialog.md`, neues
-  Architektur-Doc `agent-memory-dialog-architektur.md`, ADR-0086 (UI greift den Store, nie das
-  Werkzeug). Status bleibt 🚧 — ✅ setzt Jon erst nach Pauls Smoke.
+- main = `a561e06c` (PR #195 Multi chat tabs, von Paul im GitHub-UI gemerged) + Tag `2.21.0` auf
+  `8b307b1f` (Agent Memory Dialog inkl. Forget).
+- Branch `fix/chat-tabs-agent-memory-restore` (Base `a561e06c`, gepusht, kein Merge):
+  `16aed29b` CHANGELOG englisch/2.21.0 · `02e4d5f7` Host-Naht · `53030222` UC-TABS-Marker ·
+  `30fc57a7` Docs · `836e9098` ein Store pro Fenster. Gate: core 1970 / plugin 667 Tests,
+  0 Failures, 1 Skipped; `lintDocsAndTests` (UC-(AMD|TABS)) 0 Befunde.
+- Der UI-Merge hatte `AIChatView` Compile-rot hinterlassen (drei Methoden ohne Felder, kein Aufrufer).
+  Erste Reparatur führte die Klick-Route über die Registry — mein Review hat darunter den echten
+  Fehler gefunden: **ein `WorkspaceMemoryTool` pro Tab**, jede Kopie schreibt die ganze Liste zurück
+  → Vergessen in Tab A war nach dem nächsten `memoryAdd` in Tab B wieder da. Jetzt: das Fenster
+  erzeugt den Store und reicht ihn durch (Host → Pane non-null → Panel → `PeonAiService` 9-Arg →
+  `SharedToolsComponent`), Registry ist raus, `PlatformLogWatch` wieder gelöscht.
+- Docs: neues Feature-Doc `chat-tabs.md` (R-TABS-1…8, UC-TABS-1…8) + `chat-tabs-architektur.md`,
+  `_sh-`-Präfix und `// sh:`-Marker raus, `agent-memory-dialog.md` R-AMD-3 neu gefasst,
+  ADR-0087, lanes.md-Hinweis (Regel-Status unverändert), CHANGELOG `2.21.1`.
 
 ## Nächste Schritte
 
-1. Pauls Smoke auf diesem Branch: Papierkorb (ein Klick, Liste neu, Slots rücken zusammen),
-   Filter + Vergessen (nichts sichtbar → Detail leer), Dialog schließen (kein NPE im Workbench-Log),
-   Icon hell/dunkel, Fokus beim Öffnen.
-2. Nach dem Smoke: ❌/🚧 → ✅ in `agent-memory-dialog.md` plus index.md-Zeile, dann Pauls squash auf
-   main; Auslieferung braucht einen neuen Tag (`2.20.7` enthält Agent Memory nicht).
-3. PR #195 (Multi chat tabs, `oualisalaheddine1`, head `da90961f`): Konflikt in `AIChatView.java` ist
-   jetzt real — die Agent-Memory-Toolbar muss in `ChatSessionPanel` portiert werden, falls #195 die
-   View spaltet; fachlich offen bleibt der Streit mit `lanes.md` (R-LANE-5 ❌, Paul-Anweisung 24.12.
-   „erst gebaut, wenn ein Produkt sie braucht"), R-LANE-4 (geteilte MCP-Verbindungen) fehlt, dazu
-   `_sh-`-Marker und ein zweites R-LANE-5-Doc. Notizen: `peon-plan/pr-195-multi-chat-tabs.md`.
-4. feature-after-main: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump (Pins 1.23.0 /
-   1.23.0-beta33, lokaler Checkout 1.26.0-beta36-SNAPSHOT). Messung:
-   `peon-plan/dependency-gate-analysis.md` (untracked).
-5. R-PI7 in `docs/pipeline.md` steht weiter auf ❌: Beweislage braucht den PR-Lauf aus
-   `ci/artifact-retention` mit „Retention days: 2" im Upload-Step.
-6. O-MEM-1 (`org.sterl.llmpeon.core/docs/memory-tool.md`, ❓): Plugin-Werkzeug → core `MemoryStore`.
-   Die Dialog-Naht (`read`/`forget`) muss dabei unverändert bleiben — Messlatte im Architektur-Doc.
-7. ⏳-Punkte zur Bestätigung: `docs/open-points.md` (kein Chat-Eintrag beim Vergessen,
-   Fokus-Assertion entfällt, Nutzerdoku 200 + Überlauf-Satz, Speicherfehler nur geloggt).
-8. `test-honesty` liegt im globalen Raum `~/.peon/skills` und hat dort zwei neue Punkte bekommen —
-   die müssen nach `ai-skill-codex` zurück, sonst überschreibt Pauls Sync sie.
-9. `main = 2114523c` — der Textknopf-Fix ist gesquasht (Branch gelöscht, Regel 29.12.). Offen: Pauls
-   Smoke-Test von main, danach Tag `2.20.8` (Paul) und erst dann mein ✅-Flip für
-   R-AMD-1/R-AMD-2 plus Plan-Archivierung. CI auf main abwarten, bevor der Tag sitzt.
-10. Kleine Code-Hygiene aus demselben Fund: `FORGET_LABEL` lebt auf der Testseite — gehört als
-    `public static final` in `AgentMemoryDialog`, der Test prüft dann „nicht leer" und „nicht der
-    OK-Knopf" (Fall 3 im Skill `test-honesty`).
+1. Paul: Smoke auf dem Branch — Knopf öffnet den Dialog, Tab anlegen/schließen/umbenennen, Ctrl+Tab,
+   Restore nach Neustart, und der neue Fall: Richtlinie in Tab A vergessen → Tab B zeigt sie nicht
+   mehr und speichert sie nicht zurück. Danach CI abwarten, squashen, Tag.
+2. Jon nach dem Smoke: R-AMD-3 und die Chat-Tabs-Regeln auf ✅, `chat-tabs.md`-Statuszeile,
+   Plan-Archivierung (`peon-plan/active-plan.md`).
+3. VIER Entscheidungen von Paul stecken in `org.sterl.llmpeon/docs/chat-tabs.md` „Open": Ctrl+T/Ctrl+W,
+   MCP pro Tab gegen R-LANE-4, Mikrofon pro Tab, TurnClaim gegen R-ST1. Dazu lanes.md: gilt „ein
+   Produkt braucht sie" jetzt für R-LANE-2/4/5?
+4. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
+   (`peon-plan/dependency-gate-analysis.md`, untracked).
+5. R-PI7 in `docs/pipeline.md` bleibt ❌: Beweis braucht den PR-Lauf aus `ci/artifact-retention`.
+6. O-MEM-1 (core `MemoryStore`): Dialog-Naht `read`/`forget(slot)` muss unverändert bleiben; dort
+   gehört auch der geteilte `AbstractTool.monitor`-Fall hin (open-points ❓).
 
 ## Fallstricke
 
-- Ein geteiltes Werkzeug-Objekt ist kein UI-Dienst: `onTool` schreibt in den Monitor des letzten
-  Tool-Rounds (`AbstractTool.java:19,60-64`); UI greift den Store. ADR-0086.
-- Caret-Bild: SWT gibt das Caret erst nach dem DisposeListener des `StyledText` frei —
-  `setImage(null)` vor `image.dispose()`; `setCaret(null)` löst das Bild nicht ab (R-AMD-2).
-- `writeRows`: frühes `return` vor dem Leeren des Detail-Bereichs ist ein Wahrheitsfehler — genau
-  dort saß der Review-Befund.
-- PDE/Fokus: `display.getFocusControl()` ist kein Beweis (ADR-0080, Skill `eclipse-preferences`);
-  cocoa bedient einen `asyncExec` im Vollauf erst nach ~1.900 `readAndDispatch`-Pässen. Nie zwei
-  PDE-Läufe parallel — beide Ergebnisse wertlos.
-- Neue Naht ⇒ „rot vor Fix" unmöglich (Compile-Rot): Mutationsbeweis mit gemeldetem Rot-Set
-  verlangen, Rückbau per `grep -rn MUTATION` belegen lassen.
-- Platform-Log in Tests: severity ERROR **und** unsere Meldungsfamilie, nie Rohzahl oder
-  Bundle-Filter (ADR-0085); slf4j gebündelter Bibliotheken läuft über `EclipseSlf4jLogger` hinein.
-- `0 tests ran`: Trust-Dialog, `version.ini`-Dialog, korrupter `peon-test-ws` (Kopie umbenennen).
-- Fork-PRs markieren ihre Docs selbst auf ✅; der Statusmarker kommt erst nach CI und Pauls Smoke.
-- `lanes.md` (core, `LANE`) besitzt die Lane-Regeln — ein Plugin-Doc, das R-LANE-5 nacherzählt, ist
-  ein zweites SOLL.
-- Jeder PDE-Lauf schreibt `test_project/.classpath` um — zurücksetzen, nie committen.
-- MCP: leere Config NIEMALS als `""` an `DefaultMcpClient` (ADR-0084); `mcp.md` hat kein `idPrefix`.
-- `eclipse*`-Tools verlangen Workspace-Pfade; `diskReplaceLines` ersetzt hier nicht, sondern fügt
-  ein — Zeilenarbeit mit `diskEditFile` und exaktem Anker, danach zurücklesen.
-- Build- und Testlaufregeln stehen im Skill `peon-build-test`. Plan-Datei, Status und Abnahme
-  ausschließlich Jon.
+- Ein Werkzeug-Objekt ist kein zustandsloser Dienst: `WorkspaceMemoryTool` lädt im Konstruktor und
+  schreibt die ganze Liste → Besitzer ist das Fenster. ADR-0087. Vorher: ADR-0086.
+- GitHub-UI-Merge: „Accept incoming" war für `AIChatView` richtig, aber der Merge blieb rot — bei
+  einer Umstrukturierung (View → Host + Panels) muss danach portiert werden, das löst kein Klick.
+- Merge-Konfliktfläche dieses Merges: nur 4 Dateien; `MANIFEST.MF` (lazy + `e4.ui.workbench`) und
+  `PeonAiService` (`getWorkspaceMemoryTool()`) waren die stillen Stellen.
+- `eclipseReadProjectProblems` ignoriert `severity=ERROR` (liefert Warnen mit) und meldet nach Edits
+  lange STALE Blöcke aus Zwischenständen — immer erst `eclipseBuildProject`, dann lesen.
+- `grep -rn MUTATION <Modulordner>` trifft immer `resources/chat/diff2html-ui.min.js`
+  (MutationObserver) — Mutations-Gate immer auf `*/src`.
+- Neues Feature-Doc mit `idPrefix` weckt den Linter: erst IDs ziehen (`nextIds`), dann markersetzen,
+  sonst `UNBELEGT_ERLEDIGT`. Präfix `CT` war schon belegt (compact-lock) → `TABS`.
+- Jeder PDE-/Maven-Lauf schreibt `test_project/.classpath` um — zurücksetzen, nie committen.
+- Docs committen, bevor der CHANGELOG auf sie zeigt: `chat-tabs.md` musste mit in den Docs-Commit,
+  sonst hing der Link aus dem Code-Commit.
 
 ## Ablagen
 
 - [open-points.md](open-points.md) · [resolved-points.md](resolved-points.md) · [open-to-discuss.md](open-to-discuss.md)
 - Modul-Indexen: [Core](../org.sterl.llmpeon.core/docs/index.md), [Plugin](../org.sterl.llmpeon/docs/index.md)
-- Arbeitsdateien (untracked): `peon-plan/active-plan.md` (dieser Zyklus, nach dem ✅-Flip archivieren),
+- Arbeitsdateien (untracked): `peon-plan/active-plan.md` (nach dem ✅-Flip archivieren),
   `peon-plan/pr-195-multi-chat-tabs.md`, `peon-plan/dependency-gate-analysis.md`, `peon-plan/mcp-review.md`,
   `peon-plan/archive/`

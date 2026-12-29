@@ -1,7 +1,10 @@
 # Chat Tabs Architektur
 
-> **Status:** 🚧 | **Fachdoc:** [chat-tabs.md](chat-tabs.md) | **ADRs:** ADR-0086 (UI greift den
-> Store, nie das Werkzeug) · Geplant: ADR "OSGi-Registry als Stopgap vor dem Core-`LaneRegistry`"
+> **Status:** 🚧 | **Fachdoc:** [chat-tabs.md](chat-tabs.md) | **ADRs:**
+> [0086](../../docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md) (UI
+> greift den Store, nie das Werkzeug) ·
+> [0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md) (der Memory-Store gehört dem
+> Fenster) · Geplant: ADR "OSGi-Registry als Stopgap vor dem Core-`LaneRegistry`"
 
 ## Verantwortung & Abgrenzung
 
@@ -16,6 +19,10 @@
   `ChatTabs` registry. Nothing else may answer that question, in particular no static field and no
   "last built service" memory. The view host owns the registry instance and publishes it as an OSGi
   service so components without an injection point can ask it.
+- **Ownership of the guidelines — "who may write agent memory":** also the view host, as a single
+  object handed to every tab. A tab must not build its own `WorkspaceMemoryTool`: it keeps the whole
+  list in RAM and writes the whole list back, so a second instance resurrects what another tab forgot
+  ([ADR-0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md), R-AMD-3).
 
 ## Schnittstellen & Abhängigkeiten
 
@@ -23,7 +30,7 @@
 |---|---|---|
 | genutzt von | E4 workbench (`AIChatView` as part) | `@PostConstruct`/`@PreDestroy`/`@Focus`, selection injection fanned out to all tabs |
 | genutzt von | JFace preference pages | active tab's service through the OSGi registry (they have no injection point) |
-| genutzt von | Agent-Memory toolbar command | route to the active tab's memory store ([agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md)) |
+| genutzt von | Agent-Memory toolbar command | opens the dialog on the window's single store ([agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md)) |
 | nutzt | core `AgentService`, history files | one service instance and one history directory per lane |
 | nutzt | `LaneStore` (file logic) | smallest free number, lane scan, label read/write |
 | nutzt | OSGi bundle context | registering the registry; requires `Bundle-ActivationPolicy: lazy` |
@@ -40,56 +47,63 @@ graph TD
   Host["AIChatView (thin E4 host)<br/>lifecycle, focus, selection fan-out, toolbar"]
   Reg["ChatTabs (registry)<br/>owns: which tab is active"]
   Pane["ChatTabbedPane<br/>owns: tab lifecycle, numbering, restore"]
-  Store["LaneStore<br/>pure file logic: numbers, labels"]
+  Lanes["LaneStore<br/>pure file logic: numbers, labels"]
   Tab["ChatTab ×N<br/>lane number, item, state dir"]
   Panel["ChatSessionPanel ×N<br/>the chat UI, EclipseAiMonitor"]
   Svc["PeonAiService ×N<br/>agents, tools, history"]
+  Mem["WorkspaceMemoryTool<br/>owns: the guidelines — ONE per window"]
   Claim["TurnClaim (per tab)<br/>one busy state"]
   Pages["JFace preference pages"]
-  Mem["Agent-Memory command + handler"]
+  Cmd["Agent-Memory command + handler"]
 
   Host --> Reg
   Host --> Pane
   Host --> Mem
-  Pane --> Store
+  Host --> Cmd
+  Pane --> Lanes
   Pane --> Tab
+  Pane --> Mem
   Tab --> Panel
   Panel --> Svc
   Panel --> Claim
+  Svc --> Mem
   Pane --> Reg
   Pages --> Reg
-  Mem --> Reg
   Svc -.-> Future["core LaneRegistry (R-LANE-1/2/4/5)<br/>will own numbering and activity later"]
 ```
 
-Creating a tab and answering a click from outside the view:
+Creating a tab, and a click that comes from outside the view:
 
 ```mermaid
 sequenceDiagram
   participant U as User
+  participant H as AIChatView
+  participant M as WorkspaceMemoryTool (1 per window)
   participant P as ChatTabbedPane
   participant L as LaneStore
   participant Pn as ChatSessionPanel
   participant R as ChatTabs
-  participant H as AIChatView
+  H->>M: created once in createPartControl
+  H->>P: ChatTabbedPane(parent, chatTabs, m)
   U->>P: "+" or context menu
   P->>L: smallest free number
   L-->>P: n
-  P->>Pn: new panel (state dir state/lanes/n, shared UserContext)
+  P->>Pn: new panel (state dir state/lanes/n, shared UserContext, the window store)
   Pn->>R: register(service)
   P->>R: setActive(service)
-  U->>H: Agent-Memory click (command)
-  H->>R: activeService()
-  R-->>H: the active tab's service
-  H-->>H: none -> one warning, no dialog (UC-AMD-3)
+  U->>H: Agent-Memory click (command -> handler -> host)
+  H->>M: read / forget — the same object every tab uses (UC-AMD-3)
 ```
 
 ## Architectural decisions worth their cost
 
 - **One service per tab, chosen over a deep core change.** Full isolation comes for free (history
   files, agents, jobs); the price is per-tab MCP connections and per-tab skill loading — R-TABS-8.
+- **Shared where the workspace is one thing, isolated where the conversation is.** Shared:
+  `UserContext`, the guidelines store. Isolated: history files, agents, busy state. The first cut
+  shared neither and lost forgetments across tabs; ADR-0087 is the correction.
 - **The registry replaces a static handle.** A static "current service" is exactly the bug a tabbed
-  view produces: a dialog or preference page serving a conversation the user is not looking at.
+  view produces: a preference page serving a conversation the user is not looking at.
 - **`TurnClaim` per tab, not a window-wide counter.** With several tabs a window-wide busy count
   protects nothing; the claim is held by the tab whose turn it is. The open point in the feature doc
   decides whether R-ST1 is restated or the counter returns.
@@ -99,10 +113,13 @@ sequenceDiagram
 
 ## Architecture-Check
 
-- [x] No component cycles — host → pane → panel → service, registry is a leaf held by the host.
+- [x] No component cycles — host → pane → panel → service; the store hangs off the host.
 - [x] One responsibility per component, covers R-TABS-1…8.
 - [ ] Encapsulation: lane numbering is file logic in `LaneStore`, but the *rules* belong to core —
       moving them is R-LANE-5, open.
-- [x] No duplicated behaviour — the active-tab question is answered in one place.
+- [x] No duplicated behaviour — the active-tab question is answered in one place, the guidelines are
+      held in one object.
 - [ ] Reusable: the pane assumes one `PeonAiService` per tab; a shared-pool core (R-LANE-4) will
       change that constructor seam.
+- [ ] Shared tools carry shared state: `AbstractTool.monitor` is per instance, so with one memory
+      tool over N tabs a "Stored: …" line can land in another tab's turn. Open point, O-MEM-1.
