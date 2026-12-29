@@ -50,6 +50,7 @@ import org.sterl.llmpeon.parts.log.EclipseSlf4jLogger;
 import org.sterl.llmpeon.parts.monitor.EclipseAiMonitor;
 import org.sterl.llmpeon.parts.shared.EclipseUtil;
 import org.sterl.llmpeon.parts.shell.ShellApprovalService;
+import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.parts.widget.ActionsBarWidget;
 import org.sterl.llmpeon.parts.widget.ChatMarkdownWidget;
 import org.sterl.llmpeon.parts.widget.HeaderBarWidget;
@@ -123,9 +124,14 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         EclipseUtil.runInUiThread(parent, this::applyConfig);
     };
 
+    /**
+     * @param sharedMemoryTool the window's one guideline store, handed through so every tab of the
+     *        window shares it (ADR-0087); null = this panel's service builds its own.
+     */
     public ChatSessionPanel(Composite parent,
             @Nullable UserContext sharedUserContext,
-            @Nullable Path historyStateDir) {
+            @Nullable Path historyStateDir,
+            @Nullable WorkspaceMemoryTool sharedMemoryTool) {
         this.parent = parent;
         aiService = new PeonAiService(
             this::doSendMessage,
@@ -140,7 +146,8 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             LlmPreferenceInitializer.buildWithDefaults().build(),
             this::showQuestion,
             sharedUserContext,
-            historyStateDir);
+            historyStateDir,
+            sharedMemoryTool);
         // R-MCP6: installed before any config is applied, so no connect or login failure can
         // happen unobserved.
         aiService.setMcpProblemHandler(this::onMcpProblem);

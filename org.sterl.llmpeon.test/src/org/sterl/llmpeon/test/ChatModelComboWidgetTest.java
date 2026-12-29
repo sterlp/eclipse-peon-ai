@@ -326,7 +326,7 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
                         "https://docs.example/mcp")));
                 McpPreferenceInitializer.setMcpEnabled(true);
                 var parent = new Composite(shell, SWT.NONE);
-                var view = new ChatSessionPanel(parent, null, null);
+                var view = new ChatSessionPanel(parent, null, null, null);
                 var statusLine = new StatusLineWidget(parent, SWT.NONE, value -> {}, value -> {}, value -> {});
                 setField(view, "statusLine", statusLine);
                 var service = mcpService(view);
@@ -387,7 +387,7 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         final List<SimpleMessage> received = Collections.synchronizedList(new ArrayList<>());
 
         RecordingView(Composite parent) {
-            super(parent, null, null);
+            super(parent, null, null, null);
         }
 
         @Override

@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
@@ -25,6 +26,7 @@ import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 
 import jakarta.annotation.Nullable;
 
@@ -50,6 +52,14 @@ public class ChatTabbedPane {
 
     /** One workspace UserContext shared by every tab — shared, not copied (issue #190 decision). */
     private final UserContext sharedUserContext = new UserContext();
+
+    /**
+     * The window's one guideline store, handed in by the view host and given to every tab — shared,
+     * not copied (ADR-0087). Required on purpose: a tab container without it is the bug this fixes,
+     * and a nullable default would hide the wiring fault again.
+     */
+    private final WorkspaceMemoryTool windowMemoryTool;
+
     private final List<ChatTab> tabs = new ArrayList<>();
     private final Composite parent;
     /** The per-workbench registry (GR-4 replacement for the static service handle) — owned by the view host. */
@@ -59,9 +69,11 @@ public class ChatTabbedPane {
     private MenuItem closeMenuItem;
     private MenuItem renameMenuItem;
 
-    public ChatTabbedPane(Composite parent, ChatTabs chatTabs) {
+    public ChatTabbedPane(Composite parent, ChatTabs chatTabs, WorkspaceMemoryTool windowMemoryTool) {
         this.parent = parent;
         this.chatTabs = chatTabs;
+        this.windowMemoryTool = Objects.requireNonNull(windowMemoryTool,
+                "the window's memory store — every tab shares it (ADR-0087)");
         build();
         var legacy = addLegacyTab();    // #1 — the workspace state root, existing history survives
         restoreExistingLanes(legacy);   // every persisted state/lanes/<n> reopens with its history
@@ -149,7 +161,7 @@ public class ChatTabbedPane {
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
     private ChatTab createTab(int number, @Nullable Path stateDir, String title) {
         var composite = new Composite(folder, SWT.NONE);
-        var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir);
+        var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir, windowMemoryTool);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
         var item = new CTabItem(folder, SWT.NONE);

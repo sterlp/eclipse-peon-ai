@@ -162,13 +162,34 @@ public class PeonAiService {
             AskUserTool.QuestionPresenter questionPresenter,
             @Nullable UserContext sharedUserContext,
             @Nullable Path historyStateDir) {
+        this(sendTrigger, openInEditorCallback, mcpStateChange, onAgentReload, configuredModel,
+                questionPresenter, sharedUserContext, historyStateDir, null);
+    }
+
+    /**
+     * The canonical constructor. Beyond the tab seam above, the window may hand in its ONE guideline
+     * store: services given the same instance share it by identity, so what one tab forgets is gone
+     * in every other tab and no tab can write a stale copy back (ADR-0087,
+     * org.sterl.llmpeon/docs/agent-memory-dialog.md R-AMD-3).
+     *
+     * @param sharedMemoryTool null = this service builds its own store (single-view behaviour)
+     */
+    public PeonAiService(Runnable sendTrigger,
+            Consumer<IFile> openInEditorCallback,
+            Consumer<Boolean> mcpStateChange,
+            Runnable onAgentReload,
+            ConfiguredChatModel configuredModel,
+            AskUserTool.QuestionPresenter questionPresenter,
+            @Nullable UserContext sharedUserContext,
+            @Nullable Path historyStateDir,
+            @Nullable WorkspaceMemoryTool sharedMemoryTool) {
 
         this.userContext        = sharedUserContext != null ? sharedUserContext : new UserContext();
         var config              = configuredModel.getConfig();
         this.configuredModel    = configuredModel;
         skillService            = newSkillService(agentsSkillsDir);
         commandService          = new CommandService();
-        sharedTools             = new SharedToolsComponent(skillService, commandService);
+        sharedTools             = new SharedToolsComponent(skillService, commandService, sharedMemoryTool);
         sharedToolService       = sharedTools.toolService();
         // R3 (shell-tool.md): default shell working dir = active project's disk path, evaluated at
         // call time — project switch (or unpinned selection change) takes effect without any refresh.

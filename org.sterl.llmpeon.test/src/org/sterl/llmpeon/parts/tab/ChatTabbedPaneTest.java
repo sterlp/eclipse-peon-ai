@@ -2,6 +2,7 @@ package org.sterl.llmpeon.parts.tab;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import org.eclipse.core.runtime.Platform;
 import org.junit.After;
 import org.junit.Test;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.test.AbstractSwtUiTest;
 
 /**
@@ -22,6 +24,10 @@ import org.sterl.llmpeon.test.AbstractSwtUiTest;
  *    in the ChatTabs registry explicitly (restore anchor #1, «+» after a click).
  * 2. CTabItem.dispose() does NOT dispose the control — closeTab must dispose the tab's
  *    widget tree explicitly (SWT leak incl. the markdown browser).
+ *
+ * <p>And the window store chain of ADR-0087: the store given to the pane must reach every tab's
+ * service by identity — this is the only proof of the whole Pane → Panel → Service →
+ * SharedToolsComponent chain, so the pane is built for real here.</p>
  */
 public class ChatTabbedPaneTest extends AbstractSwtUiTest {
 
@@ -42,7 +48,7 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
     @Test
     public void programmaticNewTabActivatesInTheRegistry() {
         var chatTabs = new ChatTabs();
-        pane = ui(() -> new ChatTabbedPane(shell, chatTabs));
+        pane = ui(() -> new ChatTabbedPane(shell, chatTabs, new WorkspaceMemoryTool()));
         var legacy = pane.openTabs().get(0);
         // what a user click on tab #1 does to the registry
         chatTabs.setActive(legacy.panel.getService());
@@ -60,7 +66,7 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
         Files.createDirectories(lanes.resolve("3"));
         try {
             var chatTabs = new ChatTabs();
-            pane = ui(() -> new ChatTabbedPane(shell, chatTabs));
+            pane = ui(() -> new ChatTabbedPane(shell, chatTabs, new WorkspaceMemoryTool()));
 
             var tabs = pane.openTabs();
             assertEquals("legacy + two restored lanes", 3, tabs.size());
@@ -75,7 +81,7 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
     // UC-TABS-4
     @Test
     public void closeTabDisposesTheTabWidgets() {
-        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs()));
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), new WorkspaceMemoryTool()));
         var extra = ui(() -> pane.addTab());
         assertFalse("the tab composite must be alive before close", extra.composite.isDisposed());
 
@@ -84,6 +90,30 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
         assertTrue("closeTab must dispose the widget tree — CTabItem.dispose() does not",
                 extra.composite.isDisposed());
         assertEquals("one tab must remain", 1, pane.openTabs().size());
+    }
+
+    // UC-AMD-3
+    @Test
+    public void everyTabSharesTheOneWindowStore() throws Exception {
+        // GIVEN a window with three lanes (legacy #1 + restored 2 and 3) and one store handed to the pane
+        var lanes = LaneStore.lanesDir(stateRoot());
+        Files.createDirectories(lanes.resolve("2"));
+        Files.createDirectories(lanes.resolve("3"));
+        var store = new WorkspaceMemoryTool();
+        try {
+            pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), store));
+
+            // WHEN the tabs are built, THEN none of them holds a store of its own
+            var tabs = pane.openTabs();
+            assertEquals("legacy + two restored lanes", 3, tabs.size());
+            for (var tab : tabs) {
+                assertSame("lane " + tab.laneNumber + " must use the window's store, not a copy (ADR-0087)",
+                        store, tab.panel.getService().getWorkspaceMemoryTool());
+            }
+        } finally {
+            Files.deleteIfExists(lanes.resolve("2"));
+            Files.deleteIfExists(lanes.resolve("3"));
+        }
     }
 
     private static Path stateRoot() {

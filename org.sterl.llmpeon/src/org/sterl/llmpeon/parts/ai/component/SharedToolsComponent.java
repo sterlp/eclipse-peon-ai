@@ -27,10 +27,12 @@ import org.sterl.llmpeon.tool.tools.SearchAgentTool;
 import org.sterl.llmpeon.tool.tools.SkillTool;
 import org.sterl.llmpeon.tool.web.WebGetTool;
 
+import jakarta.annotation.Nullable;
+
 /**
- * Builds and owns the shared {@link ToolService}: every Eclipse tool, the WorkspaceMemoryTool,
- * the SearchAgentTool privilege filter and the disk-tool toggle. No service dependency —
- * the Service pulls what it needs via the getters.
+ * Builds and owns the shared {@link ToolService}: every Eclipse tool, the WorkspaceMemoryTool
+ * (the window's instance when one is handed in — ADR-0087), the SearchAgentTool privilege filter
+ * and the disk-tool toggle. No service dependency — the Service pulls what it needs via the getters.
  */
 public class SharedToolsComponent {
 
@@ -54,6 +56,16 @@ public class SharedToolsComponent {
     private final WebGetTool webGetTool = new WebGetTool();
 
     public SharedToolsComponent(SkillService skillService, CommandService commandService) {
+        this(skillService, commandService, null);
+    }
+
+    /**
+     * @param sharedMemoryTool the window's one guideline store: services given the same instance
+     *        share it by identity (ADR-0087). Null = a private store, the single-view default. A
+     *        tool object is stateful — sharing it shares its list and its whole-list saves.
+     */
+    public SharedToolsComponent(SkillService skillService, CommandService commandService,
+            @Nullable WorkspaceMemoryTool sharedMemoryTool) {
         diskGatedRegistries.add(sharedToolService);
 
         // filter eclipse tools from the search agents ...
@@ -73,7 +85,7 @@ public class SharedToolsComponent {
         docsIdTool        = new DocsIdTool(docsLinterTool);
 
         sharedToolService.addTool(docsLinterTool);
-        sharedToolService.addTool(new WorkspaceMemoryTool());
+        sharedToolService.addTool(sharedMemoryTool != null ? sharedMemoryTool : new WorkspaceMemoryTool());
         sharedToolService.addTool(new EclipseBuildTool());
         sharedToolService.addTool(javaDebugTool);
         sharedToolService.addTool(eclipseGrepTool);

@@ -16,10 +16,8 @@ import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.jface.text.ITextSelection;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.swt.widgets.Composite;
-import org.jspecify.annotations.Nullable;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.ServiceRegistration;
-import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
 import org.sterl.llmpeon.parts.shared.ImageUtil;
 import org.sterl.llmpeon.parts.tab.ChatSessionPanel;
@@ -43,6 +41,12 @@ import jakarta.inject.Named;
  * <p>The host also owns the per-workbench {@link ChatTabs} registry (GR-4: the instance-based
  * replacement of the static service handle) and publishes it as an OSGi service so the JFace
  * preference pages — which have no injection point — can reach the active tab's service.</p>
+ *
+ * <p>And it owns the window's single guideline {@link WorkspaceMemoryTool}: guidelines are
+ * workspace knowledge, so the host creates one store, hands it to every tab and is the only thing
+ * the Agent Memory button reads and writes (R-AMD-3, ADR-0087,
+ * org.sterl.llmpeon/docs/agent-memory-dialog.md). The registry answers "which tab is active" for
+ * the config pages, never "who owns the store".</p>
  */
 public class AIChatView {
 
@@ -50,12 +54,6 @@ public class AIChatView {
 
     private static final String AGENT_MEMORY_TOOL_ITEM_ID = "org.sterl.llmpeon.toolbar.chat.agentMemory";
     private static final String AGENT_MEMORY_COMMAND_ID   = "org.sterl.llmpeon.command.showAgentMemory";
-
-    /**
-     * Message family of the refused click (UC-AMD-3) — tests count on this exact prefix, so nothing
-     * variable may be prepended to it (ADR-0085).
-     */
-    private static final String NO_ACTIVE_CHAT_TAB_LOG_PREFIX = "Agent Memory: no active chat tab";
 
     /** Supplies the dialog shell; set by {@code createPartControl}, read on the UI thread. */
     private volatile Composite parent;
@@ -72,6 +70,13 @@ public class AIChatView {
     private ChatTabs chatTabs;
     private ServiceRegistration<ChatTabs> registration;
 
+    /**
+     * The one store of this window, created in {@code createPartControl} and shared by identity with
+     * every tab's service (R-AMD-3). Never a copy: a second instance over the same stored value
+     * would write its stale list back and resurrect what another tab forgot (ADR-0087).
+     */
+    private WorkspaceMemoryTool memoryTool;
+
     @PostConstruct
     public void createPartControl(Composite parent) {
         this.parent = parent;
@@ -81,7 +86,8 @@ public class AIChatView {
         if (context != null) {
             registration = context.registerService(ChatTabs.class, chatTabs, null);
         }
-        tabbedPane = new ChatTabbedPane(parent, chatTabs);
+        memoryTool = new WorkspaceMemoryTool();
+        tabbedPane = new ChatTabbedPane(parent, chatTabs, memoryTool);
     }
 
     @PreDestroy
@@ -96,27 +102,13 @@ public class AIChatView {
         if (tabbedPane != null) tabbedPane.setFocus();
     }
 
-    /** R-AMD-3: one button per window, and it opens the tab the user is looking at. */
-    public void openAgentMemoryDialog() {
-        if (parent == null || parent.isDisposed()) return;
-        var memory = memoryToolOfActiveTab(chatTabs);
-        if (memory == null) return; // refused and logged — UC-AMD-3
-        AgentMemoryDialog.open(parent.getShell(), memory::guidelines, memory::forgetSlot);
-    }
-
     /**
-     * The only route from the button to the memory store: registry → active tab → that tab's store.
-     * {@code null} means the click is refused — no tab is registered, or the view is not built yet
-     * — and is already logged; no dialog opens for it (R-AMD-3, UC-AMD-3,
-     * org.sterl.llmpeon/docs/agent-memory-dialog.md). Package-visible for the route test.
+     * R-AMD-3: one button per window, and it opens that window's single store. Null before
+     * {@code createPartControl} is a lifecycle remainder, not a fault worth logging — nothing opens.
      */
-    static @Nullable WorkspaceMemoryTool memoryToolOfActiveTab(@Nullable ChatTabs chatTabs) {
-        @Nullable PeonAiService service = chatTabs == null ? null : chatTabs.activeService().orElse(null);
-        if (service == null) {
-            LOG.warn(NO_ACTIVE_CHAT_TAB_LOG_PREFIX + " — the button opens nothing");
-            return null;
-        }
-        return service.getWorkspaceMemoryTool();
+    public void openAgentMemoryDialog() {
+        if (parent == null || parent.isDisposed() || memoryTool == null) return;
+        AgentMemoryDialog.open(parent.getShell(), memoryTool::guidelines, memoryTool::forgetSlot);
     }
 
     private void ensureChatToolbar() {
