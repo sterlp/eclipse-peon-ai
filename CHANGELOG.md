@@ -5,6 +5,18 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [2.21.1] - 29.12.2026
+
+### Added
+
+- **Multi chat tabs** — every tab is its own conversation with its own model and its own history,
+  while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/chat-tabs.md))
+
+- **The Agent Memory button follows the active tab** — one button per window opens the tab you are
+  looking at; while no chat tab is open it logs instead of showing an empty dialog.
+  ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md))
+
+
 ## [2.21.0] - 29.12.2026
 
 ### Added

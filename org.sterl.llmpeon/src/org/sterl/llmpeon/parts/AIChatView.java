@@ -2,6 +2,8 @@ package org.sterl.llmpeon.parts;
 
 import java.util.function.Consumer;
 
+import org.eclipse.core.runtime.ILog;
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.e4.ui.di.Focus;
 import org.eclipse.e4.ui.model.application.MApplication;
 import org.eclipse.e4.ui.model.application.commands.MCommand;
@@ -14,11 +16,17 @@ import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.jface.text.ITextSelection;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.swt.widgets.Composite;
+import org.jspecify.annotations.Nullable;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.ServiceRegistration;
+import org.sterl.llmpeon.parts.ai.PeonAiService;
+import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
+import org.sterl.llmpeon.parts.shared.ImageUtil;
 import org.sterl.llmpeon.parts.tab.ChatSessionPanel;
 import org.sterl.llmpeon.parts.tab.ChatTabbedPane;
 import org.sterl.llmpeon.parts.tab.ChatTabs;
+import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.parts.widget.AgentMemoryDialog;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -38,12 +46,36 @@ import jakarta.inject.Named;
  */
 public class AIChatView {
 
+    private static final ILog LOG = Platform.getLog(AIChatView.class);
+
+    private static final String AGENT_MEMORY_TOOL_ITEM_ID = "org.sterl.llmpeon.toolbar.chat.agentMemory";
+    private static final String AGENT_MEMORY_COMMAND_ID   = "org.sterl.llmpeon.command.showAgentMemory";
+
+    /**
+     * Message family of the refused click (UC-AMD-3) — tests count on this exact prefix, so nothing
+     * variable may be prepended to it (ADR-0085).
+     */
+    private static final String NO_ACTIVE_CHAT_TAB_LOG_PREFIX = "Agent Memory: no active chat tab";
+
+    /** Supplies the dialog shell; set by {@code createPartControl}, read on the UI thread. */
+    private volatile Composite parent;
+
+    @Inject
+    @org.eclipse.e4.core.di.annotations.Optional
+    private MPart part;
+
+    @Inject
+    @org.eclipse.e4.core.di.annotations.Optional
+    private MApplication application;
+
     private ChatTabbedPane tabbedPane;
     private ChatTabs chatTabs;
     private ServiceRegistration<ChatTabs> registration;
 
     @PostConstruct
     public void createPartControl(Composite parent) {
+        this.parent = parent;
+        ensureChatToolbar();
         chatTabs = new ChatTabs();
         var context = FrameworkUtil.getBundle(AIChatView.class).getBundleContext();
         if (context != null) {
@@ -64,10 +96,27 @@ public class AIChatView {
         if (tabbedPane != null) tabbedPane.setFocus();
     }
 
+    /** R-AMD-3: one button per window, and it opens the tab the user is looking at. */
     public void openAgentMemoryDialog() {
         if (parent == null || parent.isDisposed()) return;
-        var memory = aiService.getWorkspaceMemoryTool();
+        var memory = memoryToolOfActiveTab(chatTabs);
+        if (memory == null) return; // refused and logged — UC-AMD-3
         AgentMemoryDialog.open(parent.getShell(), memory::guidelines, memory::forgetSlot);
+    }
+
+    /**
+     * The only route from the button to the memory store: registry → active tab → that tab's store.
+     * {@code null} means the click is refused — no tab is registered, or the view is not built yet
+     * — and is already logged; no dialog opens for it (R-AMD-3, UC-AMD-3,
+     * org.sterl.llmpeon/docs/agent-memory-dialog.md). Package-visible for the route test.
+     */
+    static @Nullable WorkspaceMemoryTool memoryToolOfActiveTab(@Nullable ChatTabs chatTabs) {
+        @Nullable PeonAiService service = chatTabs == null ? null : chatTabs.activeService().orElse(null);
+        if (service == null) {
+            LOG.warn(NO_ACTIVE_CHAT_TAB_LOG_PREFIX + " — the button opens nothing");
+            return null;
+        }
+        return service.getWorkspaceMemoryTool();
     }
 
     private void ensureChatToolbar() {

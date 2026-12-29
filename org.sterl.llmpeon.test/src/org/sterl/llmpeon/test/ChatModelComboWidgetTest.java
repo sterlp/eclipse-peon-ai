@@ -325,7 +325,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
                 McpPreferenceInitializer.saveServers(List.of(new McpServerConfig("docs", null,
                         "https://docs.example/mcp")));
                 McpPreferenceInitializer.setMcpEnabled(true);
-                // sh: #195 — ChatSessionPanel instead of the old AIChatView monolith
                 var parent = new Composite(shell, SWT.NONE);
                 var view = new ChatSessionPanel(parent, null, null);
                 var statusLine = new StatusLineWidget(parent, SWT.NONE, value -> {}, value -> {}, value -> {});
@@ -381,7 +380,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     // service's sanitized failure text. Only the last hop (chatHistory/browser) is replaced by the
     // recording override — construction, installation, asyncExec, guards and dispose are production.
 
-    // sh: #195 refactor — onChatResponse lives in ChatSessionPanel now (AIChatView is a thin host)
     /**
      * The view under test: production except that the chat line is recorded instead of rendered.
      */
@@ -401,7 +399,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     private record ProblemFixture(RecordingView view, Composite parent, McpConnectionService service,
             List<SimpleMessage> received) {}
 
-    // sh: #195 — the panel takes its parent at construction; no reflection
     /** UI-thread only, MCP disabled and without a server: construction must never connect or fetch. */
     private ProblemFixture newProblemFixture() {
         McpPreferenceInitializer.saveServers(List.of());
@@ -650,7 +647,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     }
 
 
-    // sh: #195 — adapted to ChatSessionPanel
     private record McpCallbackFixture(ChatSessionPanel view, StatusLineWidget statusLine,
             McpConnectionService service) {}
 
@@ -682,7 +678,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return (ReentrantLock) field.get(service);
     }
 
-    // sh: #195 — getService() is public; no reflection on a private aiService
     private static McpConnectionService mcpService(ChatSessionPanel panel) {
         return panel.getService().getMcpConnectionService();
     }

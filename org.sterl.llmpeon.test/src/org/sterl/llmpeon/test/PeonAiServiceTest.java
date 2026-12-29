@@ -1491,7 +1491,6 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             prefs.put(PeonConstants.PREF_MCP_SERVERS, previousServers);
             prefs.putBoolean(PeonConstants.PREF_MCP_ENABLED, previousEnabled);
             prefs.flush();
-            // sh: PeonAiService.clearCurrent() removed — statics dropped by #195
         }
     }
 
