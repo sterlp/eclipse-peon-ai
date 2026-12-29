@@ -90,6 +90,7 @@ isn't clear from a rule/BDD.
 | [0083](0083-mcp-problem-handler-im-konstruktor-statt-createpartcontrol.md) | MCP-Problem-Handler im `AIChatView`-Konstruktor statt `createPartControl` (plus `parent` volatile, direktes `asyncExec` statt `EclipseUtil.runInUiThread`) — Nachweis ohne SWT-Browser/WebKitGTK in der CI; ein Sync-Run würde UI-Arbeit unter `transitionLock` stellen | Accepted (2026-12-28, Jon) |
 | [0084](0084-mcp-leere-protokollversion-ist-null.md) | MCP: leere Protokollversion heißt der Bibliothek gegenüber `null`, nicht `""` — `applyMeta` schreibt den Body-Umschlag mit `!= null`-Regel, der Header nennt die moderne Revision, strikte Server (docs-mcp) antworten `400 / -32020`; kein server-spezifischer Sonderpfad, keine Migration gespeicherter Werte | Accepted (2026-12-28, Jon) |
 | [0085](0085-platform-log-in-tests-zaehlt-nur-mit-zuordnung.md) | Platform-Log in Tests: gezählt wird nur mit Zuordnung (Severity ERROR plus unsere Meldungsfamilie) über eine einzige Seam — `Platform.addLogListener` kennt keine Testgrenze, unsere eigene slf4j→ILog-Brücke bringt Fremd-Warns herein; Bundle-Filter und Zähler-Toleranz sind verworfen | Accepted (2026-12-29, Jon) |
+| [0086](0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md) | UI greift den Store, nicht das Werkzeug: der Agent-Memory-Dialog bekommt `read` + `forget(slot)` und ruft nie eine `@Tool`-Methode — das geteilte Werkzeug emittiert `onTool` in den Monitor des letzten Tool-Rounds, und ein Dialog hat keinen Round; hält O-MEM-1 die Naht offen | Accepted (2026-12-29, Jon) |
 
 
 

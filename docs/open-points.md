@@ -5,31 +5,17 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-29 — Agent Memory: Funde aus Pauls Smoke-Test (Jon)
 
-- ❓ **NPE beim Schließen des Dialogs** (cocoa, Pauls Log 29.12. 11:17):
-  `Cannot invoke "...NSImage.size()" because "this.image.handle" is null` in `Caret.drawCaret` →
-  `Caret.hideCaret` → `StyledText.handleDispose`. Verursacht durch unser `hideCaret` in
-  `AgentMemoryDialog.java:227-234`: das 1×1 transparente Caret-Image wird im DisposeListener des
-  `StyledText` freigegeben, während der Caret es noch hält. Fix-Richtung: dem Caret das Bild nehmen,
-  bevor das Image lebt nicht mehr (Caret-Bild zurücksetzen bzw. `setCaret(null)` im Dispose-Pfad),
-  Nachweis = Test, der den Detail-Text disposed, solange der Caret das Bild hält. Nicht gebaut.
-- ❓ **Der Fokus-Test ist im Vollauf rot, nur auf cocoa**
-  (`AgentMemoryDialogTest.dialogArea_opensWithFocusOnTheTableNotTheFilter`, im CI/GTK und als
-  Einzelklasse grün). Gemessen (Probe, nicht committet): im Vollauf läuft der `asyncExec` aus
-  `AgentMemoryDialog.focusTableInitially` nie — 520 `readAndDispatch()`-Pässe melden alle „events",
-  und SWT-cocoa ruft `runAsyncMessages` nur in einem eventlosen Pass; `display.getFocusControl()`
-  bleibt null bzw. die Shell. `shell.forceActive()` macht den Shell key, behebt den Async-Hunger
-  aber nicht. Offene fachliche Frage: ob ein echter Dialog bei dauerhaftem Event-Strom dieselbe
-  Hungersnot zeigt — dann wäre der Produktionspfad (asyncExec für die Initial-Fokussierung) falsch,
-  nicht der Test. Bis zur Klärung bleibt die Assertion stehen, so oder so ohne Abschwächung.
-- ❓ **Delete-Knopf im Dialog (Paul, 29.12)** — Datenpfad existiert bereits: `memoryRemove(index)`
-  ist dasselbe, was der Chat nutzt. Offen ist die fachliche Regel: Slot-Nummern sind
-  positionsbasiert, ein Löschen rückt alle folgenden Nummern zusammen — und genau die Nummern sieht
-  der Agent im Memory-Block. Braucht der Knopf eine Bestätigung?
-- ❓ **Detail editierbar + Save (Paul, 29.12)** — Datenpfad existiert bereits: `memoryReplace(index,
-  text)`. Größer als der Delete-Knopf: das Detail-Feld ist aktuell READ_ONLY, und das Doc sagt bis
-  jetzt „the dialog never writes" — das wäre eine echte SOLL-Änderung. Ungeklärt: was mit dem
-  Erstellungsdatum passiert, wenn Text überschrieben wird (Doc: eine Guideline behält ihr Datum,
-  es gibt kein Änderungsdatum).
+- ⏳ **Forget schreibt keine Chat-Zeile** (Jon 29.12., Regel R-AMD-1): der Dialog erhält beim Öffnen
+  nur `read` und `forget(slot)` und ruft nie eine `@Tool`-Methode. `memoryRemove` emittiert in den
+  Monitor des Tool-Rounds, der ihn zuletzt gesetzt hat — ein Dialog hat keinen Round und würde die
+  Zeile in einen fremden oder längst beendeten Turn schreiben. Anders entschieden hieße: ein eigener
+  View-seitiger Emit-Pfad mit eigener Regel.
+- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): gemessen — im Vollauf läuft
+  der `asyncExec` aus `AgentMemoryDialog.focusTableInitially` nie, 520 `readAndDispatch()`-Pässe
+  melden alle „events", SWT-cocoa ruft `runAsyncMessages` nur in einem eventlosen Pass, und
+  `shell.forceActive()` behebt den Async-Hunger nicht. Fokus beim Öffnen funktioniert nach Pauls
+  Smoke-Test, die Assertion ist also nicht bedienbar statt falsch: sie raus, der `asyncExec` bleibt
+  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md)).
 - 🔒 **Dialog durch den Eclipse-JSON-Editor ersetzen** — verworfen, siehe
   [resolved-points.md](resolved-points.md): Workspace Memory ist keine Datei, die wir besitzen.
 

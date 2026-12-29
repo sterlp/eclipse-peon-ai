@@ -34,10 +34,14 @@ Before this feature the stored guidelines could only be viewed through chat phra
 ### R-AMD-1 — Forget is the dialog's only write action 🚧
 
 A trash button in the dialog's button bar forgets the selected guideline — one click, no
-confirmation, no undo. It calls the same write path the chat uses (`memoryRemove`), so the chat shows
-its usual "Forgot: …" line; a silent delete is not an option, and a second write path in the UI is
-not either. The icon is the trash glyph the chat already uses for clearing (`ImageUtil.CLEAR`),
-tooltip "Forget this guideline"; it is disabled while nothing is selected.
+confirmation, no undo. The dialog is handed exactly two operations when it opens — read the list,
+forget a 1-based slot — and owns no copy of the guidelines and no `@Tool` method, so the mutation
+lives in one place while the dialog stays a view
+([architecture](agent-memory-dialog-architektur.md)). It writes no chat line: a tool's monitor
+belongs to the round that last set it, and a dialog has no round — emitting there would drop a
+"Forgot: …" line into an unrelated or already finished turn. The icon is the trash glyph the chat
+already uses for clearing (`ImageUtil.CLEAR`), tooltip "Forget this guideline"; it is disabled while
+nothing is selected.
 
 #### UC-AMD-1: The user forgets the selected guideline
 
@@ -48,7 +52,7 @@ When the user presses the trash button
 Then the stored guidelines are "alpha" and "charlie"
   And the table shows two rows with the slots 1 and 2
   And the detail shows the text of the guideline that now sits at the deleted position
-  And the chat reports the forgotten guideline "bravo"
+  And no line is written into the chat
 ```
 
 The rule covers as well:
@@ -62,6 +66,9 @@ The rule covers as well:
   numbering the agents see in their Memory block from the next turn.
 - The dialog reads through the store it was given, never through a snapshot it keeps: two open
   dialogs or a chat-side change must not resurrect a forgotten guideline.
+- Swapping the storage behind the dialog — O-MEM-1 moving the plugin onto the core memory store
+  ([memory-tool.md](../org.sterl.llmpeon.core/docs/memory-tool.md)) — changes neither this rule nor
+  the slot numbering; the dialog is not touched by it.
 
 ### R-AMD-2 — Closing the dialog logs no unhandled loop exception 🚧
 

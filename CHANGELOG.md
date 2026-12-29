@@ -22,9 +22,10 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   [Nutzerdoku](homepage/src/peon-memory.md))
 
 - **Richtlinie aus dem Dialog vergessen** — ein Papierkorb-Knopf in der Knopfleiste des
-  Agent-Memory-Dialogs entfernt die markierte Richtlinie dauerhaft, über denselben Schreibpfad wie
-  „Remove guideline #3" im Chat. Danach liest die Liste neu, Slot-Nummern, Filter und Sortierung
-  bleiben erhalten. Ohne Auswahl ist der Knopf deaktiviert; eine Rückfrage und ein Rückgängig gibt
+  Agent-Memory-Dialogs entfernt die markierte Richtlinie dauerhaft aus derselben Ablage, die auch
+  „Remove guideline #3" im Chat führt; der Dialog selbst schreibt keine Chat-Zeile. Danach liest die
+  Liste neu, Slot-Nummern, Filter und Sortierung bleiben erhalten. Ohne Auswahl ist der Knopf
+  deaktiviert; eine Rückfrage und ein Rückgängig gibt
   es bewusst nicht ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md)).
 
 ### Fixed
