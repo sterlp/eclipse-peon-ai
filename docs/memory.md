@@ -19,6 +19,18 @@
   (`3aa3e745`, gegen `d131bde1`, konfliktfrei gegen aktuellen main) braucht einen PR-Lauf mit
   "Retention days: 2" im Upload-Step.
 
+## Brennend nach Pauls Smoke-Test (29.12., Details in open-points.md)
+
+1. NPE beim Schließen des Agent-Memory-Dialogs — unser `hideCaret` in `AgentMemoryDialog.java:227`
+   gibt das Caret-Image frei, während der Caret es noch hält. Nicht behoben, Fix klein, Auftrag steht.
+2. Fokus-Test `dialogArea_opensWithFocusOnTheTableNotTheFilter` rot im Vollauf auf cocoa.
+   Gemessen: der `asyncExec` der Initial-Fokussierung wird von cocoa im Event-Dauerlauf nie
+   ausgeführt (520 Pässe, `runAsyncMessages` nur im eventlosen Pass); `forceActive()` hilft nicht.
+   Entscheidung offen: Produktionspfad (asyncExec) oder Test. Nichts abgeschwächt.
+3. Pauls zwei Ideen zum Dialog: Delete-Knopf und Detail editierbar + Save. Beide Datenpfade
+   existieren schon (`memoryRemove(index)`, `memoryReplace(index, text)` — Letzteres behält Slot und
+   Datum). Der JSON-Editor-Einfall ist verworfen: kein File, ein Preference-Wert.
+
 ## Nächste Schritte
 
 1. Release: erledigt — `2.20.7` neu auf `ead7c002` gesetzt, release-Lauf grün, Pages deployed.

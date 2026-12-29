@@ -199,3 +199,15 @@ Begründung: Was doppelte Evidenz kosten würde, ist ein Doc, das nach einem Ren
 Re-Run still lügt. git hat die Historie, die Docs haben das SOLL. Offene Flanken stehen in
 [open-points.md](open-points.md) (Bestands-Sweep nach Testnamen und Zeilenankern, Linter-Guard).
 
+## Agent Memory im Eclipse-JSON-Editor statt eigenem Dialog — verworfen (Paul 2026-12-29)
+
+Punkt: Statt eines eigenen Dialogs den eingebauten Eclipse-JSON-Editor auf die guidelines setzen —
+View und Bearbeitung wären mit Bordmitteln erledigt, bei schöner Struktur (eine Memory pro Zeile).
+Entscheidung: verworfen. Pauls eigene Bedingung („ist ja nur ein file, wenn nicht: Idee vergessen")
+ist nicht erfüllt: Workspace Memory liegt als ein einziger Jackson-Wert in den
+Instance-Scope-Preferences (`PREF_KEY = workspaceGuidelineMemory`), nicht als Datei, die wir
+besitzen oder schön drucken könnten.
+Begründung: Ein Editieren dieser Datei umginge den Speicherpfad und die Nummern, die die Agenten im
+Memory-Block sehen. Über Bearbeiten im Dialog entscheiden die offenen Punkte in
+[open-points.md](open-points.md).
+
