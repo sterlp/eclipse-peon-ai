@@ -21,8 +21,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.NullProgressMonitor;
@@ -46,6 +48,8 @@ import org.sterl.llmpeon.context.ContextItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.mcp.CodegraphProbe;
+import org.sterl.llmpeon.mcp.McpServerConfig;
+import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
@@ -68,6 +72,7 @@ import org.sterl.llmpeon.shared.ChatMessageUtil;
 import org.sterl.llmpeon.docslinter.DocsIdTool;
 import org.sterl.llmpeon.docslinter.DocsLinterTool;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
+import org.sterl.llmpeon.tool.ToolService;
 import org.sterl.llmpeon.tool.tools.CompactSessionTool;
 import org.sterl.llmpeon.tool.tools.DiskFileReadTool;
 import org.sterl.llmpeon.tool.tools.DiskFileWriteTool;
@@ -954,6 +959,190 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             forgetRememberedAgent();
         }
     }
+
+    /**
+     * R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): the tabs of one window share a workspace
+     * context whose change flag fires exactly once, while the effects of a project binding belong to
+     * each service — the project skill slot and the codegraph connection. The lanes are built through
+     * the {@link PeonAiService#createCodegraphConnectionService} seam: that codegraph runs the
+     * production apply() body including the churn compare and only swaps the McpService factory, so
+     * connections are counted instead of a codegraph server being started.
+     */
+    // UC-TABS-11
+    @Test
+    public void twoServicesOnSharedContextBothBindTheProject() throws Exception {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        forgetRememberedAgent();
+        var shared = new UserContext();
+        var skillsDir = Files.createDirectories(
+                Path.of(JdtUtil.diskPathOf(project)).resolve(SkillService.PROJECT_SKILLS_DIR));
+        var laneRoot = Files.createTempDirectory("peon-tabs-project-");
+        try {
+            Files.writeString(skillsDir.resolve("tabs-project-skill.md"),
+                    "---\nname: tabs-project-skill\ndescription: project skill of the fixture\n---\nFixture body.");
+
+            // GIVEN: two chat tabs of one window — one shared workspace context, own state dir each
+            var lane1 = new RecordingCodegraphService(shared, Files.createDirectories(laneRoot.resolve("1")));
+            var lane2 = new RecordingCodegraphService(shared, Files.createDirectories(laneRoot.resolve("2")));
+
+            // WHEN both bind the same project, exactly as the fanned-out selection does in the view
+            assertTrue("the first bind reports a change", lane1.setProject(project));
+            assertFalse("the second tab sees the shared flag as unchanged (return contract, R-SEL-5)",
+                    lane2.setProject(project));
+
+            // THEN each service was told — the flag of the shared context is not the condition of a
+            // service's own effect
+            assertEquals("lane 1 notifications", 1, lane1.codegraph().notifications);
+            assertEquals("lane 2 must be notified although the shared flag said unchanged",
+                    1, lane2.codegraph().notifications);
+
+            // AND each lane really resolved the project for its OWN connection
+            assertSame("lane 1 apply sees its bound project", project, lane1.codegraph().state().project());
+            assertSame("lane 2 apply sees its bound project", project, lane2.codegraph().state().project());
+            assertEquals("lane 1 must be connected", CodegraphConnectionService.Kind.CONNECTED,
+                    lane1.codegraph().state().kind());
+            assertEquals("Paul's symptom: a second tab showed codegraph inactive while the first connected",
+                    CodegraphConnectionService.Kind.CONNECTED, lane2.codegraph().state().kind());
+            assertEquals("lane 1 connections", 1, lane1.codegraph().connections.size());
+            assertEquals("lane 2 connections", 1, lane2.codegraph().connections.size());
+
+            // AND the project skill slot is filled in both lanes, not only in the one that noticed
+            assertTrue("lane 1 project skill: " + skillNames(lane1),
+                    skillNames(lane1).contains("tabs-project-skill"));
+            assertTrue("lane 2 project skill: " + skillNames(lane2),
+                    skillNames(lane2).contains("tabs-project-skill"));
+
+            // AND the shared context holds exactly one current project
+            assertSame("the shared context has one current project", project, shared.getCurrentProject());
+
+            // WHEN the same lane binds the same project twice more
+            lane1.setProject(project);
+            lane1.setProject(project);
+
+            // THEN it is notified each time and keeps its single connection (churn compare, R-CG-4)
+            assertEquals(3, lane1.codegraph().notifications);
+            assertEquals("a rebind of the same project must not open a second connection",
+                    1, lane1.codegraph().connections.size());
+            assertEquals(1, lane1.codegraph().connections.get(0).connectCalls);
+
+            // AND a phantom handle still binds nothing and notifies nothing (R-SEL-5)
+            var phantom = ResourcesPlugin.getWorkspace().getRoot().getProject("aaa_phantom_tabs");
+            assertFalse("a handle that does not exist is rejected", lane2.setProject(phantom));
+            assertEquals("a rejected handle must not notify its codegraph",
+                    1, lane2.codegraph().notifications);
+            assertSame("a rejected handle leaves the bound project in place", project, lane2.getProject());
+        } finally {
+            deleteOwnSkillArtifacts(skillsDir, "tabs-project-skill.md");
+            deleteLaneDirs(laneRoot);
+            forgetRememberedAgent();
+        }
+    }
+
+    /** The lane state dirs of {@link #twoServicesOnSharedContextBothBindTheProject()} — never nested. */
+    private static void deleteLaneDirs(Path laneRoot) throws IOException {
+        for (var lane : List.of(laneRoot.resolve("1"), laneRoot.resolve("2"))) {
+            if (!Files.isDirectory(lane)) continue;
+            try (var entries = Files.list(lane)) {
+                for (var file : entries.toList()) Files.deleteIfExists(file);
+            }
+            Files.deleteIfExists(lane);
+        }
+        Files.deleteIfExists(laneRoot);
+    }
+
+    /**
+     * A chat-tab service whose codegraph connection is observable (R-TABS-11 seam). The lanes share
+     * one {@link UserContext} and keep their own state dir, as the real tabs do.
+     */
+    private static class RecordingCodegraphService extends PeonAiService {
+        RecordingCodegraphService(UserContext sharedContext, Path historyStateDir) {
+            super(() -> {}, null, null, null, new ConfiguredChatModel(LlmConfig.builder()
+                    .model("test")
+                    .url("http://localhost:0")
+                    .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                    .build()), null, sharedContext, historyStateDir);
+        }
+
+        @Override
+        protected CodegraphConnectionService createCodegraphConnectionService(
+                Supplier<IProject> projectRef, List<ToolService> registries) {
+            return new RecordingCodegraph(projectRef, registries);
+        }
+
+        RecordingCodegraph codegraph() {
+            return (RecordingCodegraph) getCodegraphConnectionService();
+        }
+    }
+
+    /**
+     * Counts this lane's project notifications and the connections its own apply() really opened.
+     * Only the scheduler is replaced: production schedules the apply, which only coalesces
+     * (CodegraphConnectionServiceTest covers that and the no-churn guarantee); calling apply() here
+     * keeps the assertions synchronous without changing what the apply does.
+     */
+    private static class RecordingCodegraph extends CodegraphConnectionService {
+        final List<CountingMcpService> connections = new ArrayList<>();
+        int notifications;
+
+        RecordingCodegraph(Supplier<IProject> projectRef, List<ToolService> registries) {
+            super(projectRef, registries, new FixtureIndexedProbe());
+        }
+
+        @Override
+        public void projectChanged() {
+            notifications++;
+            apply();
+        }
+
+        @Override
+        public McpService createMcpService(McpServerConfig config) {
+            var connection = new CountingMcpService(List.of(config));
+            connections.add(connection);
+            return connection;
+        }
+    }
+
+    /** The fixture workspace has no codegraph index, so every project counts as indexed at its root. */
+    private static class FixtureIndexedProbe implements CodegraphProbe {
+        @Override
+        public Optional<Path> findBinary() {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Path> findIndexWorkDir(Path projectDiskPath) {
+            return Optional.of(projectDiskPath);
+        }
+    }
+
+    /** McpService without transport: a connection is a counted instance, never a started server. */
+    private static class CountingMcpService extends McpService {
+        int connectCalls;
+
+        CountingMcpService(List<McpServerConfig> servers) {
+            super(servers);
+        }
+
+        @Override
+        public void connect() {
+            connectCalls++;
+        }
+
+        @Override
+        public List<ToolSpecification> getToolSpecifications() {
+            return List.of();
+        }
+
+        @Override
+        public Optional<String> instructionsOf(String serverName) {
+            return Optional.of("fixture codegraph instructions");
+        }
+
+        @Override
+        public void disconnect() {
+        }
+    }
+
 
     /**
      * Narrow test cleanup (ADR-0042 skill tests): remove ONLY the test's own skill files, plus the

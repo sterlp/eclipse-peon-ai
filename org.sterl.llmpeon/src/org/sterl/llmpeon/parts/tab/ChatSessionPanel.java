@@ -302,12 +302,14 @@ public class ChatSessionPanel implements EclipseAiMonitor {
 
     private void applyTextSelection(ITextSelection ts) {
         var uc = aiService.getUserContext();
-        boolean changed = false;
         if (parent == null || parent.isDisposed()) return;
         // R-SEL-2: open file = known resource (UI-thread path of EclipseUtil.getOpenFile)
-        changed |= uc.setSelectedResource(EclipseUtil.getOpenFile().orElse(null));
-        changed |= uc.setTextSelection(ts); 
-        if (changed) EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
+        uc.setSelectedResource(EclipseUtil.getOpenFile().orElse(null));
+        uc.setTextSelection(ts);
+        // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): every tab receives the same selection
+        // event, so the shared context reports a change for the first panel only. The repaint of
+        // this panel's own status line is this panel's effect — it never waits for that flag.
+        EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
     }
 
     public void handleSelectionObject(Object o) {
@@ -348,8 +350,11 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // the guard is not dead: EclipseUtil.firstOpenOrSelectedProject() hands out null on a
         // workspace without an open project — the selection path can no longer do so
         if (project != null && !aiService.getUserContext().isProjectPinned()) {
-            var changed = aiService.setProject(project);
-            if (changed) refreshStatusLine();
+            aiService.setProject(project);
+            // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): this panel shows its own service —
+            // the shared context already reported the change for the first tab, so waiting for that
+            // flag left this one at `0 skills` although its skills were loaded.
+            refreshStatusLine();
         }
     }
 

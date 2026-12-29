@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -250,8 +251,8 @@ public class PeonAiService {
         mcpConnectionService = new McpConnectionService(List.of(sharedToolService, poAgent.getToolService()), mcpStateChange);
 
         // ADR-0068: Codegraph built-in — same agent-facing registries, own group + probe.
-        codegraph = new CodegraphConnectionService(this::getProject,
-                List.of(sharedToolService, poAgent.getToolService()), new DefaultCodegraphProbe());
+        codegraph = createCodegraphConnectionService(this::getProject,
+                List.of(sharedToolService, poAgent.getToolService()));
         // Context assembly (turn context, static bake, plan/handoff state) — pure component,
         // wired with values + lazy suppliers only (no service dependency). The codegraph item
         // (R-CG-7 / R-CG-12) reads the live state + instructions and is the single codegraph line.
@@ -391,7 +392,12 @@ public class PeonAiService {
             throw new RuntimeException("Failed to load project skills from " + projectPath, e);
         }
         var changed = this.userContext.setCurrentProject(project);
-        if (changed) codegraph.projectChanged();
+        // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): the notification is this service's own
+        // effect. The shared UserContext's flag fires once per window (chat tabs share it), so gating
+        // on it left every tab after the first with a codegraph that never bound the project.
+        // Repeats are cheap by design: schedule() coalesces and apply() churn-compares the workDir
+        // (R-CG-4) — no reconnect for an unchanged connection.
+        codegraph.projectChanged();
         // R-PT-5 (org.sterl.llmpeon/docs/plan-tool.md): unconditional like the clearPlan() above —
         // a selection inside the SAME project has to re-arm the reference too.
         preloadPlanIfNeeded();
@@ -515,6 +521,19 @@ public class PeonAiService {
     /** Header-icon state listener — the view wraps the callback in the UI thread (D9/I5). */
     public void setCodegraphStateListener(Consumer<CodegraphConnectionService.State> listener) {
         codegraph.setOnStateChange(listener);
+    }
+
+    /**
+     * Build seam of the Codegraph connection: production always gets the real service with the real
+     * probe. A test subclasses {@link PeonAiService} and overrides this to observe the per-service
+     * project notification — R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md) makes that notification
+     * a per-tab effect, which is unobservable through the public API alone: the built instance is
+     * private and a workspace without a codegraph install only ever reaches OFF. Called from the
+     * constructor, so an override must not read subclass state (not yet initialized).
+     */
+    protected CodegraphConnectionService createCodegraphConnectionService(Supplier<IProject> projectRef,
+            List<ToolService> registries) {
+        return new CodegraphConnectionService(projectRef, registries, new DefaultCodegraphProbe());
     }
 
     /** R3: disk path of the active project (pin-aware) at call time; null = no project selected. */
