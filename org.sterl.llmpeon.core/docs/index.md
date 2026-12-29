@@ -1,7 +1,7 @@
 # Core-Docs — `llmpeon-core` (Feature-Index)
 
 Business-Logik ohne Eclipse: Agent-Loop, Tool-Familien (`disk*`/`web*`/`shell`/`docs*`), Prompts,
-Compact/Context, Provider-Mapping, Skills, MCP. 57 Docs · Build/Test: `mvn -f pom.xml -pl org.sterl.llmpeon.core clean test` (vom Repo-Root).
+Compact/Context, Provider-Mapping, Skills, MCP. Build/Test: `mvn -f pom.xml -pl org.sterl.llmpeon.core clean test` (vom Repo-Root).
 
 * **[Core Ground Rules](ground-rules.md)** — shared lib für zwei Produkte (Plugin + AI Factory):
   was in den Core darf und was nicht (GR-1 framework-frei · GR-2 kein UI/Transport · GR-3

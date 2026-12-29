@@ -3,18 +3,9 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
-## 2026-12-28 — MCP-Platform-Log-Zähler: Rohzähler → zugewiesene Zählung (Jon)
+## 2026-12-28 — Platform-Log in Tests: offene Flanken (Jon)
 
-- 🔒 Roh über den globalen Platform-Log-Strom gezählte Tests sind nicht reproduzierbar → gebaut
-  (Branch `fix/mcp-platform-log-attribution`, `a93de999` + `ffd3c7f3`): `PlatformLogCapture` zählt jetzt
-  severity ERROR plus unsere Meldungsfamilie (`MCP server '<name>' failed to connect:` /
-  `… failed to login:`, Produzenten `McpConnectionService.java:994` und `:1060`); `report()` weist jeden
-  Eintrag mit Plugin, Severity, Thread-Name und Emittierer-Frames aus. Erwartungen bleiben exakt 1 bzw. 0,
-  alle Content-Asserts erhalten, falsifiziert durch zwei Mutationen (Phasen-Marker vertauscht;
-  `McpConnectionService.java:1265` `!connectPhase` → `true`). Verworfen: Bundle-Filter — der erwartete
-  Eintrag läuft selbst unter `org.eclipse.core.runtime`.
-  Damit ersetzt: die Aussage früher an diesem Tag, die Zählung bleibe bewusst global. Ein fremder Eintrag
-  macht einen Lauf nicht mehr rot, bleibt aber in `report()` sichtbar.
+Zählung und Seam sind gebaut und entschieden → [ADR-0085](adr/0085-platform-log-in-tests-zaehlt-nur-mit-zuordnung.md).
 - ❓ Störer benannt, Quelle nicht abgestellt: der Eintrag `sev=2`
   `A retriable exception occurred. Remaining retries: 1 of 2` stammt aus langchain4j
   `RetryUtils.java:226/292` (slf4j) und landet über unsere eigene slf4j→ILog-Bridge
@@ -193,18 +184,9 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-05 — Nachlese Plan-Werkzeug (Jon, Review zu 42befb95)
 
-- 🔒 **✅ ohne Testlauf** → erledigt (2026-12-05, gemessen): der PDE-Launch fährt sehr wohl. Der
-  Runtime-Workspace `…/.metadata/peon-test-ws` hielt `test_project` auf einem toten Repo-Pfad, deshalb
-  starteten die workspace-abhängigen Suites mit 0 Tests. Nach dem Umlegen des Workspaces:
-  `PlanFileViewTest` 7/7, `AgentContextComponentTest` 13/13, `PeonAiServiceTest` 86/86, ganze Suite
-  **493/493, 0 Failures** (History-XML, nicht Tool-Meldung). ✅ bleibt. Prozedur steht im Skill
-  `peon-build-test`.
-- 🔒 **Plan-Lesefehler wirft** → entschieden und gebaut (Paul 2026-12-05): R-PLN-8, `UC-PLN-8` grün.
-- 🔒 **Diff-Körnigkeit beim Plan-Schreiben** → **Befund war falsch**, daher kein Punkt: `planSave` und
-  `planUpdate` melden wie jedes andere Update-Werkzeug alte und neue Voll-Inhalte, `SimpleDiff`
-  kürzt auf die Changed-Region und kappt bei 500 Zeilen (file-update-diff.md R-SD-2). Der Chat zeigt
-  also bereits das kleine Diff. Zur Sicherheit als Regel festgehalten (plan-tool.md R-PLN-1), damit
-  niemand es „zurückrepariert".
+Die drei geklärten Punkte dieses Zyklus sind erledigt und an ihrem Ort: PDE-Lauf und
+Workspace-Reset im Skill `peon-build-test`, Plan-Lesefehler als R-PLN-8/UC-PLN-8, Diff-Körnigkeit als
+Regel in plan-tool.md R-PLN-1 (der Befund selbst war falsch).
 - ❓ **Eine Plugin-Assertion aus `PlanToolTest` ohne Nachfolger:** Archivieren refresht den Plan-Ordner
   rekursiv. War 2026-10-24 hart erkämpft (T-8/T-8b). Nachbau im nächsten Plugin-Zyklus mit Testlauf.
   (Die zweite — Move-Fehler nennt Pfad und Grund — ist jetzt R-PLN-8 und gebaut.)
@@ -306,19 +288,14 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## ❓ Doc-Aufräum-Slice: Belege, Messungen, Vorfälle raus aus den Feature-Docs (Paul 2026-10-19)
 
-- **Paul-Entscheid:** Die Regel im PO-Prompt („Belege, Messungen und Gegenproben liegen in
-  `peon-plan/`, nie in `${docs}`") **bleibt** — es trägt keinen Mehrwert im Fachdoc.
-- **Was bleibt:** fachliches SOLL **und** fachliches IST je Regel — genau ein Statusmarker
-  (🚧 / ❌ / ✅). Der Anker ist die **ID**, nie der Testname: 1 BDD → 1..n Tests, der Test trägt
-  `// UC-…` (seit 2026-11-29 nur noch die UC-ID — der Linter prüft keine R-IDs). **Was fliegt:** Commit-Hashes, Surefire-Zahlen, Messreihen,
-  Vorfall-Erzählungen, Beleg-Tabellen **und Testnamen im Fließtext** (sie brechen bei jedem Rename).
-- **Stand 2026-10-23 (Docs-Slim-Zyklus):** Hashes, Surefire-/Test-Zahlen, Messwerte und
-  Beleg-Tabellen sind aus allen drei Docs-Bäumen entfernt (Review: Hash-Grep 0 Treffer).
-  **Offen:** **Testnamen im Fließtext** (dieser Entscheidung folgend — überall) und Zeilen-Anker
-  (`File.java:24`, gleiche Drift-Klasse).
-- **Ablage:** ersatzlos — Evidenz lebt in **Commit-Messages** (je Inkrement 1–2 Zeilen, nur
-  tatsächlich gefahrene Gates) + memory-Tools (Paul 2026-10-22: `nachweise/`/`peon-plan/belege`
-  verworfen); git hat die Historie.
+Entschieden und für den Bestand umgesetzt (2026-10-23): Belege, Messungen und Vorfälle gehören nicht
+in Feature-Docs, Evidenz lebt in Commit-Messages und memory-Tools, ein `nachweise/`-Ordner ist
+verworfen. Volltext der Entscheidung: [resolved-points.md](resolved-points.md). Offen bleiben zwei
+Drift-Flanken:
+
+- ❓ **Testnamen und Zeilen-Anker im Fließtext:** seit der Entscheidung vom 19.10. fliegen sie bei
+  jeder Berührung, der Bestand ist nie nachgezählt worden. Gleiche Drift-Klasse wie Commit-Hashes —
+  sie brechen bei jedem Rename. Ein eigener Sweep war nie freigegeben.
 - ❓ **Linter-Guard gegen Drift (Review 2026-10-23):** Evidenz-Muster (Commit-Hashes,
   Test-Zahlen) als Linter-FindingType oder Gate-Grep über `docs/**`, damit der Bestand nicht
   wieder schleichend wächst. Positiv nachweisen: eine Testzahl in ein teilnehmendes Doc setzen

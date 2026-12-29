@@ -26,4 +26,4 @@ Before this feature the stored guidelines could only be viewed through chat phra
 
 ## Tests
 
-`AgentMemoryDialogTest` (plugin tests): columns, fixed slots under sorting, filter over all three columns, sort toggle + marker, sash structure/weights, empty state, width-fit invariant, initial table focus, selection behaviour (preselected on open, follows the guideline under sorting, cleared when filtered away). `FragmentModelTest` pins that the descriptor carries no toolbar (the runtime toolbar is the only mechanism).
+Die Plugin-Tests prüfen: Spaltenbild, feste Slot-Nummern unter Sortierung, Filter über alle drei Spalten, Sortier-Umschalt samt Richtungsmarker, Sash-Struktur und Gewichte, Leerzustand, Breiten-Füll-Invariante, anfänglicher Tabellenfokus und das Auswahlverhalten (beim Öffnen voreingestellt, folgt der Guideline unter Sortierung, weggefiltert leer). Ein weiterer Test pinnt, dass der Part-Descriptor kein Toolbar trägt — der Laufzeit-Pfad ist der einzige Mechanismus.

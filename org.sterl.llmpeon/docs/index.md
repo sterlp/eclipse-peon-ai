@@ -1,7 +1,7 @@
 # Plugin-Docs — `org.sterl.llmpeon` (Feature-Index)
 
 Eclipse/OSGi: SWT/JFace-Views & Widgets, Preference-Pages, Header/Roster, `eclipse*`-Adapter,
-Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). 24 Docs · Build/Test: Tycho, siehe Skill `peon-build-test`.
+Workspace-Integration, OSGi-Tests (`org.sterl.llmpeon.test`). Build/Test: Tycho, siehe Skill `peon-build-test`.
 
 * Register: [Root index](../../docs/index.md) (pro Turn auto-geladen, Link-Doc)
 * ADRs (globaler Nummernraum): [adr/index.md](../../docs/adr/index.md)

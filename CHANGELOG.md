@@ -5,6 +5,23 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [2.20.8] - 29.12.2026
+
+### Added
+
+- **Agent Memory im Chat** — ein Knopf in der Tab-Leiste des Chat-Views öffnet einen schreibgeschützten
+  Dialog über alle gespeicherten Richtlinien: Tabelle mit Slot, Erstellungsdatum und Text, ein
+  Filterfeld über alle drei Spalten, sortierbare Spalten und darunter, hinter einer ziehbaren Leiste,
+  der Text des markierten Eintrags. Die Slot-Nummer ist dieselbe, die auch die Agenten im Memory-Block
+  sehen — „Remove guideline #3" aus dem Dialog ist dieselbe Nummer wie im Chat. Blättern kostet keinen
+  Chat-Turn und keine Tokens; pflegen bleibt der Chat. Der Knopf sitzt zur Laufzeit in der
+  View-Werkzeugleiste und erscheint deshalb auch in bestehenden Workspaces sofort, ohne View neu zu
+  öffnen. Die Auswahl folgt der Guideline, nicht der Zeilenposition: Sortieren oder Filtern vor dem
+  ersten Klick verstellt nicht den Detailtext auf einen anderen Eintrag.
+  ([docs](org.sterl.llmpeon/docs/agent-memory-dialog.md),
+  [Nutzerdoku](homepage/src/peon-memory.md))
+
+
 ## [2.20.7] - 28.12.2026
 
 ### Fixed
