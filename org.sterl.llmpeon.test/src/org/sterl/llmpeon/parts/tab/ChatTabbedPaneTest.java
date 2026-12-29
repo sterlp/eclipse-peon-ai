@@ -8,12 +8,14 @@ import static org.junit.Assert.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Platform;
 import org.junit.After;
 import org.junit.Test;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.test.AbstractSwtUiTest;
+import org.sterl.llmpeon.test.PlatformLogWatch;
 
 /**
  * Issue #190 review (PR #195) — regression tests for the two ChatTabbedPane bugs:
@@ -113,6 +115,48 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
         } finally {
             Files.deleteIfExists(lanes.resolve("2"));
             Files.deleteIfExists(lanes.resolve("3"));
+        }
+    }
+
+    /**
+     * UC-TABS-12 (org.sterl.llmpeon/docs/chat-tabs.md R-TABS-4): the workbench disposes the
+     * CTabFolder — and with it every CTabItem — BEFORE {@code AIChatView.dispose()} reaches the pane
+     * (PartRenderingEngine.safeRemoveGui). Paul's stack: ChatTabbedPane.dispose →
+     * CTabItem.setControl(null) → "Widget is disposed". The fixture reproduces that order by
+     * disposing the folder itself, then runs the pane teardown.
+     */
+    // UC-TABS-12
+    @Test
+    public void closingTheViewWithADisposedFolderLogsNothing() {
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), new WorkspaceMemoryTool()));
+        ui(() -> pane.addTab());
+        var tabs = pane.openTabs();
+        assertEquals("the fixture needs two open tabs", 2, tabs.size());
+        var tabFolder = tabs.get(0).composite.getParent(); // the workbench owns this one
+
+        var log = PlatformLogWatch.start();
+        try {
+            // GIVEN: view teardown starts on the workbench side — folder first, items with it
+            ui(() -> {
+                tabFolder.dispose();
+                return null;
+            });
+            assertTrue("fixture must reproduce the workbench order — the tab item is already disposed",
+                    ui(() -> tabs.get(0).item.isDisposed()));
+
+            // WHEN: the pane's own teardown follows over both tabs
+            ui(() -> {
+                pane.dispose();
+                return null;
+            }); // nothing may escape — ui() turns any exception into a test failure
+
+            // THEN: the pane forgot both tabs ...
+            assertEquals("the pane must forget both tabs", 0, pane.openTabs().size());
+            // ... and the error log stayed clean for the disposed-widget family
+            assertEquals("no disposed-widget entry may reach the error log — " + log.report(), 0,
+                    log.count(IStatus.WARNING, "Widget is disposed"));
+        } finally {
+            log.close();
         }
     }
 

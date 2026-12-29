@@ -236,11 +236,19 @@ public class ChatTabbedPane {
     /**
      * View teardown: every tab goes — cancel + release. The lane dirs PERSIST so the next view
      * creation restores them with their history (R-LANE-5: only closing a TAB deletes its dir).
+     *
+     * <p>R-TABS-4 (org.sterl.llmpeon/docs/chat-tabs.md): the workbench disposes the CTabFolder — and
+     * with it every CTabItem — BEFORE it destroys the view, so this teardown normally arrives at
+     * items that are already gone; touching them is what wrote {@code Widget is disposed} into the
+     * error log. An item is unbound and closed only while it is alive. Deliberately no try/catch:
+     * a swallowed exception silences the log without releasing anything, and would stay silent if
+     * the order ever changed back.</p>
      */
     public void dispose() {
         for (var tab : new ArrayList<>(tabs)) {
             tabs.remove(tab);
             tab.panel.dispose();
+            if (tab.item.isDisposed()) continue; // the workbench got here first — nothing left to unbind
             tab.item.setControl(null);
             tab.item.dispose();
         }
