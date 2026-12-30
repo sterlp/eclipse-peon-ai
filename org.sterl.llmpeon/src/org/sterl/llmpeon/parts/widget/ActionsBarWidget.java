@@ -82,7 +82,7 @@ public class ActionsBarWidget extends Composite {
         buildBtnSync(onReload);
 
         btnClear = new Button(this, SWT.PUSH);
-        btnClear.setImage(ImageUtil.loadImage(this, ImageUtil.CLEAR));
+        btnClear.setImage(ImageUtil.loadImage(this, ImageUtil.Icon.CLEAR));
         btnClear.setToolTipText("Clear conversation context");
         btnClear.addListener(SWT.Selection, e -> onClear.run());
         

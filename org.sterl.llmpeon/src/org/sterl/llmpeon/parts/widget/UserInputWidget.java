@@ -56,7 +56,7 @@ public class UserInputWidget extends Composite {
         colorRecording = new Color(200, 0, 0);
         addDisposeListener(e -> colorRecording.dispose());
 
-        micImage  = ImageUtil.loadImage(this, ImageUtil.MICROPHONE);
+        micImage  = ImageUtil.loadImage(this, ImageUtil.Icon.MICROPHONE);
         sendImage = DebugUITools.getImage(IDebugUIConstants.IMG_ACT_RUN);
         stopImage = ImageUtil.loadImage(this, ImageUtil.STOP);
 
