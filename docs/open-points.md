@@ -18,9 +18,13 @@ sondern eine offene SOLL-Frage und steht deshalb im Feature-Doc
   ist R-TABS-2 („Project, selection and open editor belong to the window") — gebaut wie beschlossen.
   „Fixen" hieße hier: das SOLL ändern, nicht die Zeile.
 - 🐞 **Graue Label im Header: die Agenten im Jon-Mode und das Codegraph-Icon**, Scroll-Lock und die
-  Tool-Buttons sind unauffällig. Gleiche Klasse wie die Theme-Paar-Regel
-  ([icons.md](../org.sterl.llmpeon/docs/icons.md)): ein Icon oder Text, das nur eine helle Variante oder
-  eine eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
+  Tool-Buttons sind unauffällig. Paul meldet „immer noch" — dieselbe Fläche war also schon einmal gemeldet
+  und mit der Theme-Robustheit in
+  [agenten-status-im-header.md](../org.sterl.llmpeon/docs/agenten-status-im-header.md) und der Theme-
+  Paar-Regel ([icons.md](../org.sterl.llmpeon/docs/icons.md)) für erledigt genommen. Ein Wiederfall heißt:
+  die Regel greift nicht überall — zu klären ist, ob eine Fläche fehlt oder ob die Regel nur als Einzelfix
+  und nicht als Regel steht. Gleiche Klasse: ein Icon oder Text, das nur eine helle Variante oder eine
+  eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
   verboten (Skill `peon-swt-measure-probe`).
 - 🐞 **Token-Kopf: der Text selbst steht auf grauem Grund** (Paul 30.12., korrigiert Jons Lesart — es ist
   NICHT der 5-px-Rand um den Kopf). Die bisherige Messung (`peon-plan/token-header-background.md`) hatte
