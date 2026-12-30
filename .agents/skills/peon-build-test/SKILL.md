@@ -1,6 +1,7 @@
 ---
 name: peon-build-test
 description: llmpeon repo build & test procedure — core→plugin jar trap (reactor vs ~/.m2 store model, when install is required), plugin/OSGi test runs (persistent agents only via getAgents(), not get(name)), headless Tycho, stale artifacts (bin/, m2e, Lombok), dependency whitelist ritual, Surefire number summing, accepted warning list in known-benign-warnings.md.
+score: 2
 ---
 
 # Build & test — llmpeon repo (migrated from AGENTS-DEV.md, 2026-10-20)
@@ -160,6 +161,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   you already changed. Mutate with `diskEditFile`/`eclipseEditFile`; before a measurement run refresh +
   build (see "Stale artifacts"); prove a revert by comparing `shasum` against a copy taken before the
   mutation — "the diff looks right" is not the revert proof.
+- **Between a mutation edit and the error look-up: `eclipseReadProjectProblems` with `severity=ERROR`
+  and the changed `files` filter (measured 2026-12-30).** `eclipseBuildProject` answers the same yes/no
+  with a dump of ~824 standing markers (~15k tokens); the full build belongs before running tests, not
+  after every mutation edit.
 - **A plan-named test helper must be FOUND before it is restored (hit 2026-12-29):** a plan cited
   `PlatformLogWatch.withThreshold(LogLevel…)` — neither the class nor that method existed anywhere (the
   class had been deleted in `836e9098`). `eclipseFindJavaType` (or grep over `*/src`) first, then build
@@ -190,8 +195,11 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   .findFirst().orElseThrow()`. Evidence: `PeonAiServiceTest.scaffoldWriteValidator_acceptsHomeUserAgentsRoot`
   (`d9c703cd`) — the first attempt via `get(name)` was a non-finding, the `getAgents()` filter is what proves
   the wiring.
-- **Maven Surefire is the ground truth for test numbers**, not `eclipseRunJavaTests` — the Eclipse
-  runner counts higher (parameterized artefacts) and has repeatedly produced wrong report numbers.
+- **Ground truth per harness (corrects the 2026-10-20 "Maven Surefire is the ground truth" claim,
+  measured 2026-12-30):** an Eclipse run is proven only by the full-suite JUnit history XML read by
+  mtime — its console counts `started`, and a Surefire report describes the Maven reactor, which after
+  a core change is a different build state than the PDE fragment the Eclipse run executes, so neither
+  number substitutes for the other; always quote the harness and the file it was measured in.
 
 ## Merge verification
 
