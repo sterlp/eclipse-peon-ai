@@ -3,47 +3,73 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-30 abends — Shared-Löschfähigkeit gebaut, Warteliste: zwei Smokes
+## Stand 2026-12-30 abends — ein Zweig für alles: Löschen + Kopf-Fläche + Icons
 
-- Branch `feature/shared-delete-capability` (Base main `1c35772a`), Commits `a14b8b25` (Fähigkeit) ·
-  Docs-Commits · `2734c422` (Verbraucher) · `66952bdf` (Helfer, CHANGELOG `## [Unreleased]`, Skill) ·
-  `2c254e3e` (Nacharbeit nach Review). Gates: Core 1998/0F, PDE 686/0F, Lint 49 Befunde = Baseline.
+- Paul will einen Zweig pro Smoke, kein Branch-Durcheinander: `feature/shared-delete-capability` ist der
+  eine (Base main `1c35772a`), die Kopf-/Icon-Arbeit aus `fix/header-surface-and-icon-themes` ist
+  hineingemermt, der alte Zweig weg. `CHANGELOG.md` trägt jetzt eine Sektion `## [Unreleased]` —
+  die erfundene `2.21.2`-Überschrift ist gestrichen, Versionen setzt Paul.
+- Inhalt: `shared.FileUtils.deleteRecursively` als eine Fähigkeit mit Restmeldung (Commits `a14b8b25`,
+  `2734c422`, `66952bdf`, Nacharbeit `2c254e3e`), dazu Kopf-Fläche, Icon-Paare und CSS-Wache.
+  Gates nach dem Merge neu laufen lassen (Zahlen unten im älteren Abschnitt sind die vor dem Merge).
   R-SH-2 ✅, UC-SH-1 ✅ (beidseitig Marker), R-SH-1 bleibt ❌ — die Liste wird weiter umgangen.
 - Review war REJECTED (3 BUG), alle nachgearbeitet: Wurf der Fähigkeit hätte in `closeTab` ein
   `CTabItem` hinterlassen; Walk-Fehler ohne Test und kam als `UncheckedIOException` durch die eigene
   Meldung; Read-only-Erholung hätte auf Windows die Rechte eines blockierten Verzeichnisses gesenkt.
   Lehrensatz für Pläne: ein neuer Wurf einer geteilten Fähigkeit braucht den Consumer-Pfad mit.
-- Zwei Zweige schweben, beide mit Docs: `fix/header-surface-and-icon-themes` (graue Kopf-Fläche,
-  Icon-Paare, wartet auf Pauls Smoke) und dieser. `CHANGELOG.md` und `shared-capabilities.md` gibt es auf
-  beiden in verschiedener Fassung — beim zweiten Squashkonflikt ist die neuere Seite richtig.
-- #198 ist analysiert und liegt als `peon-plan/issue-198-compact-truncated-args.md`; Fix-Vorschlag kommt,
-  nachdem beide Smokes durch sind. Reproduktion im Core mit Stub ist machbar und soll vor jedem Fix der
-  Beweis sein.
+- #198 analysiert (`peon-plan/issue-198-compact-truncated-args.md`). Paul gibt nur die Reproduktion frei:
+  Stub-Test im Core, der zeigt, dass der Tool-Loop endet und der Handover als letzte Meldung stehen
+  bleibt, ohne dass die Memory fällt. Test bleibt stehen, ob rot oder grün — und wenn der Fall nicht
+  bewiesen ist, sagt Jon das. Der Fix wird danach diskutiert.
+  Pauls Beobachtung zusätzlich: die Zeile im Chat war grün, das Fehlschlagen des Calls ist also für ihn
+  nicht erkennbar — im Test mitprüfen, was das Widget für einen nicht ausgeführten Call anzeigt.
+- Nach Pauls Smoke: UC-TABS-15-Marker an `HeaderSurfaceAndIconThemeTest`, dann R-TABS-13 ❌/🚧 → ✅.
 
+## Stand 2026-12-30 nachmittags — Tabs sind auf main, neuer Zweig: Kopf-Fläche und Icon-Themen
 
-## Stand 2026-12-30 nachmittags — CI grün, Statusmarker gesetzt, Tabs warten nur noch auf Pauls Squash
-
-- Branch `fix/chat-tabs-agent-memory-restore`, PR #200 (gegen main). Letzter Stand: `1057ddf0`
-  (Browser-Engine-Skip in Tests) auf `cbf8f2be` (Docs) — gepusht. PR-Lauf `52754434674` = success.
-  main bleibt compile-rot (Paul: fix forward), Tag `2.21.0` = `8b307b1f` ohne Tabs. Pauls
-  Icon-Commit `1d6e3e32` sitzt auf dem Branch und wird beim Squash mitgenommen.
-- Gebaut im Zyklus: Ink 1/2/3/3b/4/4b/6 + Review-Nacharbeit N1 `d6a5ee2a` (Review genau einmal,
-  CONCERNS, fünf Befunde — alle in N1). Dazu `1057ddf0`: `SwtUi.assumeBrowserEngineAvailable()`
-  prüft einmal pro JVM per `new Browser(...)`; ohne Engine (Runner ohne WebKitGTK) überspringen die
-  19 Panel-Tests mit benanntem Grund statt ERROR, lokal laufen alle weiter. Skip-Pfad durch
-  simulierte Engine-Meldung bewiesen; `SwtUi.ui()` gibt eine JUnit-Assumption aus dem UI-Hop
-  unverändert zurück (sonst wäre der Skip als ERROR angekommen).
-- Statusmarker nach Pauls zweitem Smoke (bestanden): R-TABS-4, -7, -8, -9, -10, -11, -12 ✅,
-  R-SC-1 ✅. R-TABS-2 zurück auf 🚧 — sein Fenster-Besitz ist überholt, siehe nächsten Punkt.
-  `lintDocsAndTests UC-(TABS|AMD|SC)-\d+` = 0 Befunde (vor und nach den Flips).
-- Fachentscheidung Paul 30.12.: der UserContext gehört dem Tab, nicht dem Fenster — einer pro Tab,
-  nur der aktive Tab reagiert auf Workspace-Events, ein inaktiver Tab friert ein. Aufgenommen als
-  🔒 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open, bewusst nicht gebaut;
-  R-TABS-11 behält seinen Kern, UC-TABS-1 (letzte Zeile) und R-SC-1 werden bei der Story mitgezogen.
-- CI-Frage geklärt und dokumentiert: Weg B gebaut, Weg A („WebKitGTK in den Runner") nach Pauls
-  Einwand verworfen — die Tests lesen nichts aus dem Browser, A hätte nur die Umgebung gestellt.
-  Nachfolger stehen in [open-points.md](open-points.md): Seam fürs Chat-Widget (elf Methoden) und
-  die Produktregel „keine Browser-Engine → lesbare Meldung statt kaputter View".
+- PR #200 ist auf main (Squash `1c35772a`), der Zweig ist weg (lokal und remote). main enthält damit
+  die Tab-Reparaturen, den Browser-Engine-Skip in den Tests und alle Docs des Zyklus. Tag `2.21.1`
+  steht bei Paul; Tag `2.21.0` (`8b307b1f`) war ohne Tabs.
+- Statusmarker des Zyklus auf main: R-TABS-4, -7, -8, -9, -10, -11, -12 ✅ und R-SC-1 ✅; R-TABS-2 🚧,
+  weil Paul den UserContext dem Tab gibt (einer pro Tab, nur der aktive Tab reagiert auf
+  Workspace-Events) — entschieden, nicht gebaut, steht als 🔒 im Open-Abschnitt von
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md).
+- CI steht wieder grün: `SwtUi.assumeBrowserEngineAvailable()` überspringt die Panel-Tests auf einer
+  Maschine ohne Browser-Engine. Weg A („WebKitGTK in den Runner") ist nach Pauls Einwand verworfen —
+  kein Test liest etwas aus dem Browser. Nachfolger in [open-points.md](open-points.md): Seam fürs
+  Chat-Widget (elf Methoden, Stub statt Browser, Tests werden schneller) und die Produktregel
+  „keine Engine → lesbare Meldung statt kaputter View".
+- Neuer Zweig `fix/header-surface-and-icon-themes` (Base main), drei Commits `0632a9e3`, `f9f697f6`,
+  `8d5adfca`, Suite 686/686 F0 E0 S0, beide Mutationen rot bewiesen:
+  1. Der Tab-Composite trägt die Kopf-CSS-Class — der gemessene graue Rahmen um Kopf und Chat
+     (Kontrast 22 hell / 39 dunkel) ist damit weg; `WidgetCss.applyCssClass(Control, String)` ist der
+     eine Helfer (vorher 19 mal `setData(WidgetCss.CSS_CLASS_NAME_KEY, …)`).
+  2. `clear_dark.svg` und `microphone_dark.svg` neu, Theme-Wahl bleibt die eine Weiche
+     `ImageUtil.loadImage(Widget, Icon)`. `think.svg` (nur `fragment.e4xmi`) und die unbenutzte
+     `microphone-2.svg` bleiben ohne Paar.
+  3. `HeaderSurfaceAndIconThemeTest` hält beides. UC-TABS-15-Marker am Test fehlt noch — erst damit
+     darf R-TABS-13 auf ✅.
+  Abweichung vom Auftrag, von Jon geprüft und übernommen: nicht die dunkle, die helle CSS-Regel für
+  das Eingabefeld war tot (Selektor mit `-styled-text`-Suffix, den kein Widget trägt) — fixed ist die
+  helle Regel, beide Sheets haben jetzt dieselbe Selektor-Menge.
+- Doubletten-Sweep (read-only, Paul-Auftrag): `peon-plan/shared-functions-sweep.md` (untracked).
+  Die Liste in [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) ist
+  nachgezogen: vier neue Fähigkeiten (Ganzen Datei-Text lesen/schreiben · Workspace-API als eigene
+  Fähigkeit · atomar ersetzen · Namen-Matching) plus „Pfad vergleichbar machen" und „Zeilentrenner
+  halten", MB-Zweig und Nachweis-Satz beim RAM-Cache. Commons-io kommt nicht rein —
+  `FileUtils.deleteDirectory` verschluckt den ersten Fehler statt die Reste zu nennen (Auftrag von
+  R-SH-2) und eine Fremd-Bundle im p2-Repo ist genau der Issue-#142-Pfad; die Randfälle aus
+  Abschnitt 10 des Berichts übernimmt unsere eigene Implementierung.
+- Linter-Nebenbefund, noch nicht repariert: `write-path-validator.md` meldet `UC_OHNE_REGEL` für
+  UC-WPV-1..4, weil die Regeln dort `R1…R8` heißen und nicht `R-WPV-n`. Regel-IDs sind nicht gelistet
+  (der Linter kennt nur UC-IDs), aber das Schema passt nicht zur Konvention — Umbenennung gehört in
+  den nächsten Zyklus, der die Datei anfasst, inklusive der Querverweise auf `R6`/`R8`.
+- Wartet auf Pauls Smoke auf dem neuen Zweig: Kopf-Fläche hell und dunkel, Clear- und
+  Mikrofon-Icon im dunklen Theme, Chat-Eingabefeld im hellen Theme. Danach UC-TABS-15-Marker,
+  Flip R-TABS-13, CHANGELOG-Fassung.
+- #198 analysiert (30.12., Log + Code belegt, nichts gebaut): der `compactSession`-Aufruf kam
+  abgeschnitten an, der Parse-Fehler liegt vor dem Methodenaufruf — das Tool lief nie, es gab nichts
+  zu leeren. Drei Fix-Optionen stehen als ❓ in [open-points.md](open-points.md); Paul entscheidet.
 
 ## Tickets zum Tab-Thema (GitHub, 30.12. — Paul hat sie angelegt, Jon aus den Docs ergänzt)
 
@@ -63,10 +89,11 @@
    raus, weil sie das überholte Verhalten bewirbt.
 2. Nach dem Release, als Nächstes gebaut (Docs schon geschrieben):
    [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) R-SH-1/R-SH-2 — eine
-   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane:373`,
-   `diskDeleteFile`, drei Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
+   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane`,
+   `diskDeleteFile`, mehrere Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
    den `Files.walk`-Handle nie, und das Werkzeug meldet „Deleted" obwohl Einträge geblieben sind.
-   Eigener Branch von main.
+   Eigener Branch von main. Die andern gelisteten ❌-Fähigkeiten sind Nacharbeit bei Gelegenheit, nicht
+   Teil dieses Slices.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
    neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
    `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.

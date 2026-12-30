@@ -501,6 +501,23 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
 - ❓ **compactSession trotz agent == null exponiert (2026-09-27):** Hint sagt „cannot be compacted",
   Tool wirft erst beim Call — `toolSpecifications` lässt es weg bei agent == null. Mit Bug B
   zusammen behandelbar.
+- ❓ **#198 „Compact by agents sometimes doesn't clear the memory" (2026-12-30, Log-belegt;
+  Fix-Entscheidung steht aus):** Der `compactSession`-Aufruf wurde abgeschnitten geliefert — 11,8 KB
+  in einem einzigen String-Argument, ohne schließendes `"` und `}`. Der Parse-Fehler entsteht in
+  langchain4j **vor** dem Methodenaufruf, das Tool lief also nie und es gab nichts zu leeren; das
+  Modell sah nur „compactSession failed: <Kette>". Der Not-Fallback von langchain4j (alle `\"` → `"`)
+  macht die Meldung zusätzlich falsch („expecting comma, column 33") — ein Upgrade repariert die
+  Diagnose nicht. Begünstigend: kein Output-Cap gesetzt, `finishReason` wird ignoriert, und der Hint
+  lädt mit „STANDING-RULES (no limit)" zum langen Text ein. Drei Optionen, keine freigegeben:
+  (1) Handover aus dem rohen Argument-String retten und trotzdem compacten — der Inhalt ist
+  vollständig vorhanden, nur die Hülle kaputt; (2) Argument-Fehler klassifizieren und dem Modell
+  konkret sagen „abgeschnitten, kürzer senden" statt einer Exception-Kette, und den Hint erneut
+  scharf stellen, wenn in der Folgerunde kein Compact lief; (3) Handover-Budget im Hint statt
+  „no limit". owner: Jon.
+  Nicht erklärt ist die Signatur aus dem Issue-Body (Jon: Handover sichtbar, Memory trotzdem nicht
+  zurückgesetzt): sichtbar wird der Aufruf beim Empfang, der Clear passiert erst am Rundenende,
+  dazwischen liegen Cancel-Pfade — ungeprüft, braucht einen eigenen Logbeleg. Race-Condition über
+  die Tabs ist ausgeschlossen: die History hängt pro Agent pro Tab, kein zweiter Halter.
 - ❓ **Header: Jon-Context-Größe bleibt „0k estimate" (2026-09-27):** Roster-Refresh ist
   event-getrieben (`AIChatView:336-340` via onTokenUsage) — Turn ohne Provider-Usage feuert nicht.
   SOLL-Frage: Estimate-Pfad zusätzlich in den Roster-Refresh?

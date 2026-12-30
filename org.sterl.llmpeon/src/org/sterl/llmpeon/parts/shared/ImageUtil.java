@@ -13,14 +13,12 @@ public class ImageUtil {
     public static final String FILE =     "platform:/plugin/org.eclipse.ui.editors/icons/full/obj16/file_obj.svg";
     public static final String FILE_NAV = "platform:/plugin/org.eclipse.ui/icons/full/eview16/filenav_nav.svg";
     public static final String STOP =     "platform:/plugin/org.eclipse.ui/icons/full/elcl16/stop.svg";
-    public static final String MICROPHONE = "platform:/plugin/org.sterl.llmpeon/icons/microphone.svg";
     public static final String HAMMER = "platform:/plugin/org.sterl.llmpeon/icons/hammer.svg";
     public static final String HAMMER_DARK = "platform:/plugin/org.sterl.llmpeon/icons/hammer_dark.svg";
     public static final String CODEGRAPH = "platform:/plugin/org.sterl.llmpeon/icons/codegraph.svg";
     public static final String CODEGRAPH_DARK = "platform:/plugin/org.sterl.llmpeon/icons/codegraph_dark.svg";
     public static final String CODEGRAPH_OFF = "platform:/plugin/org.sterl.llmpeon/icons/codegraph_off.svg";
     public static final String CODEGRAPH_OFF_DARK = "platform:/plugin/org.sterl.llmpeon/icons/codegraph_off_dark.svg";
-    public static final String CLEAR = "platform:/plugin/org.sterl.llmpeon/icons/clear.svg";
     public static final String BRAIN = "platform:/plugin/org.sterl.llmpeon/icons/brain.svg";
     public static final String BRAIN_DARK = "platform:/plugin/org.sterl.llmpeon/icons/brain_dark.svg";
     public static final String ADD_NEW_TAB = "platform:/plugin/org.sterl.llmpeon/icons/add-new-tab.svg";
@@ -34,10 +32,18 @@ public class ImageUtil {
     public static final String SCROLL_LOCK = "platform:/plugin/org.sterl.llmpeon/icons/scroll-lock.svg";
     public static final String SCROLL_LOCK_DARK = "platform:/plugin/org.sterl.llmpeon/icons/scroll-lock_dark.svg";
 
+    /**
+     * An icon together with its dark-theme sibling — the ONLY place the theme is decided for icons
+     * (see {@link #loadImage(Widget, Icon)}). Every own {@code icons/*.svg} listed here MUST have the
+     * {@code _dark} file next to it, light stroke {@code #1f1f1f} vs. light-on-dark {@code #aaaaaa};
+     * {@code HeaderSurfaceAndIconThemeTest} (plugin tests) watches both.
+     */
     public enum Icon {
         COMPACT(COMPACT_PATH, COMPACT_DARK_PATH),
         REFRESH(PATH + "refresh.svg", PATH + "refresh_dark.svg"),
-        EDIT(PATH + "edit.svg", PATH + "edit_dark.svg")
+        EDIT(PATH + "edit.svg", PATH + "edit_dark.svg"),
+        CLEAR(PATH + "clear.svg", PATH + "clear_dark.svg"),
+        MICROPHONE(PATH + "microphone.svg", PATH + "microphone_dark.svg")
         ;
         
         

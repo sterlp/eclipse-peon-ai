@@ -36,7 +36,7 @@ public class TokenHeaderWidget extends Composite {
 
         label = new Label(this, SWT.NONE);
         label.setLayoutData(new GridData(SWT.END, SWT.CENTER, true, true));
-        label.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(label, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         refresh();
     }
 

@@ -297,6 +297,25 @@ Then the user reads one message about "github"
   And a second failing server "jira" of the same window gets its own message
 ```
 
+### R-TABS-13 — A tab is one surface, the head does not sit on a grey card 🚧
+
+The composite a tab fills carries the same style class as the head above the chat, in both themes.
+**WEIL** the head paints its own colour (white in the light theme, `#1E1E1E` in the dark one) while an
+unstyled container paints the SWT default (`#ececec` light, `#48484c` dark) — measured as a 5 px frame
+around the head and a colour step of 22 channels in the light theme, 39 in the dark one, which is what
+the user reads as "grey behind the header". The E4 CSS engine matches a widget's own class and never
+inherits from its parent, so every control that must share a surface says so itself
+(`WidgetCss.applyCssClass`). Layout margins stay as they are: removing them would fix one border at the
+cost of the breathing room of the chat and the input block.
+
+#### UC-TABS-15: Every control in the head belongs to the head's surface
+
+```gherkin
+Given a built header bar with its token readout, roster and buttons
+Then every control of that tree carries the head's style class
+  And every own icon referenced by the image utility has a dark sibling
+```
+
 ## Open
 
 - ❓ **Ctrl+T / Ctrl+W stay dark.** The workbench key bindings win before the view sees them; E4

@@ -22,6 +22,8 @@ import org.eclipse.swt.widgets.MenuItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.ChatWindowServices;
+import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
+import org.sterl.llmpeon.parts.widget.WidgetCss;
 import org.sterl.llmpeon.shared.FileUtils;
 
 import jakarta.annotation.Nullable;
@@ -151,6 +153,10 @@ public class ChatTabbedPane {
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
     private ChatTab createTab(int number, @Nullable Path stateDir, @Nullable String label) {
         var composite = new Composite(folder, SWT.NONE);
+        // The container needs the header's CSS class of its own: the E4 engine matches a class on
+        // the widget itself and never inherits it from an ancestor, so without this line the tab
+        // paints the SWT default (#ececec light, #48484c dark) as a frame around head and chat.
+        WidgetCss.applyCssClass(composite, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         var panel = new ChatSessionPanel(composite, windowServices.context(), stateDir, windowServices);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
