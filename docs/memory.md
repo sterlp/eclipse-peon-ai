@@ -3,29 +3,37 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-30 nachmittags — CI grün, Statusmarker gesetzt, Tabs warten nur noch auf Pauls Squash
+## Stand 2026-12-30 nachmittags — Tabs sind auf main, neuer Zweig: Kopf-Fläche und Icon-Themen
 
-- Branch `fix/chat-tabs-agent-memory-restore`, PR #200 (gegen main). Letzter Stand: `1057ddf0`
-  (Browser-Engine-Skip in Tests) auf `cbf8f2be` (Docs) — gepusht. PR-Lauf `52754434674` = success.
-  main bleibt compile-rot (Paul: fix forward), Tag `2.21.0` = `8b307b1f` ohne Tabs. Pauls
-  Icon-Commit `1d6e3e32` sitzt auf dem Branch und wird beim Squash mitgenommen.
-- Gebaut im Zyklus: Ink 1/2/3/3b/4/4b/6 + Review-Nacharbeit N1 `d6a5ee2a` (Review genau einmal,
-  CONCERNS, fünf Befunde — alle in N1). Dazu `1057ddf0`: `SwtUi.assumeBrowserEngineAvailable()`
-  prüft einmal pro JVM per `new Browser(...)`; ohne Engine (Runner ohne WebKitGTK) überspringen die
-  19 Panel-Tests mit benanntem Grund statt ERROR, lokal laufen alle weiter. Skip-Pfad durch
-  simulierte Engine-Meldung bewiesen; `SwtUi.ui()` gibt eine JUnit-Assumption aus dem UI-Hop
-  unverändert zurück (sonst wäre der Skip als ERROR angekommen).
-- Statusmarker nach Pauls zweitem Smoke (bestanden): R-TABS-4, -7, -8, -9, -10, -11, -12 ✅,
-  R-SC-1 ✅. R-TABS-2 zurück auf 🚧 — sein Fenster-Besitz ist überholt, siehe nächsten Punkt.
-  `lintDocsAndTests UC-(TABS|AMD|SC)-\d+` = 0 Befunde (vor und nach den Flips).
-- Fachentscheidung Paul 30.12.: der UserContext gehört dem Tab, nicht dem Fenster — einer pro Tab,
-  nur der aktive Tab reagiert auf Workspace-Events, ein inaktiver Tab friert ein. Aufgenommen als
-  🔒 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open, bewusst nicht gebaut;
-  R-TABS-11 behält seinen Kern, UC-TABS-1 (letzte Zeile) und R-SC-1 werden bei der Story mitgezogen.
-- CI-Frage geklärt und dokumentiert: Weg B gebaut, Weg A („WebKitGTK in den Runner") nach Pauls
-  Einwand verworfen — die Tests lesen nichts aus dem Browser, A hätte nur die Umgebung gestellt.
-  Nachfolger stehen in [open-points.md](open-points.md): Seam fürs Chat-Widget (elf Methoden) und
-  die Produktregel „keine Browser-Engine → lesbare Meldung statt kaputter View".
+- PR #200 ist auf main (Squash `1c35772a`), der Zweig ist weg (lokal und remote). main enthält damit
+  die Tab-Reparaturen, den Browser-Engine-Skip in den Tests und alle Docs des Zyklus. Tag `2.21.1`
+  steht bei Paul; Tag `2.21.0` (`8b307b1f`) war ohne Tabs.
+- Statusmarker des Zyklus auf main: R-TABS-4, -7, -8, -9, -10, -11, -12 ✅ und R-SC-1 ✅; R-TABS-2 🚧,
+  weil Paul den UserContext dem Tab gibt (einer pro Tab, nur der aktive Tab reagiert auf
+  Workspace-Events) — entschieden, nicht gebaut, steht als 🔒 im Open-Abschnitt von
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md).
+- CI steht wieder grün: `SwtUi.assumeBrowserEngineAvailable()` überspringt die Panel-Tests auf einer
+  Maschine ohne Browser-Engine. Weg A („WebKitGTK in den Runner") ist nach Pauls Einwand verworfen —
+  kein Test liest etwas aus dem Browser. Nachfolger in [open-points.md](open-points.md): Seam fürs
+  Chat-Widget (elf Methoden, Stub statt Browser, Tests werden schneller) und die Produktregel
+  „keine Engine → lesbare Meldung statt kaputter View".
+- Neuer Zweig `fix/header-surface-and-icon-themes` (Base main), drei Commits `0632a9e3`, `f9f697f6`,
+  `8d5adfca`, Suite 686/686 F0 E0 S0, beide Mutationen rot bewiesen:
+  1. Der Tab-Composite trägt die Kopf-CSS-Class — der gemessene graue Rahmen um Kopf und Chat
+     (Kontrast 22 hell / 39 dunkel) ist damit weg; `WidgetCss.applyCssClass(Control, String)` ist der
+     eine Helfer (vorher 19 mal `setData(WidgetCss.CSS_CLASS_NAME_KEY, …)`).
+  2. `clear_dark.svg` und `microphone_dark.svg` neu, Theme-Wahl bleibt die eine Weiche
+     `ImageUtil.loadImage(Widget, Icon)`. `think.svg` (nur `fragment.e4xmi`) und die unbenutzte
+     `microphone-2.svg` bleiben ohne Paar.
+  3. `HeaderSurfaceAndIconThemeTest` hält beides. UC-TABS-15-Marker am Test fehlt noch — erst damit
+     darf R-TABS-13 auf ✅.
+  Abweichung vom Auftrag, von Jon geprüft und übernommen: nicht die dunkle, die helle CSS-Regel für
+  das Eingabefeld war tot (Selektor mit `-styled-text`-Suffix, den kein Widget trägt) — fixed ist die
+  helle Regel, beide Sheets haben jetzt dieselbe Selektor-Menge.
+- Doubletten-Sweep (read-only, Paul-Auftrag): `peon-plan/shared-functions-sweep.md` (untracked).
+  Commons-io kommt nicht rein — Begründung bei Jon, Randfälle dürfen aus dem Bericht übernommen werden.
+- Wartet auf Pauls Smoke auf dem neuen Zweig: Kopf-Fläche hell und dunkel, Clear- und
+  Mikrofon-Icon im dunklen Theme. Danach UC-TABS-15-Marker, Flip R-TABS-13, CHANGELOG-Fassung.
 
 ## Tickets zum Tab-Thema (GitHub, 30.12. — Paul hat sie angelegt, Jon aus den Docs ergänzt)
 

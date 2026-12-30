@@ -5,6 +5,22 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
+## [2.21.2] - 30.12.2026
+
+### Fixed
+
+- **One surface in a chat tab** — the header no longer sits on a grey frame: the area a tab fills takes
+  the header's own surface in the light and the dark theme, so the token readout and the agent roster
+  read as one strip. ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
+- **Chat input keeps its background in the light theme** — the light stylesheet styled a class name no
+  widget carries, so only the dark theme ever applied our colour to the input field.
+- **Clear and microphone icons in the dark theme** — both shipped a light variant only and painted
+  black on a dark strip, which reads as a missing or greyed-out button.
+- **A missing style or icon pair is named by a test** — a guard now fails when a control in the header
+  lacks the header's style class or one of our icons has no dark sibling, instead of waiting for a
+  smoke test in the other theme.
+  ([docs](org.sterl.llmpeon/docs/icons.md))
+
 ## [2.21.1] - 29.12.2026
 
 ### Added
