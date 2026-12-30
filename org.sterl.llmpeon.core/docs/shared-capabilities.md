@@ -39,6 +39,14 @@ geblieben ist: der Rückgabewert sind die Einträge, die nicht gelöscht werden 
 weg). Der Walk-Handle wird immer geschlossen. `null` und ein fehlender Pfad sind ein No-op, kein
 Fehler — der Aufrufer weiß oft nicht, ob es das Verzeichnis je gab.
 
+Drei Präzisierungen des Vertrags (30.12., Randfälle aus `peon-plan/shared-functions-sweep.md` §10):
+Vorfahren eines gemeldeten Eintrags werden nicht zusätzlich gemeldet, sie bleiben nur wegen ihm
+stehen — nur deshalb bedeutet „leer" wirklich „alles weg". Ein Symlink wird als Link gelöscht, seinem
+Ziel folgt der Lauf nie, sonst löscht die Fähigkeit Dateien außerhalb des genannten Baums und ein
+Link zurück in den Baum macht den Lauf zur Schleife. Auf Dateisystemen mit Read-only-Bit wird es an
+dem einen Eintrag gesenkt und der Versuch einmal wiederholt; Rechte eines Eltern-Verzeichnisses werden
+nie angefasst.
+
 Kopien gibt es mehrere, Bedeutungen drei — und das ist der eigentliche Schaden:
 * `ChatTabbedPane.deleteRecursively()` (Plugin) — meldet jeden Rest einzeln ins Platform-Log.
 * `diskDeleteFile` (Core-Werkzeug) — verschluckt den Einzelfehler kommentarlos und meldet danach
@@ -101,9 +109,10 @@ drei wachsen ungecappt. Beim nächsten Kontakt an einer dieser Klassen wird geca
 
 ## Offene Punkte
 
-- ❓ Ziehen wir die Test-Cleanup-Helfer in dasselbe `FileUtils` oder in einen Test-Support? Jons
-  Empfehlung: Produktion und Test nutzen dieselbe Fähigkeit, der Test behält nur seine
-  `assertTrue(remaining.isEmpty())`-Form. owner: Jon.
+- 🔒 Ziehen wir die Test-Cleanup-Helfer in dasselbe `FileUtils` oder in einen Test-Support?
+  Entscheidung (Jon, 2026-12-30): Produktion und Test nutzen dieselbe Fähigkeit — der Test behält nur
+  seine `assertTrue(remaining.isEmpty())`-Form. Eine zweite Löschimplementierung im Test-Support wäre
+  genau der Fehler, den dieses Doc abschafft.
 - ❓ Welche Wildcard-Regel gilt am Ende für Suchen und Erlauben gemeinsam? Die Suche darf mehr
   finden (`?`, Muster ohne Wildcard als „enthält"), die Allowlist darf nie weiter greifen als heute —
   eine gemeinsame Regel braucht deshalb zwei klar benannte Modi, keinen Durchschnitt. owner: Jon.
