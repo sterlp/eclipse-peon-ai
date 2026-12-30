@@ -298,9 +298,13 @@ public class ChatTabbedPane {
      * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the view toolbar's new-tab entry opens a
      * tab through here. The pane stays the owner of tab creation — lane number, registration, title —
      * the handler only routes to it.
+     *
+     * <p>The new tab's input takes the focus. That lives here and NOT in {@code createTab}: a restore
+     * creates every tab and then selects the anchor, so focusing on creation would leave the caret in
+     * a tab the user is not looking at.</p>
      */
     public void openNewTab() {
-        addTab();
+        addTab().panel.setFocus();
     }
 
     public void setFocus() {
