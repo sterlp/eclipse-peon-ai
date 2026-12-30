@@ -29,6 +29,10 @@ THEN it carries the absolute path of the written file (workingDir resolved)
 ### `diskDeleteFile(filePath)`
 Delete a file or directory **recursively**. Works on both files and non-empty directories.
 
+SOLL ab [shared-capabilities.md](shared-capabilities.md) R-SH-2: eine gemeinsame Löschfähigkeit im
+Shared-Package, die ihre Reste nennt — heute verschluckt diese Stelle einen Einzelfehler und meldet
+danach „Deleted". Umsetzung nach dem Tab-Release (Paul 2026-12-30).
+
 ### `diskReplaceLines(filePath, line, newContent)`
 Replace lines by 1-based line number. Reads entire file, replaces, writes back.
 

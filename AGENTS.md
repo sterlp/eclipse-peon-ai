@@ -29,7 +29,9 @@ Module guides (read when working in one):
   is harmless by comparison. See `org.sterl.llmpeon.core/docs/read-tools.md`.
 - **One behaviour, one implementation.** The `eclipse*` and `disk*` tool families must not
   diverge; shared logic lives in core (`FileLines`, `SearchQuery`, `TextFileTypes`, `LogExcerpt`,
-  `AiReponseBuilder`). A silently differing whitelist is a false negative waiting to happen.
+  `AiReponseBuilder` — capability list: `org.sterl.llmpeon.core/docs/shared-capabilities.md`; before a
+  new helper is written, the capability is looked up there, not reinvented). A silently differing
+  whitelist is a false negative waiting to happen.
 - **Clean break over migration.** Config is rebuilt from stored values + defaults on every load;
   removed keys are ignored, never migrated or aliased. No migration chains, no stale state.
 - **Empty means unset.** An empty config value sends *no* parameter — never a default. (Reason:

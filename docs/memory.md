@@ -31,12 +31,18 @@
    (`UserContext:80-82`).
 2. Nach dem Smoke: gefundene Regeln auf ✅ ziehen, `CHANGELOG.md` für `2.21.1` gegenlesen,
    Branch löschen (Paul squashet, memory #80/#82).
-3. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
+3. Nach dem Release, als Nächstes gebaut (Paul 30.12., Docs schon geschrieben):
+   [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) R-SH-1/R-SH-2 — eine
+   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane:373`,
+   `diskDeleteFile`, drei Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
+   den `Files.walk`-Handle nie, und das Werkzeug meldet „Deleted" obwohl Einträge geblieben sind.
+   Capabilitätsliste ist jetzt in `AGENTS.md` verlinkt. Eigener Branch von main.
+4. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
    (`peon-plan/dependency-gate-analysis.md`, untracked).
-4. R-SC-2 / core R-LANE-4 (geteilter MCP-Satz pro Fenster) als eigener Zyklus — Arch-Doc beantwortet
+5. R-SC-2 / core R-LANE-4 (geteilter MCP-Satz pro Fenster) als eigener Zyklus — Arch-Doc beantwortet
    vorher die Projektbindungs-Frage.
-5. R-PI7 in `docs/pipeline.md` bleibt ❌: Beweis braucht den PR-Lauf aus `ci/artifact-retention`.
-6. O-MEM-1 (core `MemoryStore`): Dialog-Naht `read`/`forget(slot)` muss unverändert bleiben; dort gehört
+6. R-PI7 in `docs/pipeline.md` bleibt ❌: Beweis braucht den PR-Lauf aus `ci/artifact-retention`.
+7. O-MEM-1 (core `MemoryStore`): Dialog-Naht `read`/`forget(slot)` muss unverändert bleiben; dort gehört
    auch der geteilte `AbstractTool.monitor`-Fall hin (open-points ❓).
 
 ## Fallstricke
