@@ -4,15 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
@@ -27,6 +26,7 @@ import org.sterl.llmpeon.parts.shared.IoUtils;
 import org.sterl.llmpeon.parts.shared.JdtUtil;
 import org.sterl.llmpeon.parts.tools.PlanFileView;
 import org.sterl.llmpeon.plan.PlanFiles;
+import org.sterl.llmpeon.shared.FileUtils;
 
 public class PlanFileViewTest extends AbstractIntegrationTest {
     @After
@@ -198,13 +198,10 @@ public class PlanFileViewTest extends AbstractIntegrationTest {
         return plan;
     }
 
-    private static void deletePlanDir() throws Exception {
+    private static void deletePlanDir() throws CoreException {
         var folder = project.getFolder(PlanFiles.PLAN_DIR);
         if (folder.exists()) folder.delete(IResource.FORCE, new NullProgressMonitor());
         Path dir = PeonTestFixture.dir().toPath().resolve(PlanFiles.PLAN_DIR);
-        if (!Files.exists(dir)) return;
-        try (Stream<Path> files = Files.walk(dir)) {
-            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
-        }
+        assertTrue("cleanup left entries in " + dir, FileUtils.deleteRecursively(dir).isEmpty());
     }
 }

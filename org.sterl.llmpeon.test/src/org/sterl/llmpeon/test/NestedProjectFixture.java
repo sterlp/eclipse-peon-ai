@@ -1,12 +1,12 @@
 package org.sterl.llmpeon.test;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
@@ -14,6 +14,7 @@ import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.sterl.llmpeon.shared.FileUtils;
 
 /**
  * R-WN fixture (org.sterl.llmpeon/docs/workspace-nesting.md): a 3-level nested project chain
@@ -136,11 +137,6 @@ public class NestedProjectFixture {
     }
 
     private static void deleteTree(Path path) {
-        if (path == null || !Files.exists(path)) return;
-        try (var paths = Files.walk(path)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-        } catch (IOException e) {
-            throw new IllegalStateException("cannot delete nested fixture temp tree", e);
-        }
+        assertTrue("cleanup left entries in " + path, FileUtils.deleteRecursively(path).isEmpty());
     }
 }

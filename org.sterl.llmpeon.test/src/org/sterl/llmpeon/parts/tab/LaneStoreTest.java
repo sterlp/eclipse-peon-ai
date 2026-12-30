@@ -8,13 +8,13 @@ import static org.junit.Assert.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.sterl.llmpeon.shared.FileUtils;
 
 /**
  * LaneStore (issue #190, R-LANE-5 — plugin-side stopgap until the core LaneRegistry lands):
@@ -30,7 +30,7 @@ public class LaneStoreTest {
     }
 
     @After
-    public void tearDown() throws IOException {
+    public void tearDown() {
         deleteRecursively(root);
     }
 
@@ -114,16 +114,7 @@ public class LaneStoreTest {
         Files.createDirectories(lanesDir().resolve(name));
     }
 
-    private static void deleteRecursively(Path dir) throws IOException {
-        if (!Files.exists(dir)) return;
-        try (var walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException ignored) {
-                    // temp cleanup — best effort
-                }
-            });
-        }
+    private static void deleteRecursively(Path dir) {
+        assertTrue("cleanup left entries in " + dir, FileUtils.deleteRecursively(dir).isEmpty());
     }
 }

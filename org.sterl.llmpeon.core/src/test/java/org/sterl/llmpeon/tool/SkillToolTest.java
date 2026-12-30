@@ -11,13 +11,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.Set;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import dev.langchain4j.agent.tool.Tool;
 import org.sterl.llmpeon.AbstractMemoryFileTest;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.skill.SkillService;
 import org.sterl.llmpeon.tool.tools.SkillTool;
 
@@ -224,9 +224,7 @@ class SkillToolTest extends AbstractMemoryFileTest {
             assertThat(subject.skillRead("kept")).contains("v2").doesNotContain("Skill reload failed");
         } finally {
             Files.setPosixFilePermissions(dir, rwx);
-            try (var walk = Files.walk(dir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-            }
+            assertThat(FileUtils.deleteRecursively(dir)).as("cleanup left entries in " + dir).isEmpty();
         }
     }
 

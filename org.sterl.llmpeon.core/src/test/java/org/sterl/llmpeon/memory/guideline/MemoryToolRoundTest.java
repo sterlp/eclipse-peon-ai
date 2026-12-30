@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.shared.WorkspaceGuideline;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
 import org.sterl.llmpeon.tool.ToolService;
@@ -172,7 +173,7 @@ class MemoryToolRoundTest {
             assertThat(add2Result.text()).contains("second");
             assertThat(add2Result.text()).contains("saved");
         } finally {
-            try { Files.walk(tempDir).sorted(java.util.Comparator.reverseOrder()).forEach(p -> { try { Files.delete(p); } catch (IOException ignored) {} }); } catch (IOException ignored) {}
+            assertThat(FileUtils.deleteRecursively(tempDir)).as("cleanup left entries in " + tempDir).isEmpty();
         }
     }
 
