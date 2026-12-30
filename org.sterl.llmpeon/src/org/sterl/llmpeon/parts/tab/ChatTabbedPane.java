@@ -109,7 +109,7 @@ public class ChatTabbedPane {
         var menu = new Menu(folder);
         var newItem = new MenuItem(menu, SWT.PUSH);
         newItem.setText("New chat tab");
-        newItem.addListener(SWT.Selection, e -> addTab());
+        newItem.addListener(SWT.Selection, e -> openNewTab());
         new MenuItem(menu, SWT.SEPARATOR);
         closeMenuItem = new MenuItem(menu, SWT.PUSH);
         closeMenuItem.setText("Close tab");
@@ -295,9 +295,10 @@ public class ChatTabbedPane {
     }
 
     /**
-     * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the view toolbar's new-tab entry opens a
-     * tab through here. The pane stays the owner of tab creation — lane number, registration, title —
-     * the handler only routes to it.
+     * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): both new-tab entries — the view toolbar
+     * and the tab context menu — open a tab through here, so the focus rule holds for either. The
+     * pane stays the owner of tab creation — lane number, registration, title — the caller only
+     * routes to it.
      *
      * <p>The new tab's input takes the focus. That lives here and NOT in {@code createTab}: a restore
      * creates every tab and then selects the anchor, so focusing on creation would leave the caret in

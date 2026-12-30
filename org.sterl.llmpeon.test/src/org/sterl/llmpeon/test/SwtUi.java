@@ -173,6 +173,23 @@ public final class SwtUi {
         return parent.getClass().getSimpleName();
     }
 
+    /**
+     * Runs the events posted so far, until the queue is empty. For the steps whose honest outcome is
+     * that NOTHING arrives: waiting for a condition would burn a timeout on a case that is correct
+     * precisely because it stays quiet. Two rounds, because a dispatched runnable can post once more.
+     */
+    public static void drainUiEvents() {
+        var display = PlatformUI.getWorkbench().getDisplay();
+        for (var round = 0; round < 2; round++) {
+            ui(() -> {
+                while (display.readAndDispatch()) {
+                    // the asyncExecs a job or a widget posted land here, one at a time
+                }
+                return null;
+            });
+        }
+    }
+
     private SwtUi() {
     }
 }

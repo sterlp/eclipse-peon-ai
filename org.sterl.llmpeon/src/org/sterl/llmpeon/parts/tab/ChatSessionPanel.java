@@ -128,9 +128,10 @@ public class ChatSessionPanel implements EclipseAiMonitor {
 
     /**
      * @param windowServices the window's carrier of window-scoped objects — its one guideline store
-     *        (ADR-0087) and its one codegraph connection (R-SC-1,
-     *        org.sterl.llmpeon/docs/tabs/shared-connections.md). Null = this panel's service builds
-     *        both for itself (single-view behaviour).
+     *        (ADR-0087), its one codegraph connection (R-SC-1,
+     *        org.sterl.llmpeon/docs/tabs/shared-connections.md) and its server-failure gate
+     *        (R-TABS-12). Null = this panel's service builds both for itself and every problem
+     *        message reaches this chat (single-view behaviour).
      */
     public ChatSessionPanel(Composite parent,
             @Nullable UserContext sharedUserContext,
@@ -153,8 +154,10 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             historyStateDir,
             windowServices);
         // R-MCP6: installed before any config is applied, so no connect or login failure can
-        // happen unobserved.
-        aiService.setMcpProblemHandler(this::onMcpProblem);
+        // happen unobserved. R-TABS-12: within a window the window decides how often one broken
+        // server reaches the user — once, not once per tab; without a carrier every message arrives.
+        aiService.setMcpProblemHandler(windowServices == null ? this::onMcpProblem
+                : message -> windowServices.mcpProblems().report(message, this::onMcpProblem));
         shellApproval = new ShellApprovalService(
             aiService.getSharedToolService(), this::showQuestion, aiService::getActiveAgent);
         buildUi();

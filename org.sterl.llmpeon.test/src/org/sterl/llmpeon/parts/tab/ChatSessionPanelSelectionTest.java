@@ -6,25 +6,16 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.util.List;
-
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.PlatformUI;
 import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.context.UserContext;
-import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
-import org.sterl.llmpeon.parts.ai.ChatWindowServices;
-import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
-import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.parts.widget.StatusLineWidget;
 import org.sterl.llmpeon.test.AbstractIntegrationTest;
 import org.sterl.llmpeon.test.SwtUi;
@@ -149,24 +140,9 @@ public class ChatSessionPanelSelectionTest extends AbstractIntegrationTest {
 
     // --- helpers ---
 
-    /**
-     * Two panels of one window — one carrier, so one shared context, one guideline store and one
-     * codegraph connection — built the way the pane builds its tabs. UI thread only.
-     *
-     * <p>The context pins its project on purpose: an unpinned selection binds that project into the
-     * window's connection, and this repo IS an indexed codegraph directory, so the fixture would open
-     * a real server for it (R-LANE-4 not built) and collide with the real-server case of
-     * {@code CodegraphConnectionServiceTest}, which then lands in ERROR. The display rule under test
-     * does not depend on the project binding.</p>
-     */
     private static Tabs twoPanelsOn() {
-        var shared = new UserContext();
-        shared.setProjectPinned(true);
-        var window = new ChatWindowServices(shared, new WorkspaceMemoryTool(),
-                new CodegraphConnectionService(shared::getCurrentProject, List.of(),
-                        new DefaultCodegraphProbe()));
-        var shell = new Shell(Display.getDefault());
-        return new Tabs(newPanel(shell, window), newPanel(shell, window), shared, shell);
+        var window = ChatPanelFixtures.oneWindow();
+        return new Tabs(recordingPanel(window.openTab()), recordingPanel(window.openTab()), window);
     }
 
     /**
@@ -174,25 +150,22 @@ public class ChatSessionPanelSelectionTest extends AbstractIntegrationTest {
      * creates its own status line in its constructor, so the recording one replaces it there —
      * every later repaint of this panel goes through {@link RecordingStatusLine#update}.
      */
-    private static Panel newPanel(Shell shell, ChatWindowServices window) {
-        var parent = new Composite(shell, SWT.NONE);
-        parent.setLayout(new RowLayout());
-        var panel = new ChatSessionPanel(parent, window.context(), null, window);
-        var statusLine = new RecordingStatusLine(parent);
-        setField(panel, "statusLine", statusLine);
-        return new Panel(panel, statusLine);
+    private static Panel recordingPanel(ChatPanelFixtures.Tab tab) {
+        var statusLine = new RecordingStatusLine(tab.parent());
+        setField(tab.panel(), "statusLine", statusLine);
+        return new Panel(tab.panel(), statusLine);
     }
 
     private record Panel(ChatSessionPanel panel, RecordingStatusLine statusLine) {
     }
 
-    private record Tabs(Panel first, Panel second, UserContext shared, Shell shell) {
+    private record Tabs(Panel first, Panel second, ChatPanelFixtures.Window window) {
+        UserContext shared() {
+            return window.services().context();
+        }
+
         void close() {
-            first.panel().dispose();
-            second.panel().dispose();
-            if (!shell.isDisposed()) {
-                shell.dispose();
-            }
+            window.close(first.panel(), second.panel());
         }
     }
 

@@ -467,25 +467,12 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return worker;
     }
 
-    @SuppressWarnings("unchecked")
     private static Consumer<String> problemHandler(McpConnectionService service) {
-        try {
-            var field = McpConnectionService.class.getDeclaredField("problemHandler");
-            field.setAccessible(true);
-            return (Consumer<String>) field.get(service);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("McpConnectionService.problemHandler is not readable", e);
-        }
+        return getField(service, "problemHandler");
     }
 
     private static ReentrantLock preferenceWriteLock(McpConnectionService service) {
-        try {
-            var field = McpConnectionService.class.getDeclaredField("preferenceWriteLock");
-            field.setAccessible(true);
-            return (ReentrantLock) field.get(service);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("McpConnectionService.preferenceWriteLock is not readable", e);
-        }
+        return getField(service, "preferenceWriteLock");
     }
 
     @Test

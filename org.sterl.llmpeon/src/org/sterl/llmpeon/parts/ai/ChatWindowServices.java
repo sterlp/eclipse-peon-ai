@@ -13,15 +13,17 @@ import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
  * (org.sterl.llmpeon/docs/tabs/chat-tabs-architektur.md "Ownership of the window-scoped objects").
  *
  * <p>One carrier on purpose: the next window-scoped object (the MCP set of
- * org.sterl.llmpeon/docs/tabs/shared-connections.md R-SC-2, or the window's MCP problem reporter)
- * is a new field plus one accessor here — never another constructor parameter down the host → pane
- * → panel → service chain. Read-only after construction; no static holder anywhere (R-TABS-6).</p>
+ * org.sterl.llmpeon/docs/tabs/shared-connections.md R-SC-2) is a new field plus one accessor here —
+ * never another constructor parameter down the host → pane → panel → service chain. Objects nobody
+ * builds from outside (the R-TABS-12 failure gate) are constructed in place. Read-only after
+ * construction; no static holder anywhere (R-TABS-6).</p>
  */
 public final class ChatWindowServices {
 
     private final UserContext context;
     private final WorkspaceMemoryTool memoryTool;
     private final CodegraphConnectionService codegraph;
+    private final McpProblemReporter mcpProblems = new McpProblemReporter();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     public ChatWindowServices(UserContext context, WorkspaceMemoryTool memoryTool,
@@ -43,6 +45,11 @@ public final class ChatWindowServices {
 
     public CodegraphConnectionService codegraph() {
         return codegraph;
+    }
+
+    /** The window's one server-failure gate: one message per server per window (R-TABS-12). */
+    public McpProblemReporter mcpProblems() {
+        return mcpProblems;
     }
 
     /**
