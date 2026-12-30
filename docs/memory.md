@@ -24,11 +24,15 @@
 
 ## Nächste Schritte
 
-1. Pauls Antworten: (a) `test-honesty` im Repo behalten oder weg (er sagte „diskutiere" — Jon hat nichts
-   geschrieben; die Repo-Kopie ist untracked und enthält drei Lehren, die `ai-skill-codex` fehlen),
-   (b) Fund 1: sind die 5 px Rand um den Kopf gemeint?, (c) Smoke-Urteil, (d) `lanes.md` in `tabs/`
-   umziehen oder in core lassen (Jons Empfehlung: lassen), (e) Wortlaut `Text lines :1-1`
-   (`UserContext:80-82`).
+1. **Blocker für die Freigabe der Tabs (Paul, 30.12. zweiter Smoke):** gehört das Projekt zum Fenster
+   oder zum Tab? Gemessen und belegt in
+   [open-points.md](open-points.md) (2026-12-30, „Pauls zweiter Smoke") und in
+   [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open: R-TABS-2 sagt Fenster, Pauls
+   Erwartung sagt Tab. Beide Projekt-Funde sind dieselbe Wurzel, kein Einzelfehler. Jons Rat:
+   2.21.1 mit den Crash- und Meldereparaturen freigeben, „Projekt pro Tab" als eigene Story direkt
+   danach — die Änderung betrifft Kontext-Besitz, Pin, Codegraph-Halter und MCP-Satz zugleich.
+   Ebenfalls aufgenommen und nicht gebaut: graue Label (Agenten im Jon-Mode, Codegraph-Icon) und grauer
+   Grund hinter dem Token-Text — beides erst messen.
 2. Nach dem Smoke: gefundene Regeln auf ✅ ziehen, `CHANGELOG.md` für `2.21.1` gegenlesen,
    Branch löschen (Paul squashet, memory #80/#82).
 3. Nach dem Release, als Nächstes gebaut (Paul 30.12., Docs schon geschrieben):

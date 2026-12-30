@@ -300,14 +300,29 @@ Then the user reads one message about "github"
 - ❓ **TurnClaim versus R-ST1** — `chat-job-lifecycle.md` R-ST1 names an `AtomicInteger inFlight` and
   the "last finisher commits" rule; the tabs model refuses the second claim instead of counting it.
   Either restate R-ST1 as the claim model, or bring the counter back. One of the two, not both.
-- ❓ **A tab without a conversation is not restored.** Restore reads the lane directories that
-  exist, and a directory appears with the first persisted message — a freshly opened, untouched tab
-  is gone once the view closes. Either create the lane dir at tab creation, or say that an empty tab
-  is not a lane yet. Jon reads the current behavior as unintended, not as a decision (owner: Paul).
-- ❓ **Who owns the project binding** — R-TABS-11 says what must hold, not who does it: keep one
-  shared context with per-tab effects, or give every tab its own context kept in sync by the host.
-  Architect's question, answered in
-  [chat-tabs-architektur.md](chat-tabs-architektur.md) before the fix is planned (owner: Jon).
+- 🔒 **An empty tab is not a lane yet — decided 2026-12-30 (Paul).** A tab that never got a message has
+  no lane directory, so it is gone after a restart, and a label typed into its rename has nowhere to
+  live (`LaneStore.writeLabel` opens the stream without creating the directory). Paul: "wenn man ein
+  Tab anlegt, nichts drin tut und dieser dann nach einem Neustart weg ist, wäre es richtig". So the
+  behaviour stands and the lost label is its consequence, not a separate defect: an untouched tab is
+  discarded, not restored, and we do not create empty lane directories.
+- ❓ **Does a tab own its project? — R-TABS-2 says no, Paul's smoke says yes (2026-12-30).** Paul's
+  second smoke: selecting a project in one tab and switching shows the project of the other tab, and a
+  project pinned in one tab cannot be left in another. Both are not implementation slips — they are
+  R-TABS-2 (✅ "Project, selection and open editor belong to the window") executed as written: one
+  `UserContext` per window holds one `currentProject` and one `projectPinned`
+  (`UserContext.java:23-24`), so the second tab reads the first tab's value and its pin flag.
+  IST: one project per window; every tab displays and works on it; the pin is shared, so a pinned
+  window cannot be re-bound from another tab.
+  SOLL (offen, Pauls Entscheidung): either keep the window as the project owner and say so to the
+  user — one window, one project, tabs are conversations not workspaces — or give every tab its own
+  project and let the window own only what stays shared (selection follows the focused editor, memory
+  store, connections). The second reading changes R-TABS-2 (✅ → restated), and with it the premise of
+  R-SC-1: a window holding three projects then holds three codegraph connections, one per directory —
+  core R-CG-4 ("one `serve --mcp` per workDir") keeps holding either way, the attach/detach mechanism
+  is what makes the per-project case cheap rather than expensive.
+  WEIL the answer decides four things at once (status line, pin scope, connection ownership, MCP set),
+  designing it twice would be expensive. owner: Paul.
 
 ## Tests
 

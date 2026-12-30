@@ -3,6 +3,31 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-30 — Pauls zweiter Smoke auf dem Tab-Branch: drei Punkte aufgenommen, nicht gebaut (Jon)
+
+Paul entscheidet: aufnehmen, in diesem Zyklus nicht mehr bauen. Der erste Punkt ist kein Defekt im Code,
+sondern eine offene SOLL-Frage und steht deshalb im Feature-Doc
+([chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open „Does a tab own its project?").
+
+- 🐞 **Projektwahl und Pin wirken pro Fenster, nicht pro Tab.** Symptom: nach dem Tab-Wechsel zeigt die
+  Statuszeile das Projekt des anderen Tabs, und ein in Tab 1 gepinptes Projekt lässt sich in Tab 2 nicht
+  mehr wechseln. Gemessene Ursache, keine Vermutung: `UserContext` hält genau ein `currentProject` und
+  genau ein `projectPinned` (`UserContext.java:23-24`), und der Host gibt allen Tabs dasselbe Objekt
+  (`ChatWindowServices.context()`); `ChatSessionPanel.updateSelectedProject():368` überspringt das Setzen,
+  solange die geteilte Flag „gepinnt" meldet, und beim reinen Tab-Wechsel läuft gar kein Neubinden. Das
+  ist R-TABS-2 („Project, selection and open editor belong to the window") — gebaut wie beschlossen.
+  „Fixen" hieße hier: das SOLL ändern, nicht die Zeile.
+- 🐞 **Graue Label im Header: die Agenten im Jon-Mode und das Codegraph-Icon**, Scroll-Lock und die
+  Tool-Buttons sind unauffällig. Gleiche Klasse wie die Theme-Paar-Regel
+  ([icons.md](../org.sterl.llmpeon/docs/icons.md)): ein Icon oder Text, das nur eine helle Variante oder
+  eine eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
+  verboten (Skill `peon-swt-measure-probe`).
+- 🐞 **Token-Kopf: der Text selbst steht auf grauem Grund** (Paul 30.12., korrigiert Jons Lesart — es ist
+  NICHT der 5-px-Rand um den Kopf). Die bisherige Messung (`peon-plan/token-header-background.md`) hatte
+  Kopf, Widget und Label als dieselbe Fläche ergeben und damit den Rand als einzige Abweichung; sie hat
+  also nicht das Label selbst erwischt. Neuer Messpunkt: Hintergrund des Label-Controls gegen den des
+  Kopfes, hell und dunkel.
+
 ## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
 
 Fachliche Punkte des Features stehen in seinem Doc
@@ -44,21 +69,6 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
   `UserContext.getSelectedFile():80-82` hängt den Doppelpunkt an das Literal `"Text lines "`, in der
   Statuszeile steht deshalb `Text lines :1-1`. Reiner Wortlaut, kein Verhalten; der Test von N1 hält die
   gemessene Wahrheit, ein Fix wäre eine Zeile im Produzenten. owner: Paul.
-- ❓ **Fund 1 der Token-Anzeige: ist der 5-px-Rand gemeint?** (gemessen 30.12.,
-  `peon-plan/token-header-background.md`): Kopf, Token-Widget und Label haben in beiden Themes
-  dieselbe Fläche (hell `#ffffff`, dunkel `#1e1e1e`) — sie kommt aus unserer eigenen CSS-Class
-  `…parts-widget-header-bar-widget`, nicht aus `INHERIT_DEFAULT`. Die einzige Abweichung ist der Rand:
-  der Tab-Composite (`ChatTabbedPane.createTab`) trägt keine CSS-Class und malt sein Default
-  (`#ececec` hell, `#48484c` dunkel), der Kopf sitzt mit 5 px Margin darin — im dunklen Theme ist der
-  Kontrast mit 39 Kanälen stärker als im hellen mit 22. Zwei Fixformen: Margins auf 0 (nur der Rand
-  weg) oder CSS-Class am Tab-Composite (dann wird die ganze Chat-Fläche kopffarben).
-  SOLL-Vorschlag von Jon: Rand auf 0, Fläche lassen. owner: Paul.
-- ❓ **Renamed ein leerer Tab, geht der Name verloren** (gemessen 29.12., nicht angefasst):
-  `LaneStore.writeLabel` öffnet den Stream ohne Verzeichnisanlage; das Lane-Dir entsteht heute erst
-  durch den History-Write. Ein Tab ohne Conversation hat also kein Verzeichnis — sein Label scheitert
-  still (`LOG.warn`) und der Tab selbst verschwindet beim nächsten Start. Zwei Fixformen (Dir bei
-  `writeLabel`, oder `addTab` legt das Verzeichnis an) machen leere Tabs wiederherstellbar und
-  entscheiden damit den Punkt „leerer Tab und Restore" im Feature-Doc. owner: Paul.
 - 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
   ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
