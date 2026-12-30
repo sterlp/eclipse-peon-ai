@@ -59,7 +59,7 @@ public class TextInputWidget extends Composite {
         textData.heightHint = styledText.getLineHeight() * minRows;
         styledText.setLayoutData(textData);
         styledText.addModifyListener(e -> refreshHeight());
-        styledText.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_TEXT_INPUT_WIDGET);
+        WidgetCss.applyCssClass(styledText, EclipseUiUtil.CSS_CLASS_TEXT_INPUT_WIDGET);
         FileDropSupport.install(this, styledText);
         FileDropSupport.install(styledText, styledText);
 

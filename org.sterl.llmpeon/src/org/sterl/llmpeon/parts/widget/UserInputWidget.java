@@ -77,7 +77,7 @@ public class UserInputWidget extends Composite {
 
         textInput = new TextInputWidget(textRow, SWT.NONE, 3, 10, this::requestReflow);
         textInput.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false));
-        textInput.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(textInput, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
         // Ctrl/Cmd+Enter sends; plain Enter inserts newline
         textInput.addKeyListener(KeyListener.keyPressedAdapter(e -> {
@@ -134,7 +134,7 @@ public class UserInputWidget extends Composite {
         rcLayout.verticalSpacing = 0;
         rightColumn.setLayout(rcLayout);
         rightColumn.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, true));
-        rightColumn.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(rightColumn, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
         rightColumn.setBackgroundMode(SWT.INHERIT_DEFAULT);
 
         // Mic button — created lazily by setVoiceInputVisible(), disposed when hidden.
@@ -144,7 +144,7 @@ public class UserInputWidget extends Composite {
         GridData fillerData = new GridData(SWT.FILL, SWT.FILL, false, true);
         fillerData.heightHint = 0;
         filler.setLayoutData(fillerData);
-        filler.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(filler, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
         // Stop button — hidden initially, shown when working (sits at top above filler)
         stopButton = SwtUtil.createIconButton(rightColumn, stopImage, "Stop current request");
         stopButton.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, false));

@@ -60,23 +60,23 @@ public class HeaderBarWidget extends Composite {
         layout.marginWidth = 4;
         setLayout(layout);
         setBackgroundMode(SWT.INHERIT_DEFAULT);
-        setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(this, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         tokens = new TokenHeaderWidget(this, SWT.NONE);
         // Sits far left, natural width — the roster grabs the middle so both stay readable.
         tokens.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-        tokens.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(tokens, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         // A "·" divider so the cumulative token readout reads as separate from the agent roster.
         Label divider = new Label(this, SWT.NONE);
         divider.setText("·");
         divider.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
-        divider.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(divider, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         roster = new AiAgentStatusWidget(this, SWT.NONE, statusAgents, onSlaveCompactClick, turnInFlight);
         // FILL the middle column so the roster gets the remaining width between tokens and hammer.
         roster.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        roster.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(roster, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         var dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
 
@@ -85,7 +85,7 @@ public class HeaderBarWidget extends Composite {
                 ImageUtil.loadImage(this, dark ? ImageUtil.SCROLL_LOCK_DARK : ImageUtil.SCROLL_LOCK),
                 onScrollLockToggle);
         scrollLock.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
-        scrollLock.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(scrollLock, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         scrollLock.setToolTipText("Scroll Lock: off");
         scrollLock.addListener(SWT.Selection, e ->
                 scrollLock.setToolTipText(scrollLock.getSelection() ? "Scroll Lock: on" : "Scroll Lock: off"));
@@ -94,7 +94,7 @@ public class HeaderBarWidget extends Composite {
         // hammer. All state images are preloaded here — setCodegraphState only swaps references.
         codegraph = new Label(this, SWT.NONE);
         codegraph.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
-        codegraph.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(codegraph, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         codegraphOn = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.CONNECTED, dark));
         codegraphOff = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.OFF, dark));
         codegraphError = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.ERROR, dark));
@@ -106,7 +106,7 @@ public class HeaderBarWidget extends Composite {
                 "Show which tools are active for the selected agent");
         hammer.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
         hammer.addListener(SWT.Selection, e -> showToolsMenu(hammer));
-        hammer.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(hammer, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         addDisposeListener(e -> {
             if (toolsMenu != null && !toolsMenu.isDisposed()) toolsMenu.dispose();

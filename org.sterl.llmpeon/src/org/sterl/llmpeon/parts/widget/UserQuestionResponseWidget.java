@@ -133,7 +133,7 @@ public class UserQuestionResponseWidget extends Composite {
 
         textInput = new TextInputWidget(inputRow, SWT.NONE, 2, 7, this::requestReflow);
         textInput.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false));
-        textInput.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(textInput, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
         // Ctrl/Cmd+Enter submits
         textInput.addKeyListener(KeyListener.keyPressedAdapter(e -> {
@@ -157,13 +157,13 @@ public class UserQuestionResponseWidget extends Composite {
         rightColumn.setLayout(rcLayout);
         rightColumn.setLayoutData(new GridData(SWT.CENTER, SWT.FILL, false, true));
         rightColumn.setBackgroundMode(SWT.INHERIT_DEFAULT);
-        rightColumn.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(rightColumn, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
         Label filler = new Label(rightColumn, SWT.NONE);
         GridData fillerData = new GridData(SWT.FILL, SWT.FILL, false, true);
         fillerData.heightHint = 0;
         filler.setLayoutData(fillerData);
-        filler.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+        WidgetCss.applyCssClass(filler, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
         Button stopButton = SwtUtil.createIconButton(rightColumn, ImageUtil.loadImage(this, ImageUtil.STOP),
                 TOOLTIP_CANCEL);
@@ -236,7 +236,7 @@ public class UserQuestionResponseWidget extends Composite {
             row.setLayout(rowLayout);
             row.setLayoutData(new RowData(SWT.DEFAULT, SWT.DEFAULT));
             row.setBackgroundMode(SWT.INHERIT_DEFAULT);
-            row.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
+            WidgetCss.applyCssClass(row, EclipseUiUtil.CSS_CLASS_USER_QUESTION_RESPONSE_WIDGET);
 
             Button answerButton = new Button(row, SWT.PUSH | SWT.LEFT);
             // R-UI4: vertical FILL pairs the two heads — the edit head fills the answer button's row

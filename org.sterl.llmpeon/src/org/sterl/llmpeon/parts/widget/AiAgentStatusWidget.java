@@ -127,14 +127,14 @@ public class AiAgentStatusWidget extends Composite {
             var entry = entries.get(i);
 
             var label = new Label(this, SWT.NONE);
-            label.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+            WidgetCss.applyCssClass(label, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
             Image icon = null;
             Button button = null;
             if (entry.slave()) { // Jon's row: no button — the action bar owns his compact
                 icon = ImageUtil.loadImage(this, ImageUtil.Icon.COMPACT);
                 button = SwtUtil.createIconButton(this, icon, "Compact " + member.getName());
-                button.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+                WidgetCss.applyCssClass(button, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
                 button.addListener(SWT.Selection, e -> {
                     if (!isDisposed()) onSlaveCompactClick.accept(member);
                 });
