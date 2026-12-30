@@ -3,54 +3,59 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-30 mittags — Tab-Zyklus gebaut und Review abgearbeitet, wartet auf Pauls Smoke
+## Stand 2026-12-30 nachmittags — CI grün, Statusmarker gesetzt, Tabs warten nur noch auf Pauls Squash
 
-- Branch `fix/chat-tabs-agent-memory-restore`, HEAD `eb159758`, gepusht. main bleibt compile-rot
-  (Paul: fix forward), Tag `2.21.0` = `8b307b1f` ohne Tabs. **Pauls Icon-Commit `1d6e3e32` sitzt jetzt
-  auf dem Branch** und wird beim Squash mitgenommen — Rebase auf `c9e3ffef` wäre seine Entscheidung.
-- Gebaut (je Inkrement grün, Dev, Commits auf dem Branch): Ink 1/2/3 (`561fd14f`, `30a600eb`,
-  `aac1029e`, `037ad806`) · Ink 3b `b60b8451` (R-SC-1 Fenster-Besitz über `ChatWindowServices`) ·
-  Ink 4 `e2358c4a` (R-TABS-10 Toolbar) · Ink 4b `773bcb3d` (`ChatViewRoute`, Fokus) · Ink 6 `f1024933`
-  (`McpProblemReporter`) · **N1 `d6a5ee2a`** (Nacharbeit Review: dritter Repaint-Zweig getestet,
-  falscher `// UC-SC-2`-Marker entfernt, MCP-Meldung auf einer Produzenten-Vorlage mit Drift-Test,
-  Kein-Server-Klausel direkt getestet, Teardown-Sichtbarkeit im Error-Log).
-- Review genau einmal (CONCERNS, 5 Befunde) — alle in N1, danach Vollsuite **684/684 F0 E0 S0**,
-  `lintDocsAndTests UC-(TABS|AMD|SC)-\d+` = 0 Befunde. Plan archiviert
-  (`peon-plan/archive/2026-12-30-11-59-done.md`).
-- **Statusmarker**: R-SC-1 ✅ (Docs-Commit `eb159758`). Alles andere bleibt 🚧, bis Pauls Smoke die
-  Funde selbst bestätigt (R-TABS-4, -7, -9, -10, -11, -12); R-SC-2 bleibt ❌ geparkt (= core R-LANE-4).
-- Docs-Thema `tabs/` ist komplett: Karte `tabs/index.md`, `chat-tabs.md`, `chat-tabs-architektur.md`,
-  `shared-connections.md`; alle Verweise nachgezogen.
+- Branch `fix/chat-tabs-agent-memory-restore`, PR #200 (gegen main). Letzter Stand: `1057ddf0`
+  (Browser-Engine-Skip in Tests) auf `cbf8f2be` (Docs) — gepusht. PR-Lauf `52754434674` = success.
+  main bleibt compile-rot (Paul: fix forward), Tag `2.21.0` = `8b307b1f` ohne Tabs. Pauls
+  Icon-Commit `1d6e3e32` sitzt auf dem Branch und wird beim Squash mitgenommen.
+- Gebaut im Zyklus: Ink 1/2/3/3b/4/4b/6 + Review-Nacharbeit N1 `d6a5ee2a` (Review genau einmal,
+  CONCERNS, fünf Befunde — alle in N1). Dazu `1057ddf0`: `SwtUi.assumeBrowserEngineAvailable()`
+  prüft einmal pro JVM per `new Browser(...)`; ohne Engine (Runner ohne WebKitGTK) überspringen die
+  19 Panel-Tests mit benanntem Grund statt ERROR, lokal laufen alle weiter. Skip-Pfad durch
+  simulierte Engine-Meldung bewiesen; `SwtUi.ui()` gibt eine JUnit-Assumption aus dem UI-Hop
+  unverändert zurück (sonst wäre der Skip als ERROR angekommen).
+- Statusmarker nach Pauls zweitem Smoke (bestanden): R-TABS-4, -7, -8, -9, -10, -11, -12 ✅,
+  R-SC-1 ✅. R-TABS-2 zurück auf 🚧 — sein Fenster-Besitz ist überholt, siehe nächsten Punkt.
+  `lintDocsAndTests UC-(TABS|AMD|SC)-\d+` = 0 Befunde (vor und nach den Flips).
+- Fachentscheidung Paul 30.12.: der UserContext gehört dem Tab, nicht dem Fenster — einer pro Tab,
+  nur der aktive Tab reagiert auf Workspace-Events, ein inaktiver Tab friert ein. Aufgenommen als
+  🔒 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open, bewusst nicht gebaut;
+  R-TABS-11 behält seinen Kern, UC-TABS-1 (letzte Zeile) und R-SC-1 werden bei der Story mitgezogen.
+- CI-Frage geklärt und dokumentiert: Weg B gebaut, Weg A („WebKitGTK in den Runner") nach Pauls
+  Einwand verworfen — die Tests lesen nichts aus dem Browser, A hätte nur die Umgebung gestellt.
+  Nachfolger stehen in [open-points.md](open-points.md): Seam fürs Chat-Widget (elf Methoden) und
+  die Produktregel „keine Browser-Engine → lesbare Meldung statt kaputter View".
 
 ## Nächste Schritte
 
-1. **Blocker für die Freigabe der Tabs (Paul, 30.12. zweiter Smoke):** gehört das Projekt zum Fenster
-   oder zum Tab? Gemessen und belegt in
-   [open-points.md](open-points.md) (2026-12-30, „Pauls zweiter Smoke") und in
-   [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open: R-TABS-2 sagt Fenster, Pauls
-   Erwartung sagt Tab. Beide Projekt-Funde sind dieselbe Wurzel, kein Einzelfehler. Jons Rat:
-   2.21.1 mit den Crash- und Meldereparaturen freigeben, „Projekt pro Tab" als eigene Story direkt
-   danach — die Änderung betrifft Kontext-Besitz, Pin, Codegraph-Halter und MCP-Satz zugleich.
-   Ebenfalls aufgenommen und nicht gebaut: graue Label (Agenten im Jon-Mode, Codegraph-Icon) und grauer
-   Grund hinter dem Token-Text — beides erst messen.
-2. Nach dem Smoke: gefundene Regeln auf ✅ ziehen, `CHANGELOG.md` für `2.21.1` gegenlesen,
-   Branch löschen (Paul squashet, memory #80/#82).
-3. Nach dem Release, als Nächstes gebaut (Paul 30.12., Docs schon geschrieben):
+1. Paul: Squash auf main + Tag `2.21.1`, Branch danach lokal und remote löschen (#80/#82).
+   `CHANGELOG.md` 2.21.1 ist englisch und gegenlesen; die Zeile „workspace context stays shared" ist
+   raus, weil sie das überholte Verhalten bewirbt.
+2. Nach dem Release, als Nächstes gebaut (Docs schon geschrieben):
    [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) R-SH-1/R-SH-2 — eine
    Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane:373`,
    `diskDeleteFile`, drei Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
    den `Files.walk`-Handle nie, und das Werkzeug meldet „Deleted" obwohl Einträge geblieben sind.
-   Capabilitätsliste ist jetzt in `AGENTS.md` verlinkt. Eigener Branch von main.
+   Eigener Branch von main.
+3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
+   neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
+   `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.
 4. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
    (`peon-plan/dependency-gate-analysis.md`, untracked).
-5. R-SC-2 / core R-LANE-4 (geteilter MCP-Satz pro Fenster) als eigener Zyklus — Arch-Doc beantwortet
-   vorher die Projektbindungs-Frage.
+5. R-SC-2 / core R-LANE-4 (geteilter MCP-Satz pro Fenster) als eigener Zyklus.
 6. R-PI7 in `docs/pipeline.md` bleibt ❌: Beweis braucht den PR-Lauf aus `ci/artifact-retention`.
 7. O-MEM-1 (core `MemoryStore`): Dialog-Naht `read`/`forget(slot)` muss unverändert bleiben; dort gehört
    auch der geteilte `AbstractTool.monitor`-Fall hin (open-points ❓).
+8. Paul will Feedback zu `docs/pull_request_template.md` — vier Punkte sind eingetragen
+   (UC-Marker am Test, keine Beweise im Doc, ✅ setzt nur der PO, englisches CHANGELOG + Branch von
+   main). Datei ist noch untracked; er entscheidet, ob sie ins Repo kommt.
 
 ## Fallstricke
 
+- Der GitHub-Runner hat kein WebKitGTK: jeder Test, der einen echten `ChatSessionPanel` baut, braucht
+  den Engine-Skip. Ein neuer UI-Test, der das Panel außerhalb der vier bekannten Klassen baut, läuft
+  dort sonst in ERROR — `SwtUi.assumeBrowserEngineAvailable()` ist die einzige Stelle, die das weiß.
 - Eine Exception aus einem SWT-`DisposeListener` läuft in den Display-Handler des WindowBuilders und
   berührt unseren Frame nie: ein `catch` an der Teardown-Stelle firet nicht, die Mutation ist ein
   äquivalenter Mutant. Guard-vs-catch ist im PDE-Harness nicht entscheidbar (gemessen 30.12., ⏳ in
@@ -65,9 +70,10 @@
   `disconnect()` statt `detach()` ruft, killt die Verbindung der anderen Tabs.
 - Ein UI-Wait im PDE-Test muss `display.readAndDispatch()` drainieren — `Thread.sleep`-Poll sieht
   Job-Updates nie (Skill `peon-build-test`). Die JUnit-History des Volllaufs erscheint erst beim
-  nächsten Launch.
+  nächsten Launch, und der Header `ignored="0"` bleibt stehen, auch wenn `Assume`-Skips da sind —
+  gezählt wird in den `<skipped>`-Nodes.
 - Restore arbeitet auf Verzeichnissen, nicht auf einer Tab-Liste: ein Tab ohne Nachricht hat kein
-  Verzeichnis und ist beim nächsten Start weg (`LaneStore.writeLabel` ohne `createDirectories`).
+  Verzeichnis und ist beim nächsten Start weg (absichtlich, 🔒 30.12.).
 - `nextIds` reserviert nichts; IDs ziehen → sofort in EINEM Schreibvorgang schreiben. Präfix `SC` belegt
   bis R-SC-2/UC-SC-2, `TABS` bis R-TABS-12/UC-TABS-14. Überlappende `docRoots` (`tabs` plus Parent)
   melden jede ID falsch als `DOPPELT_DEFINIERT` — das ist der Aufruf, nicht die Docs. Docs-Root für
@@ -76,14 +82,14 @@
   Nicht-Doc-Dateien (Icons/Code immer über Dev, Plan-Datei über Plan-Agent).
 - Jeder PDE-/Maven-Lauf schreibt `test_project/.classpath` um — zurücksetzen, nie committen.
   `peon-plan/**` nie committen. Fremd veränderte Dateien ungeklärt lassen und melden:
-  `.agents/skills/competitor-tool-audit/SKILL.md`, `docs/pull_request_template.md`.
+  `.agents/skills/competitor-tool-audit/SKILL.md`.
 
 ## Ablagen
 
 - [open-points.md](open-points.md) · [resolved-points.md](resolved-points.md) · [open-to-discuss.md](open-to-discuss.md)
 - Modul-Indexen: [Core](../org.sterl.llmpeon.core/docs/index.md), [Plugin](../org.sterl.llmpeon/docs/index.md),
   Theme [tabs/index.md](../org.sterl.llmpeon/docs/tabs/index.md)
-- Arbeitsdateien (untracked): `peon-plan/archive/2026-12-30-11-59-done.md`,
-  `peon-plan/chat-tabs-smoke-defects.md`, `peon-plan/token-header-background.md`,
-  `peon-plan/dependency-gate-analysis.md`, `peon-plan/old-design-multiple-tabs-paul-and-jon.md`,
+- Arbeitsdateien (untracked): `peon-plan/archive/`, `peon-plan/chat-tabs-smoke-defects.md`,
+  `peon-plan/token-header-background.md`, `peon-plan/dependency-gate-analysis.md`,
+  `peon-plan/browser-engine-skip-task.md`, `peon-plan/old-design-multiple-tabs-paul-and-jon.md`,
   `peon-plan/pr-195-multi-chat-tabs.md`, `peon-plan/pr-196-agent-memory.md`, `peon-plan/mcp-review.md`

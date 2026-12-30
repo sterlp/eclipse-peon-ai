@@ -9,8 +9,8 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 ### Added
 
-- **Multi chat tabs** — every tab is its own conversation with its own model and its own history,
-  while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
+- **Multi chat tabs** — every tab is its own conversation with its own model and its own history.
+  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 - **New tab from the view toolbar** — the action sits next to the Agent Memory button, so the tab bar
   is the first row of the chat again; a new tab opens with the cursor in its input field, from the
   toolbar and from the tab context menu.

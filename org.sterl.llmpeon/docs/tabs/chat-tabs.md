@@ -9,9 +9,11 @@ Technical home: `org.sterl.llmpeon` — `parts/AIChatView.java` (thin E4 host), 
 
 Status: 🚧 in design/verification. Merged into `main` with PR #195 (issue #190) on 2026-12-29, and
 the Agent-Memory seam was re-attached to the active tab the same day
-([agent-memory-dialog.md](../agent-memory-dialog.md) R-AMD-3). Paul's smoke test of the running
-workbench on 2026-12-29 did NOT accept it: eight findings, one of them a wrong
-architecture consequence shared by two of them (R-TABS-11). The work list with seams and evidence is
+([agent-memory-dialog.md](../agent-memory-dialog.md) R-AMD-3). Paul's first smoke (2026-12-29)
+rejected it with eight findings; the repairs for all of them are built on
+`fix/chat-tabs-agent-memory-restore` and his second smoke (2026-12-30) accepted them. What remains
+open is one point of SOLL, not a defect: the workspace context belongs to the tab, not the window
+(Open below, decided 2026-12-30, not built). The work list with seams and evidence is
 `peon-plan/chat-tabs-smoke-defects.md`; the SOLL consequences of his findings are the rules below
 marked 🚧.
 
@@ -19,8 +21,9 @@ marked 🚧.
 
 One chat view could hold exactly one conversation, so a second task meant either polluting the
 current context or closing and losing it. The user runs several conversations side by side in one
-Eclipse window — a debugging thread next to the feature work — while the workspace they point at
-stays the one they have selected.
+Eclipse window — a debugging thread next to the feature work — and each conversation keeps the
+project and selections it was pointed at: the user context belongs to the tab (Open below, decided
+2026-12-30, not built).
 
 ## Behavior
 
@@ -51,11 +54,18 @@ Then the first history holds only the first message
   And the shared workspace context is one object, not a copy
 ```
 
-### R-TABS-2 — The workspace context is shared, not copied ✅
+### R-TABS-2 — The workspace context is shared, not copied 🚧
 
 Project, selection and open editor belong to the window, so every tab sees the same `UserContext`;
 the host fans selection events out to all tabs because each tab wires the project into its own tools
 (`interaction-design.md` for what a tab's input area shows).
+
+2026-12-30, Paul: that reading is superseded — the user context belongs to the tab, one per tab, and
+only the active tab reacts to workspace events (Open below). What is built and accepted today is the
+window version above, so the rule goes back to in-design instead of pretending to be settled: the
+story that builds the per-tab context restates this rule, drops the last line of UC-TABS-1 (which
+asserts one shared object) and reframes R-TABS-11. Deciding it twice would be expensive, so nothing
+of the per-tab reading is built until that story is planned.
 
 ### R-TABS-3 — The number is the address, the label is free ✅ (plugin side)
 
@@ -169,14 +179,14 @@ Then the fallback is a remaining one, not null
   And with nothing registered the registry reports no active service
 ```
 
-### R-TABS-7 — Keys and mouse reach every tab action 🚧
+### R-TABS-7 — Keys and mouse reach every tab action ✅
 
 Cycle keys work while the chat view has focus; create works from the view toolbar and the context
 menu, rename and close from the context menu; middle-click closes. No harness exists for key
 bindings on a real `CTabFolder`, so
 this rule is accepted only by Paul's smoke test.
 
-### R-TABS-8 — Restoring does not rebuild the world more than once 🚧
+### R-TABS-8 — Restoring does not rebuild the world more than once ✅
 
 Every restored lane builds its service when the view is created. The cost is known and accepted
 (N lanes = N services, N MCP connection sets, N skill loads); the shared stack is
@@ -184,7 +194,7 @@ Every restored lane builds its service when the view is created. The cost is kno
 connection is the decided exception: it belongs to the window and its directory, not to the lane
 (R-SC-1), so restoring N lanes still opens exactly one of them.
 
-### R-TABS-9 — The title carries the number, always 🚧
+### R-TABS-9 — The title carries the number, always ✅
 
 The title is `#<n>` followed by the stored label when one exists (`#2 debug startup`), and plain
 `#<n>` when none does. A rename stores and replaces the label only — the number stays visible in
@@ -222,7 +232,7 @@ Then the stored label is "debug startup two"
   And the title reads "#2 debug startup two"
 ```
 
-### R-TABS-10 — One row above the chat, and the new-tab action sits with the view's other actions 🚧
+### R-TABS-10 — One row above the chat, and the new-tab action sits with the view's other actions ✅
 
 The tab folder is the first row of the chat view's client area. Opening a new tab is an entry in the
 view toolbar, **to the right of the Agent Memory icon** (Paul 2026-12-29: the memory button stays the
@@ -234,7 +244,7 @@ looks for it. Opening a new tab puts the cursor in that tab's input field (Paul 
 toolbar entry as on the context-menu entry — both are the same action, and starting a conversation is
 what the button is for. Placement and appearance are checked in Paul's smoke test, not by a harness.
 
-### R-TABS-11 — Every tab binds the project, not only the first one to notice 🚧
+### R-TABS-11 — Every tab binds the project, not only the first one to notice ✅
 
 The workspace context is shared (R-TABS-2) while the effects of a project change have different
 scopes: the project skill directory and the skill count in a tab's status line are per tab, the
@@ -243,7 +253,9 @@ skipping an effect for a later tab — an effect must never depend on whether th
 reported a change, because with N tabs only the first one ever does and every later tab silently keeps
 an unbound service. The smoke test showed both symptoms: a second tab reporting codegraph inactive
 while the first was connected, and a second tab showing `0 skills` although its skills were loaded. A
-tab must not display a state that does not hold for it.
+tab must not display a state that does not hold for it. The shared-context premise of the first
+sentence is superseded (R-TABS-2, Paul 2026-12-30); the rule survives it unchanged in substance — no
+effect may depend on a one-time change notification, whichever owner the context ends up with.
 
 #### UC-TABS-11: Two tabs on one project both bind it
 
@@ -259,7 +271,7 @@ Restated 2026-12-30 with the window scope of R-SC-1: the notification used to ru
 which is what built the extra connection. A test that only proves "each service was notified" no
 longer proves this rule.
 
-### R-TABS-12 — One server failure reads as one message, not one per tab 🚧
+### R-TABS-12 — One server failure reads as one message, not one per tab ✅
 
 The user decides about a server, not about a tab: a failing MCP server produces one message per
 window, however many tabs are open. Connection counts stay per tab for now — the shared stack is
@@ -306,34 +318,45 @@ Then the user reads one message about "github"
   Tab anlegt, nichts drin tut und dieser dann nach einem Neustart weg ist, wäre es richtig". So the
   behaviour stands and the lost label is its consequence, not a separate defect: an untouched tab is
   discarded, not restored, and we do not create empty lane directories.
-- ❓ **Does a tab own its project? — R-TABS-2 says no, Paul's smoke says yes (2026-12-30).** Paul's
-  second smoke: selecting a project in one tab and switching shows the project of the other tab, and a
-  project pinned in one tab cannot be left in another. Both are not implementation slips — they are
-  R-TABS-2 (✅ "Project, selection and open editor belong to the window") executed as written: one
-  `UserContext` per window holds one `currentProject` and one `projectPinned`
-  (`UserContext.java:23-24`), so the second tab reads the first tab's value and its pin flag.
-  IST: one project per window; every tab displays and works on it; the pin is shared, so a pinned
-  window cannot be re-bound from another tab.
-  SOLL (offen, Pauls Entscheidung): either keep the window as the project owner and say so to the
-  user — one window, one project, tabs are conversations not workspaces — or give every tab its own
-  project and let the window own only what stays shared (selection follows the focused editor, memory
-  store, connections). The second reading changes R-TABS-2 (✅ → restated), and with it the premise of
-  R-SC-1: a window holding three projects then holds three codegraph connections, one per directory —
-  core R-CG-4 ("one `serve --mcp` per workDir") keeps holding either way, the attach/detach mechanism
-  is what makes the per-project case cheap rather than expensive.
-  WEIL the answer decides four things at once (status line, pin scope, connection ownership, MCP set),
-  designing it twice would be expensive. owner: Paul.
+- 🔒 **A tab owns its user context — decided 2026-12-30 (Paul), not built.** Paul's second smoke:
+  selecting a project in one tab and switching shows the project of the other tab, and a project
+  pinned in one tab cannot be left in another. His decision, in his words: „der usercontext gehört den
+  tab / lane".
+  SOLL: there is more than one user context — one per tab. Only the active tab takes workspace events
+  (selected project, selection, open editor) into its context; while a tab is not active its context
+  stays frozen and the tab does not react to those events, because the user is working in another
+  lane. Switching back shows that tab's own project and selections. Same model as the lanes of the
+  AI Factory.
+  IST (built, and the reason both findings read as defects): one context per window, held and shared
+  by the window, with one project and one pin — so a second tab reads the first tab's project and its
+  pin, and switching binds nothing. R-TABS-2 was executed exactly as written.
+  WEIL the lane is the unit the user addresses: everything the prompt injects as "where I am working"
+  has to be the tab's own, otherwise a conversation silently runs on another project than the one the
+  user selected for it.
+  Consequences for the docs when this gets built (not now): R-TABS-2 is restated — it went back to 🚧
+  the day this was decided, so nobody reads the window version as the goal; R-TABS-11 keeps its substance
+  but changes its premise from "both tabs bind the one project" to "each tab binds its own", and the last
+  line of UC-TABS-1 goes; R-SC-1 (✅ one codegraph connection per window) becomes a connection per
+  distinct project directory within the window — core R-CG-4 ("one `serve --mcp` per workDir") holds
+  either way.
+  Still open for that story: whether a newly created tab adopts the currently selected project or
+  starts unbound; whether a tab whose turn is still running keeps its context frozen while another tab
+  is active; what the pin means once it belongs to a tab. Recorded as a missing feature, explicitly
+  not built in this cycle (Paul, 2026-12-30).
 
 ## Tests
 
 `LaneStoreTest` (numbering, scan, labels), `ChatTabsTest` (registry semantics), `TurnClaimTest`
-(exclusion both ways, release, re-claim), `ChatTabbedPaneTest` (programmatic creation activates,
-restore selects the legacy lane, close disposes), `PeonAiServiceTest` (per-tab history isolation with
-a shared context).
+(exclusion both ways, release, re-claim), `ChatTabbedPaneTest` (creation activates, restore selects the
+legacy lane, close disposes, title composition, teardown leaves the error log empty),
+`ChatSessionPanelSelectionTest` (what the two tabs show after a selection changes — today the one
+shared value, the per-tab case belongs to the story above), `PeonAiServiceTest` (per-tab
+history isolation, both services binding one project).
 
-Still unwritten, because their rules are 🚧: UC-TABS-9 (title composition, `ChatTabbedPaneTest`),
-UC-TABS-11 (both services on one shared context bind the project, `PeonAiServiceTest`), UC-TABS-12
-(view teardown, nothing in the error log, `ChatTabbedPaneTest`).
+Where the machine has no SWT browser engine, the tests that build a real chat panel skip with a named
+reason instead of failing — a browser cannot be created there, and none of those tests asserts
+browser content (`docs/open-points.md`, 2026-12-30). On such a machine the tab behaviour is unproven;
+it is proven on macOS and in Paul's smoke test.
 
 Honest gaps: `TurnClaimTest` proves the claim primitive, not that every callsite in the panel claims
 before clearing or compacting — those four callsites are read by review, not by a test. Keys and the
