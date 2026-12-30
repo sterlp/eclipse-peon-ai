@@ -49,8 +49,9 @@ Module guides (read when working in one):
 
 ## Working agreements that cost us the most to learn
 
-- **Maven Surefire is the ground truth for test numbers**, not `eclipseRunJavaTests` — build &
-  test recipes: skill `peon-build-test`.
+- Ground truth per harness: an Eclipse/PDE run is proven by the full suite plus its JUnit history XML
+  read by mtime; a Maven run is proven by Surefire. Never carry a number from one harness into the
+  other. Build & test recipes: skill `peon-build-test`.
 - **Read the API contract in the source, never guess it.** Dead guards survived here for months
   because they *looked* defensive (`PlatformUI.getWorkbench() == null`,
   `IProject instanceof IJavaProject`). A guard that never fires is worse than none.
