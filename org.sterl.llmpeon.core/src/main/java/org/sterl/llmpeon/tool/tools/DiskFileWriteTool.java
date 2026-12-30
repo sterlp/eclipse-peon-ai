@@ -3,6 +3,7 @@ package org.sterl.llmpeon.tool.tools;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.shared.AiMonitor.AiFileUpdate;
@@ -83,8 +84,12 @@ public class DiskFileWriteTool extends AbstractTool {
         }
     }
 
+    /**
+     * Returns the message instead of nothing: for a void tool langchain4j answers the model with the
+     * literal "Success", which would hide every entry the run left behind (R-SH-2).
+     */
     @Tool("Delete file or directory recursively.")
-    public void diskDeleteFile(@P(name = "filePath") String filePath) {
+    public String diskDeleteFile(@P(name = "filePath") String filePath) {
         ArgsUtil.requireNonBlank(filePath, "filePath");
 
         Path resolved = resolve(filePath);
@@ -92,21 +97,16 @@ public class DiskFileWriteTool extends AbstractTool {
             throw new IllegalArgumentException("File not found: `" + filePath + "` maybe already deleted?");
         }
 
-        try {
-            if (Files.isDirectory(resolved)) {
-                Files.walk(resolved)
-                    .sorted((a, b) -> b.compareTo(a)) // children before parents
-                    .forEach(path -> {
-                        try { Files.delete(path); } catch (IOException e) { /* skip */ }
-                    });
-            } else {
-                Files.delete(resolved);
-            }
-            onTool("Deleted: " + resolved);
-            fireAfterWrite();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to delete " + filePath, e);
-        }
+        var remaining = FileUtils.deleteRecursively(resolved);
+        // never the word "Deleted" while entries stand there - the model acts on this message
+        String message = remaining.isEmpty()
+                ? "Deleted: " + resolved
+                : "Partially deleted: " + resolved + " — " + remaining.size()
+                        + " could not be deleted: "
+                        + remaining.stream().map(Path::toString).collect(Collectors.joining(", "));
+        onTool(message);
+        fireAfterWrite();
+        return message;
     }
     
     @Tool("Replace a single line by 1-based line number. newContent may span multiple lines.")

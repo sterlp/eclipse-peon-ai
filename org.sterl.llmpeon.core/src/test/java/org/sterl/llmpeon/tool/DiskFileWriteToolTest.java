@@ -5,13 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -119,6 +123,46 @@ class DiskFileWriteToolTest {
 
         tool.diskDeleteFile("nested");
         assertFalse(Files.exists(tempDir.resolve("nested")));
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteReportsRemainingEntries() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a delete (same case as FileUtilsTest)");
+        Path root = Files.createDirectories(tempDir.resolve("d"));
+        Path lockedDir = root.resolve("locked");
+        Path free = root.resolve("free.txt");
+        Path locked = lockedDir.resolve("locked.txt");
+        Files.createDirectories(lockedDir);
+        Files.writeString(free, "free");
+        Files.writeString(locked, "locked");
+        Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            // GIVEN check, not decoration: a fixture that deletes would leave every assertion below
+            // true under every mutation (e.g. a run whose permissions enforce nothing)
+            try {
+                Files.delete(locked);
+                fail("fixture does not block the delete of " + locked + " — permissions are not enforced");
+            } catch (IOException expected) {
+                // the entry is really not deletable
+            }
+            var ts = new ToolService(false);
+            ts.addTool(tool);
+
+            // WHEN the tool deletes the tree
+            var result = ts.execute(ToolExecutionRequest.builder().id("1").name("diskDeleteFile")
+                    .arguments("{\"filePath\":\"d\"}").build(), requestWith(new CapturingMonitor()));
+
+            // THEN the model names the blocker instead of a blanket success, and the free entry is gone
+            assertThat(result.text()).contains("Partially deleted: " + root);
+            assertThat(result.text()).contains(locked.toString()).doesNotContain("Deleted:");
+            assertFalse(Files.exists(free));
+            assertTrue(Files.exists(locked));
+        } finally {
+            // otherwise JUnit's own cleanup of the temp dir fails on the blocked directory
+            Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
     }
 
     @Test

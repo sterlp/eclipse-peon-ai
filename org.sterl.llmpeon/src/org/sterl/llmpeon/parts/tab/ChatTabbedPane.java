@@ -1,10 +1,7 @@
 package org.sterl.llmpeon.parts.tab;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -25,6 +22,7 @@ import org.eclipse.swt.widgets.MenuItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.ChatWindowServices;
+import org.sterl.llmpeon.shared.FileUtils;
 
 import jakarta.annotation.Nullable;
 
@@ -203,7 +201,12 @@ public class ChatTabbedPane {
         chatTabs.unregister(tab.panel.getService());
         tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
         tab.composite.dispose(); // CTabItem.dispose() does NOT dispose its control — free the widget tree explicitly
-        deleteRecursively(tab.stateDir); // null (legacy lane) = no-op — the state root is never deleted
+        // the lane dir is tab-private and never restored; null (legacy lane 1) is a no-op. One
+        // warning for the whole remainder, never one per entry (R-SH-2, core docs shared-capabilities.md)
+        var remaining = FileUtils.deleteRecursively(tab.stateDir);
+        if (!remaining.isEmpty()) {
+            LOG.warn("chat lane cleanup left " + remaining.size() + " entries in " + tab.stateDir);
+        }
         tab.item.setControl(null);
         tab.item.dispose();
         // the folder auto-selects a neighbour — keep the registry on what stays visible
@@ -367,21 +370,5 @@ public class ChatTabbedPane {
     /** Lane 1 keeps its label in the state root — its dir is the legacy root, not state/lanes/1. */
     private static Path labelDir(ChatTab tab) {
         return tab.stateDir != null ? tab.stateDir : legacyStateDir();
-    }
-
-    /** Closing a tab discards its conversation — the lane dir is tab-private and never restored. */
-    private static void deleteRecursively(Path dir) {
-        if (dir == null || !Files.exists(dir)) return;
-        try (var walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException e) {
-                    LOG.warn("Failed to delete " + path, e);
-                }
-            });
-        } catch (IOException e) {
-            LOG.warn("Failed to delete the chat lane dir " + dir, e);
-        }
     }
 }

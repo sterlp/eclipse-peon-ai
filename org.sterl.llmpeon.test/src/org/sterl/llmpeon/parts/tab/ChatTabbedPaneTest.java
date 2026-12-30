@@ -4,10 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -21,6 +24,7 @@ import org.eclipse.core.runtime.Platform;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.context.UserContext;
@@ -29,6 +33,7 @@ import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService.Kind;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.test.AbstractSwtUiTest;
 import org.sterl.llmpeon.test.CodegraphTestDoubles.FakeProbe;
 import org.sterl.llmpeon.test.CodegraphTestDoubles.RecordingService;
@@ -131,6 +136,72 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
                 extra.composite.isDisposed());
         assertEquals("one tab must remain", 1, pane.openTabs().size());
     }
+
+    /**
+     * UC-SH-1 (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2): closing a tab whose lane
+     * holds an entry that cannot be deleted reports the remainder ONCE, naming the count and the lane
+     * dir. The old own walk logged one warning per entry — what a UI teardown must not do — and a lane
+     * that deletes fully must log nothing at all.
+     */
+    // UC-SH-1
+    @Test
+    public void closingATabWithUndeletableLaneContentLogsOneCleanupLine() throws Exception {
+        Assume.assumeTrue("the fixture needs POSIX permissions to block a delete",
+                FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        // GIVEN lane 2 persisted BEFORE the pane is built, holding one entry the delete cannot remove
+        var lanes = LaneStore.lanesDir(stateRoot());
+        var lane = lanes.resolve("2");
+        var lockedDir = lane.resolve("locked");
+        var locked = lockedDir.resolve("locked.txt");
+        Files.createDirectories(lockedDir);
+        Files.writeString(locked, "history that stays");
+        var free = lane.resolve("free.txt");
+        Files.writeString(free, "history that goes");
+        Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            // GIVEN check, not decoration: a fixture that deletes would log nothing under every mutation
+            try {
+                Files.delete(locked);
+                fail("fixture does not block the delete of " + locked + " — permissions are not enforced");
+            } catch (IOException expected) {
+                // the entry is really not deletable
+            }
+            pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
+            var tabs = pane.openTabs();
+            assertEquals("legacy plus the fixture lane", 2, tabs.size());
+            var laneTab = tabs.get(1); // creation order: lane 1 first, restored lanes ascending
+            assertEquals("the fixture lane must be the tab this test closes", 2, laneTab.laneNumber);
+
+            var log = PlatformLogWatch.start();
+            try {
+                // WHEN the tab closes
+                ui(() -> {
+                    pane.closeTab(laneTab);
+                    return null;
+                });
+
+                // THEN one line for the whole remainder ...
+                var entries = log.entries(IStatus.WARNING, "chat lane cleanup");
+                assertEquals("one cleanup line per closed tab, never one per entry — " + log.report(), 1,
+                        entries.size());
+                // ... naming how many stayed and which dir they stand in
+                var message = entries.get(0).getMessage();
+                assertTrue("the line must carry the count, got: " + message,
+                        message.contains("left 1 entries"));
+                assertTrue("the line must carry the lane dir, got: " + message,
+                        message.contains(lane.toString()));
+                assertTrue("the blocked entry must still stand — the run really was partial",
+                        Files.exists(locked));
+                assertFalse("everything not blocked is gone", Files.exists(free));
+            } finally {
+                log.close();
+            }
+        } finally {
+            Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("rwxr-xr-x"));
+            FileUtils.deleteRecursively(lane); // the dir belongs to this test — the shared capability, no own walk
+        }
+    }
+
 
     // UC-AMD-3
     @Test
