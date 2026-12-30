@@ -19,33 +19,28 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
 - ⏳ **R-TABS-4 zurück auf 🚧** (Jon 29.12.): View-Teardown wirft `Widget is disposed` beim
   Fenster-Schließen (`ChatTabbedPane.dispose():244`). Die Regel war ✅, das Verhalten ist es nicht —
   Status folgt dem Verhalten, nicht dem Commit.
-- ⏳ **N codegraph-Verbindungen pro Fenster sind jetzt real** (Jon 29.12., nach Ink 1 von
-  R-TABS-11): vorher verband sich nur der erste Tab, jetzt jede Lane — mehrere `codegraph serve`
-  auf demselben Projektverzeichnis. Von R-TABS-8 als Preis ausdrücklich angenommen, geteilter Stack
-  bleibt R-LANE-4 (❌). Andere Entscheidung wäre: Fenster-geteilter Codegraph vor dem nächsten
-  Tab-Wachstum — dann gehört die RAM-Frage vor die Doku.
+- 🔒 **N Codegraph-Verbindungen pro Fenster — entschieden und gebaut** (Paul 29.12.: „eine
+  Codegraph-Verbindung pro Fenster und Verzeichnis"): Besitzer ist das Fenster
+  ([shared-connections.md](../org.sterl.llmpeon/docs/tabs/shared-connections.md) R-SC-1, gebaut
+  30.12.). Der geteilte MCP-Satz bleibt das geparkte Stück (R-SC-2 = core R-LANE-4).
 - ⏳ **Statuszeile zeichnet jetzt bei jeder Auswahl neu** (Jon 29.12., Folge von R-TABS-11):
   `ChatSessionPanel` kann nicht wissen, ob sich für *dieses* Panel etwas geändert hat, weil die Werte
   im geteilten Kontext liegen. Label-Texte setzen ist billig; observed werden muss es in Pauls Smoke
   (Tippen/Auswahl darf nicht flackern oder spürbar langsamer werden).
-- ❓ **Codegraph-E2E-Fall im PDE-Vollauf rot — Ursache noch nicht zugeordnet** (Fund 29.12., nach
-  Ink 3): `CodegraphConnectionServiceTest.givenRealBinaryAndIndexedRepo_whenApply_thenRealToolVisibleWithInstructions`
-  meldet `expected:<CONNECTED> but was:<ERROR>`, Platform-Log: der echte `codegraph serve`
-  antwortet weder auf die Protokoll-Erkennung noch auf die Initialisierung (Timeout). Im
-  Maven-Headflow läuft er durch, die Klasse allein in PDE ist grün, im Vollauf rot — das Muster
-  zeigt Interferenz, nicht einen produktiven Defekt. **Messung läuft:** Vollauf auf `41ba42ef`
-  (Zyklus-Basis) gegen HEAD gegen HEAD mit reintegriertem `if (changed)`-Gate. Liegt es an
-  Ink 1 (Bindung jetzt ungegattert → mehrere echte `serve`-Prozesse), ist die Konsequenz nicht
-  „Test reparieren", sondern die Frage, ob sich Codegraph überhaupt verbinden darf, wenn das Projekt
-  keinen Index hat — oder ob der Stack fenster-geteilt werden muss (R-LANE-4). owner: Jon.
+- ❓ **Neuer Tab setzt keinen Fokus ins Eingabefeld** (Fund aus Ink 4, 30.12.): der neue
+  Toolbar-Eintrag öffnet den Tab, aber der Cursor steht nicht im Input des neuen Tabs. Für
+  „neue Conversation starten" wäre das der erwartete Ablauf, entschieden ist es nirgends. Eine Zeile
+  im Host, Abnahme durch Pauls Smoke. owner: Paul.
+- ❓ **Hintergrund der Token-Anzeige: jetzt messen oder parken** (Fund 1 aus Pauls Smoke):
+  die Token-Zeile sitzt auf einer anderen Fläche als ihr Header. Ursache ist nicht gemessen —
+  Vorschlag liegt in `peon-plan/` (Messlauf mit Skill `peon-swt-measure-probe`, eine Launch).
+  Parken kostet eine Zeile, Messen einen Launch. owner: Paul.
 - ❓ **Renamed ein leerer Tab, geht der Name verloren** (gemessen 29.12., nicht angefasst):
   `LaneStore.writeLabel` öffnet den Stream ohne Verzeichnisanlage; das Lane-Dir entsteht heute erst
   durch den History-Write. Ein Tab ohne Conversation hat also kein Verzeichnis — sein Label scheitert
   still (`LOG.warn`) und der Tab selbst verschwindet beim nächsten Start. Zwei Fixformen (Dir bei
   `writeLabel`, oder `addTab` legt das Verzeichnis an) machen leere Tabs wiederherstellbar und
-  entscheiden damit den Punkt „leerer Tab und Restore" im Feature-Doc. owner: Paul. (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
-  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
-  Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
+  entscheiden damit den Punkt „leerer Tab und Restore" im Feature-Doc. owner: Paul.
 - 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
   ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
