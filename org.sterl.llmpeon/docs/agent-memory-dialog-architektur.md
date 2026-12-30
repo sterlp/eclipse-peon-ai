@@ -33,7 +33,7 @@ löschte der Dialog in einen fremden oder längst beendeten Turn.
 
 **Besitz der Ablage:** das Fenster. `AIChatView` erzeugt das eine `WorkspaceMemoryTool` in
 `createPartControl` und reicht es an jeden Chat-Tab weiter
-([chat-tabs-architektur.md](chat-tabs-architektur.md)); der Dialog bekommt dasselbe Objekt. Ein Tab
+([chat-tabs-architektur.md](tabs/chat-tabs-architektur.md)); der Dialog bekommt dasselbe Objekt. Ein Tab
 darf keine eigene Instanz bauen — die würde die vollständige Richtlinienliste zurückgeschrieben und
 näme anderen Tabs etwas weg ([ADR-0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md)).
 

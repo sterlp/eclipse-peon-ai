@@ -29,14 +29,12 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
 * [Einheitliche Köpfe (flach, selbst gemalt)](flat-action-buttons.md) - ein Kopf-System für Text und Bild, damit Antwortzeile, Statuszeile und Leisten nicht mehr zwei Zeichensprachen mischen. **🚧 design** (2026-12-19), fünf offene Punkte; Vorarbeit [ADR-0082](../../docs/adr/0082-answer-row-33px-hotfix-before-flat-heads.md).
 * [Ask User Tool](user-question-tool-design.md) - the LLM pausing mid-task to ask a clarifying question inline in the chat. **R-UI1 ✅ (2026-09-06, inc-3):** Frage bleibt beim Widget-Erscheinen vollständig sichtbar — finaler Scroll-to-bottom nach Widget-Completion (ScrollToBottomCommand → chat.html); manuelle Verifikation (kein SWT-Test-Harness). **R-UI2 ✅ (2026-12-15, User-Smoke):** answer buttons submit directly (click = submit), edit icon copies the full answer into the text field (caret at end); radios + "Enter own answer" gone; buttons individually text-sized (width cap = widget width − edit column, resize-adaptive). **R-UI3 ✅ (2026-12-16, User-Smoke):** multi-line answers max. 3 lines (left-aligned) + `…`, answer area scrollable — cap = 40 % upper bound, fit-based when less space (input row always visible; answer area may collapse to 0 on very small windows), resize-adaptive incl. purely vertical shrink.
 
-* [Chat Tabs — mehrere Chat-Sessions](chat-tabs.md) - 🚧 Mehrere Tabs in einem Fenster: jeder Tab eine
-  eigene Konversation (`PeonAiService` pro Tab), Workspace-Kontext geteilt; Nummerierung und
-  Wiederherstellung plugin-seitig, Regeln besitzt [lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md).
-  Auf main seit PR #195, Pauls Smoke am 29.12. ist mit acht Funden durchgefallen (Titel verliert die
-  Nummer, zusätzliche Zeile über den Tabs, Projektbindung wirkt nur im ersten Tab, MCP-Fehler doppelt,
-  `Widget is disposed` beim Schließen). Architektur:
-  [chat-tabs-architektur.md](chat-tabs-architektur.md). Sechs offene Punkte (Keys, MCP pro Tab gegen
-  R-LANE-4, Mikrofon, TurnClaim gegen R-ST1, leerer Tab und Restore, Besitzer der Projektbindung).
+## chat-tabs — mehrere Sessions in einem Fenster
+
+Themenordner mit eigener Karte: [tabs/index.md](tabs/index.md) — Feature-Doc, Architektur und das
+geparkte Feature der geteilten Verbindungen. Stand 2026-12-30: auf main seit PR #195, Pauls Smoke am
+29.12. ist mit acht Funden durchgefallen; die Reparatur läuft.
+
 ## header & roster
 
 * [Agenten-Status im Header](agenten-status-im-header.md) - **Roster ✅ gebaut** (MVP-Neubau: Pull/MVC, `getTeam()` mit Jon/Plan/Dev/Review, Blatt-Regel, [ADR-0025](../../docs/adr/0025-po-status-widget-named-agents.md); Namen seit ADR-0079). **✅ done (2026-09-14, story/po-compact-2026-09-13):** Per-Sklave Compact-Button im Header (Plan/Dev/Review, Icon-only) — komprimiert genau diesen Agenten; User-Smoke ✅ 2026-09-30. **Theme-Robustheit ✅ done (2026-10-15):** `resolveTheme` null-safe — `getActiveTheme()` ist Javadoc-nullable → "light"-Fallback; `HeaderRosterStructureTest` pinnt das Theme vor Widget-Bau.

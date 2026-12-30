@@ -12,7 +12,7 @@ idPrefix: LANE
 > gebaut, wenn ein Produkt sie braucht oder sie das Plugin heute schon aufräumen.
 > **Seit 2026-12-29** baut das Plugin mehrere Chat-Tabs mit eigener Nummerierung, eigener Label-Datei
 > und eigener Wiederherstellung — plugin-seitig, ohne Core-`LaneRegistry`
-> ([chat-tabs.md](../../org.sterl.llmpeon/docs/chat-tabs.md)). Ob damit „ein Produkt braucht sie"
+> ([chat-tabs.md](../../org.sterl.llmpeon/docs/tabs/chat-tabs.md)). Ob damit „ein Produkt braucht sie"
 > erfüllt ist und R-LANE-2/4/5 hier auf ❌ bleiben oder auf ✅ ziehen, ist eine offene Entscheidung
 > (Paul) — die Regeln unten sind davon nicht geändert.
 

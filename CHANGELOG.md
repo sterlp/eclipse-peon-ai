@@ -10,7 +10,7 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 ### Added
 
 - **Multi chat tabs** — every tab is its own conversation with its own model and its own history,
-  while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/chat-tabs.md))
+  while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 
 ### Fixed
 

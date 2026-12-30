@@ -96,7 +96,7 @@ Then no "Unhandled event loop exception" is logged
 ### R-AMD-3 — One store per window, the button opens it 🚧
 
 The chat view holds several chat tabs since
-[chat-tabs.md](chat-tabs.md). Guidelines are workspace knowledge, not conversation knowledge, so the
+[chat-tabs.md](tabs/chat-tabs.md). Guidelines are workspace knowledge, not conversation knowledge, so the
 window owns exactly one store: the view host creates it and hands it to every tab it opens. The
 button belongs to the window too — one button, not one per tab — and opens that single store.
 

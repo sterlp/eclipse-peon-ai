@@ -1,9 +1,9 @@
 # Chat Tabs Architektur
 
 > **Status:** 🚧 | **Fachdoc:** [chat-tabs.md](chat-tabs.md) | **ADRs:**
-> [0086](../../docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md) (UI
+> [0086](../../../docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md) (UI
 > greift den Store, nie das Werkzeug) ·
-> [0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md) (der Memory-Store gehört dem
+> [0087](../../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md) (der Memory-Store gehört dem
 > Fenster) · Geplant: ADR "OSGi-Registry als Stopgap vor dem Core-`LaneRegistry`"
 
 ## Verantwortung & Abgrenzung
@@ -13,7 +13,7 @@
   per-tab conversation state, one busy state per tab, the registry that answers "which tab is
   active".
 - **Out of scope:** what a conversation does internally (core agents, tools, history format), the
-  lane *rules* ([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md)), a shared MCP connection pool
+  lane *rules* ([lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md)), a shared MCP connection pool
   (R-LANE-4, not built), a durable lane registry in core (R-LANE-2, not built).
 - **Ownership of the one important process — "which conversation is the active one":** the
   `ChatTabs` registry. Nothing else may answer that question, in particular no static field and no
@@ -22,7 +22,7 @@
 - **Ownership of the guidelines — "who may write agent memory":** also the view host, as a single
   object handed to every tab. A tab must not build its own `WorkspaceMemoryTool`: it keeps the whole
   list in RAM and writes the whole list back, so a second instance resurrects what another tab forgot
-  ([ADR-0087](../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md), R-AMD-3).
+  ([ADR-0087](../../../docs/adr/0087-agent-memory-store-gehoert-zum-fenster.md), R-AMD-3).
 - **Ownership of the project binding — "which project does this tab work on":** undecided, and the
   smoke test proved the gap is not free. The `UserContext` is shared, while every effect of binding a
   project is per service: the project skill directory, the codegraph connection, that tab's status
@@ -39,7 +39,7 @@
 |---|---|---|
 | genutzt von | E4 workbench (`AIChatView` as part) | `@PostConstruct`/`@PreDestroy`/`@Focus`, selection injection fanned out to all tabs |
 | genutzt von | JFace preference pages | active tab's service through the OSGi registry (they have no injection point) |
-| genutzt von | Agent-Memory toolbar command | opens the dialog on the window's single store ([agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md)) |
+| genutzt von | Agent-Memory toolbar command | opens the dialog on the window's single store ([agent-memory-dialog-architektur.md](../agent-memory-dialog-architektur.md)) |
 | nutzt | core `AgentService`, history files | one service instance and one history directory per lane |
 | nutzt | `LaneStore` (file logic) | smallest free number, lane scan, label read/write |
 | nutzt | OSGi bundle context | registering the registry; requires `Bundle-ActivationPolicy: lazy` |

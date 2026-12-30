@@ -5,11 +5,11 @@ idPrefix: TABS
 
 Technical home: `org.sterl.llmpeon` — `parts/AIChatView.java` (thin E4 host), `parts/tab/`
 (`ChatTabbedPane`, `ChatSessionPanel`, `ChatTab`, `ChatTabs`, `LaneStore`, `TurnClaim`). The lane
-*rules* are owned by core: [lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md).
+*rules* are owned by core: [lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md).
 
 Status: 🚧 in design/verification. Merged into `main` with PR #195 (issue #190) on 2026-12-29, and
 the Agent-Memory seam was re-attached to the active tab the same day
-([agent-memory-dialog.md](agent-memory-dialog.md) R-AMD-3). Paul's smoke test of the running
+([agent-memory-dialog.md](../agent-memory-dialog.md) R-AMD-3). Paul's smoke test of the running
 workbench on 2026-12-29 did NOT accept it: eight findings, one of them a wrong
 architecture consequence shared by two of them (R-TABS-11). The work list with seams and evidence is
 `peon-plan/chat-tabs-smoke-defects.md`; the SOLL consequences of his findings are the rules below
@@ -60,7 +60,7 @@ the host fans selection events out to all tabs because each tab wires the projec
 ### R-TABS-3 — The number is the address, the label is free ✅ (plugin side)
 
 Numbering, the reserved lane 1 and the persistence location are specified once, in
-[lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-5; nothing is re-decided here. What this
+[lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-5; nothing is re-decided here. What this
 feature adds is where the number is visible (the tab title), that a rename touches only the label,
 and that the smallest free number is taken at creation. Status of the core rule itself is decided
 there, not here.
@@ -106,7 +106,7 @@ Exception, and the user meets it: **lane 1 is the legacy history root**, its dir
 deleted, so closing the first tab while others exist keeps conversation #1 intact and recreates that
 tab at the next view creation. Surprising but intentional — deleting it would delete the history of
 every workspace that had a single chat before tabs
-([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-5).
+([lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-5).
 
 #### UC-TABS-4: A closed tab releases its widgets
 
@@ -130,7 +130,7 @@ Then no "Widget is disposed" error reaches the error log
 
 A tab is either running a turn or running an action (clear, compact) — never both. This replaces the
 window-wide counter of the single-view days; the reason and the commit rule stay in
-[chat-job-lifecycle.md](chat-job-lifecycle.md) (R-ST1), see the open point about the two models.
+[chat-job-lifecycle.md](../chat-job-lifecycle.md) (R-ST1), see the open point about the two models.
 
 #### UC-TABS-5: A running turn refuses the action
 
@@ -179,12 +179,10 @@ this rule is accepted only by Paul's smoke test.
 ### R-TABS-8 — Restoring does not rebuild the world more than once 🚧
 
 Every restored lane builds its service when the view is created. The cost is known and accepted
-(N lanes = N services, N MCP connection sets, N skill loads); a shared connection pool is
-[lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4 and not built — see open points.
-Since the project binding works in every tab (R-TABS-11), the count is no longer theoretical: each
-lane opens its own codegraph connection on the **same** project directory. Repeats for an unchanged
-directory are cheap by design, but N lanes mean N connections, and that is the price this rule takes
-on rather than leave a tab showing a state that does not hold for it.
+(N lanes = N services, N MCP connection sets, N skill loads); the shared stack is
+[shared-connections.md](shared-connections.md) and not built — see open points. The codegraph
+connection is the decided exception: it belongs to the window and its directory, not to the lane
+(R-SC-1), so restoring N lanes still opens exactly one of them.
 
 ### R-TABS-9 — The title carries the number, always 🚧
 
@@ -236,32 +234,37 @@ looks for it. Placement and appearance are checked in Paul's smoke test, not by 
 
 ### R-TABS-11 — Every tab binds the project, not only the first one to notice 🚧
 
-The workspace context is shared (R-TABS-2) while the effects of a project change are per tab: the
-project skill directory, the codegraph connection, the skill count in that tab's status line. An
-effect of a project change must therefore never depend on whether the shared context reported a
-change — with N tabs only the first one ever does, and every later tab silently keeps an unbound
-service. The smoke test showed both symptoms: a second tab reporting codegraph inactive while the
-first was connected, and a second tab showing `0 skills` although its skills were loaded. A tab must
-not display a state that does not hold for it.
+The workspace context is shared (R-TABS-2) while the effects of a project change have different
+scopes: the project skill directory and the skill count in a tab's status line are per tab, the
+codegraph connection belongs to the window and its directory (R-SC-1). What no shape justifies is
+skipping an effect for a later tab — an effect must never depend on whether the shared context
+reported a change, because with N tabs only the first one ever does and every later tab silently keeps
+an unbound service. The smoke test showed both symptoms: a second tab reporting codegraph inactive
+while the first was connected, and a second tab showing `0 skills` although its skills were loaded. A
+tab must not display a state that does not hold for it.
 
 #### UC-TABS-11: Two tabs on one project both bind it
 
 ```gherkin
-Given two chat services share one workspace context
+Given two chat services share one workspace context and one codegraph connection
 When the project "demo" is bound in both services
 Then both have the project skill directory set
-  And each of them is told that the project changed
+  And the shared connection is told about the project change exactly once
   And the shared context reports "demo" as its one current project
 ```
+
+Restated 2026-12-30 with the window scope of R-SC-1: the notification used to run once per service,
+which is what built the extra connection. A test that only proves "each service was notified" no
+longer proves this rule.
 
 ### R-TABS-12 — One server failure reads as one message, not one per tab 🚧
 
 The user decides about a server, not about a tab: a failing MCP server produces one message per
 window, however many tabs are open. Connection counts stay per tab for now — the shared stack is
-[lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4 and not built — so this rule sits on
-top of a duplication we knowingly accept. The code has to say so: the class or method that dedupes
-names R-LANE-4 as the real fix, so nobody mistakes the dedupe for the design (Paul 2026-12-29:
-stabilize first, build the small thing, show that it is a workaround).
+[shared-connections.md](shared-connections.md) R-SC-2 and not built — so this rule sits on top of a
+duplication we knowingly accept. The code has to say so: the class or method that dedupes names the
+shared stack as the real fix, so nobody mistakes the dedupe for the design (Paul 2026-12-29: stabilize
+first, build the small thing, show that it is a workaround).
 
 #### UC-TABS-14: Two tabs, one failure, one message
 
@@ -277,12 +280,11 @@ Then the user reads one message about "github"
 - ❓ **Ctrl+T / Ctrl+W stay dark.** The workbench key bindings win before the view sees them; E4
   command contributions would be needed. Bind them properly, or leave the mouse paths and say so in
   the user docs (owner: Paul, 2026-12-29).
-- 🔒 **One MCP connection set per tab — decided 2026-12-29 (Paul): stabilize first.** Connections and
-  the per-tab `codegraph serve` process stay as they are; what we fix now is the reporting, so one
-  server failure reads as one message per window (R-TABS-12). The shared stack
-  ([lanes.md](../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4) remains the correct design and
-  stays ❌ — the dedupe is a knowingly accepted workaround and must be labelled as one in the code.
-  Revisit when the tab count grows or when the RAM of a multi-tab session becomes a topic.
+- 🔒 **Connections and the codegraph process per tab — decided 2026-12-29 (Paul): stabilize first.**
+  What we fix now is the reporting (R-TABS-12) and the codegraph scope (R-SC-1: no extra connection per
+  tab, state shown window-wide). The shared stack itself is the parked feature
+  [shared-connections.md](shared-connections.md); revisit when the tab count grows or when the RAM of a
+  multi-tab session becomes a topic.
 - ❓ **`VoiceInputService` per tab** — two tabs can hold a microphone recording at once. Decide:
   window-wide service with the active tab as receiver, or record only in the focused tab.
 - ❓ **TurnClaim versus R-ST1** — `chat-job-lifecycle.md` R-ST1 names an `AtomicInteger inFlight` and

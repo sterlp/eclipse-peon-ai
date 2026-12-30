@@ -6,7 +6,7 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 ## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
 
 Fachliche Punkte des Features stehen in seinem Doc
-([chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md) Open: MCP-Verdopplung, leerer Tab und
+([chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open: MCP-Verdopplung, leerer Tab und
 Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
 `peon-plan/chat-tabs-smoke-defects.md`. Hier nur, was das Feature-Doc nicht trägt:
 
@@ -44,10 +44,10 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
   still (`LOG.warn`) und der Tab selbst verschwindet beim nächsten Start. Zwei Fixformen (Dir bei
   `writeLabel`, oder `addTab` legt das Verzeichnis an) machen leere Tabs wiederherstellbar und
   entscheiden damit den Punkt „leerer Tab und Restore" im Feature-Doc. owner: Paul. (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
-  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md):
+  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
 - 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
-  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md):
+  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
   Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
   Gebaut in Ink 3, Rename entfernt nur das **eigene** Präfix (`#22 lane` bleibt erhalten).
 - 🔒 **MCP: Meldung entkoppeln, geteilten Stack später** (Paul 29.12., Option A; Details und
@@ -56,7 +56,7 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
 ## 2026-12-29 — Nach dem Merge von PR #195 (Chat-Tabs) (Jon)
 
 Fachliche offene Punkte des Features selbst stehen in seinem Doc:
-[chat-tabs.md](../org.sterl.llmpeon/docs/chat-tabs.md) (Keys, geteilte MCP-Verbindungen, Mikrofon,
+[chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) (Keys, geteilte MCP-Verbindungen, Mikrofon,
 TurnClaim gegen R-ST1). Hier nur, was kein eigenes Doc hat:
 
 - ⏳ **R-AMD-1 und R-AMD-2 auf ✅ gezogen** (Jon 29.12.): der Tag `2.21.0` sitzt auf `8b307b1f`, beide
