@@ -299,22 +299,18 @@ Then the user reads one message about "github"
 
 ### R-TABS-13 — A tab is one surface, the head does not sit on a grey card 🚧
 
-The composite a tab fills carries the same style class as the head above the chat, in both themes.
-**WEIL** the head paints its own colour (white in the light theme, `#1E1E1E` in the dark one) while an
-unstyled container paints the SWT default (`#ececec` light, `#48484c` dark) — measured as a 5 px frame
-around the head and a colour step of 22 channels in the light theme, 39 in the dark one, which is what
-the user reads as "grey behind the header". The E4 CSS engine matches a widget's own class and never
-inherits from its parent, so every control that must share a surface says so itself
-(`WidgetCss.applyCssClass`). Layout margins stay as they are: removing them would fix one border at the
+The composite a tab fills carries the same style class as the head above the chat, and the head's own
+composites pass their surface down to their children (`SWT.INHERIT_FORCE`) — in both themes.
+**WEIL** the head paints its own colour while an unstyled container paints the SWT default, and the
+user reads that step as "grey behind the header". A style class is not a surface: on macOS a `Label`
+keeps the platform background however many classes it carries — only a `Button` honours the rule — so
+what paints a label (the codegraph icon, the token readout, the roster) is inheritance from the owning
+composite, never the class. Layout margins stay as they are: removing them would fix one border at the
 cost of the breathing room of the chat and the input block.
-
-#### UC-TABS-15: Every control in the head belongs to the head's surface
-
-```gherkin
-Given a built header bar with its token readout, roster and buttons
-Then every control of that tree carries the head's style class
-  And every own icon referenced by the image utility has a dark sibling
-```
+Appearance is not held by a test (Paul 2026-12-30): a test that pins "the class is set" stays green
+while the pixels stay wrong, so here the eye of the user and the PO is the check. The surviving half
+of the removed test — every own icon has a dark sibling — lives on as `IconThemePairTest`
+([icons.md](../icons.md)).
 
 ## Open
 

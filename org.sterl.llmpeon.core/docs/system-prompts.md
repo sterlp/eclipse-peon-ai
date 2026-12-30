@@ -27,7 +27,7 @@ Prompt-Sätze — prompt-getriebene Verhaltensregeln in Feature-Docs verweisen a
 | Prompt | Agent | Wann / Warum | lädt |
 |---|---|---|---|
 | `default.md` | alle | Basis, die `loadWithDefault` jeder Identität voranstellt | `PromptLoader.java:13` |
-| `compressor.md` | Compact-Sub-Loop | jeder Compact-Lauf. Erwartet ein strukturiertes Briefing in den Blöcken STANDING-RULES · WHAT · HOW · NEXT · LESSONS-LEARNED und hält es klein: Höchstgrenze 5000 Token, Duplikate zusammengezählt (×n); ist der Rahmen voll, zuerst alte LESSONS und HOW kappen. Paul 30.12. abends — vorher ~4000; die Zahl ist ein Auftrag an das Modell, kein harter Guard im Code. | `CompactService.java:33` |
+| `compressor.md` | Compact-Sub-Loop | jeder Compact-Lauf. Erwartet das Briefing in den Blöcken STANDING-RULES · WHAT · HOW · NEXT · LESSONS-LEARNED. Wortlaut und Grenzen stehen nur in der Prompt-Datei — hier ist allein der Grund: das Briefing muss klein bleiben, damit der Compact nicht selbst zum größten Teil des Contexts wird, und jede Zahl darin ist ein Auftrag an das Modell, kein Guard im Code. Paul 30.12. | `CompactService.java:33` |
 | `dev-build-loop.md` | Dev | One-Shot-Standing-Order je Build-Auftrag (`buildWithDev`): Inkrement-Handling, grünes Gate, Commits — nie bei `askDev` | `PoDelegateTool.java:53` |
 | `plan-write-loop.md` | Plan | One-Shot-Standing-Order je Plan-Auftrag (`planWithPlanAgent`) an der aktiven Datei `peon-plan/active-plan.md` ([plan-tool.md](plan-tool.md) R-PLN-1) — nie bei `talkPlan` | `PoDelegateTool.java:59` |
 | `search-agent.md` | Search | je `searchAgent`-Call, zustandslos: wegwerfende, rein lesende Recherche | `SearchAgentTool.java:43` |

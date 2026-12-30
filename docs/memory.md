@@ -17,13 +17,15 @@
   `CTabItem` hinterlassen; Walk-Fehler ohne Test und kam als `UncheckedIOException` durch die eigene
   Meldung; Read-only-Erholung hätte auf Windows die Rechte eines blockierten Verzeichnisses gesenkt.
   Lehrensatz für Pläne: ein neuer Wurf einer geteilten Fähigkeit braucht den Consumer-Pfad mit.
-- #198 analysiert (`peon-plan/issue-198-compact-truncated-args.md`). Paul gibt nur die Reproduktion frei:
-  Stub-Test im Core, der zeigt, dass der Tool-Loop endet und der Handover als letzte Meldung stehen
-  bleibt, ohne dass die Memory fällt. Test bleibt stehen, ob rot oder grün — und wenn der Fall nicht
-  bewiesen ist, sagt Jon das. Der Fix wird danach diskutiert.
-  Pauls Beobachtung zusätzlich: die Zeile im Chat war grün, das Fehlschlagen des Calls ist also für ihn
-  nicht erkennbar — im Test mitprüfen, was das Widget für einen nicht ausgeführten Call anzeigt.
-- Nach Pauls Smoke: UC-TABS-15-Marker an `HeaderSurfaceAndIconThemeTest`, dann R-TABS-13 ❌/🚧 → ✅.
+- #198: Reproduktion gebaut und bewiesen (`ToolServiceTruncatedCompactCallTest`, Commit `972c3417`,
+  Core-Suite 2001/0/0/19): abgeschnittene Tool-Argumente scheitern vor dem Methodenaufruf, die
+  Tool-Methode läuft nie, die Memory bleibt voll — Pauls grüne Zeile war die Handover-Zeile, nicht
+  der Fehlschlag (Type.AI statt Type.PROBLEM). Fix-Optionen (1) Salvage und (2) ehrliche
+  Fehlermeldung bleiben ❓ offen, (3) Handover-Formgrenze hat Paul selbst gesetzt. Details:
+  [open-points.md](open-points.md) im #198-Punkt.
+- Kopf-Grau: Ursache ist `Label` gegen `Button` — die Kopf-CSS malt bei Labels nichts, also vererben
+  die drei Kopf-Composites jetzt die Fläche (`SWT.INHERIT_FORCE`, Commit `95f2c27d`); der
+  Klassen-Test ist gelöscht, Optik prüft Paul direkt. Nach seinem Blick: R-TABS-13 🚧 → ✅.
 
 ## Stand 2026-12-30 nachmittags — Tabs sind auf main, neuer Zweig: Kopf-Fläche und Icon-Themen
 
@@ -47,8 +49,11 @@
   2. `clear_dark.svg` und `microphone_dark.svg` neu, Theme-Wahl bleibt die eine Weiche
      `ImageUtil.loadImage(Widget, Icon)`. `think.svg` (nur `fragment.e4xmi`) und die unbenutzte
      `microphone-2.svg` bleiben ohne Paar.
-  3. `HeaderSurfaceAndIconThemeTest` hält beides. UC-TABS-15-Marker am Test fehlt noch — erst damit
-     darf R-TABS-13 auf ✅.
+  3. Der Test dazu (`HeaderSurfaceAndIconThemeTest`) ist am 30.12. abends halbiert: die
+     Oberflächen-Hälfte ist gelöscht — sie pinnte „die CSS-Klasse ist gesetzt", nicht die Fläche, und
+     blieb grün, während der Kopf grau blieb. Die Icon-Hälfte bleibt als `IconThemePairTest`.
+     UC-TABS-15 ist aus [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) genommen:
+     Optik ist keine Test-Regel (Paul 30.12.).
   Abweichung vom Auftrag, von Jon geprüft und übernommen: nicht die dunkle, die helle CSS-Regel für
   das Eingabefeld war tot (Selektor mit `-styled-text`-Suffix, den kein Widget trägt) — fixed ist die
   helle Regel, beide Sheets haben jetzt dieselbe Selektor-Menge.
@@ -64,9 +69,9 @@
   UC-WPV-1..4, weil die Regeln dort `R1…R8` heißen und nicht `R-WPV-n`. Regel-IDs sind nicht gelistet
   (der Linter kennt nur UC-IDs), aber das Schema passt nicht zur Konvention — Umbenennung gehört in
   den nächsten Zyklus, der die Datei anfasst, inklusive der Querverweise auf `R6`/`R8`.
-- Wartet auf Pauls Smoke auf dem neuen Zweig: Kopf-Fläche hell und dunkel, Clear- und
-  Mikrofon-Icon im dunklen Theme, Chat-Eingabefeld im hellen Theme. Danach UC-TABS-15-Marker,
-  Flip R-TABS-13, CHANGELOG-Fassung.
+- Wartet auf Pauls Blick auf dem Zweig: Kopf-Fläche hell und dunkel (seit `95f2c27d` erben die
+  Kopf-Composites, oberster Abschnitt), Clear- und Mikrofon-Icon im dunklen Theme, Chat-Eingabefeld im
+  hellen Theme. Danach Flip R-TABS-13, CHANGELOG-Fassung.
 - #198 analysiert (30.12., Log + Code belegt, nichts gebaut): der `compactSession`-Aufruf kam
   abgeschnitten an, der Parse-Fehler liegt vor dem Methodenaufruf — das Tool lief nie, es gab nichts
   zu leeren. Drei Fix-Optionen stehen als ❓ in [open-points.md](open-points.md); Paul entscheidet.

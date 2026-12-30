@@ -52,6 +52,19 @@ Eine editable cocoa-Combo ignoriert einen größeren `heightHint` (`cocoa/Combo.
 - Gemessen 2026-12-18: `background-color` wirkt auf cocoa-Push-Buttons (#ffffff mit Klasse `…-header-bar-widget`, #ec-ec-ec ohne); `color` wirkt auf Labels (#1a-1a-1a gegen Default #000000).
 - `StyledText` bleibt in allen Varianten #ffffff — eine gezielte Regel ist an dieser Farbe nicht unterscheidbar. Selector-Drift deshalb gegen die Klassennamen in `EclipseUiUtil.java:24-26` prüfen, nicht gegen gemessene Farben.
 - `padding` und `border-radius` wirken auf Controls nicht, `border-*` malt auf dem Parent; `:hover` braucht `-Dorg.eclipse.e4.ui.css.dynamic=true` (Default false) — Projektbefund, in diesem Lauf nicht wiederholt.
+- **A style class is not a surface (2026-12-30).** The sheet carries `Button.<cls>` and `Label.<cls>` with
+  the same `background-color` and only one half is real: a Button paints it, a Label keeps the platform
+  grey however many classes it carries (`color` does reach labels, background does not). A label inside a
+  coloured bar gets its surface from the owning composite — `setBackgroundMode(SWT.INHERIT_FORCE)` —
+  never from its own class. So `getBackground().getRGB()` on a label answers "what does the widget hold",
+  not "what is painted": for a label the probe can stay green while the eye sees grey.
+- **Do not open a probe for an appearance report (Paul 2026-12-30).** "That looks grey/wrong" is not a
+  geometry question. Read the code, name the mechanism in one sentence, change exactly that one thing,
+  and let the user look at his workbench — he is the faster oracle, and a probe buys a cycle without
+  answering him. Probe for numbers (heights, spacing, bezels, whether a selector reaches a widget at
+  all), never to decide whether something looks right. Case: the chat head stayed grey through a whole
+  cycle because `WidgetCss.applyCssClass` was trusted for labels and a test pinned the class instead of
+  the paint.
 
 ## SWT-API vor dem Schreiben verifizieren
 

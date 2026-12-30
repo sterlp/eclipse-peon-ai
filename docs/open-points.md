@@ -54,20 +54,20 @@ sondern eine offene SOLL-Frage und steht deshalb im Feature-Doc
   solange die geteilte Flag „gepinnt" meldet, und beim reinen Tab-Wechsel läuft gar kein Neubinden. Das
   ist R-TABS-2 („Project, selection and open editor belong to the window") — gebaut wie beschlossen.
   „Fixen" hieße hier: das SOLL ändern, nicht die Zeile.
-- 🐞 **Graue Label im Header: die Agenten im Jon-Mode und das Codegraph-Icon**, Scroll-Lock und die
-  Tool-Buttons sind unauffällig. Paul meldet „immer noch" — dieselbe Fläche war also schon einmal gemeldet
-  und mit der Theme-Robustheit in
-  [agenten-status-im-header.md](../org.sterl.llmpeon/docs/agenten-status-im-header.md) und der Theme-
-  Paar-Regel ([icons.md](../org.sterl.llmpeon/docs/icons.md)) für erledigt genommen. Ein Wiederfall heißt:
-  die Regel greift nicht überall — zu klären ist, ob eine Fläche fehlt oder ob die Regel nur als Einzelfix
-  und nicht als Regel steht. Gleiche Klasse: ein Icon oder Text, das nur eine helle Variante oder eine
-  eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
-  verboten (Skill `peon-swt-measure-probe`).
-- 🐞 **Token-Kopf: der Text selbst steht auf grauem Grund** (Paul 30.12., korrigiert Jons Lesart — es ist
-  NICHT der 5-px-Rand um den Kopf). Die bisherige Messung (`peon-plan/token-header-background.md`) hatte
-  Kopf, Widget und Label als dieselbe Fläche ergeben und damit den Rand als einzige Abweichung; sie hat
-  also nicht das Label selbst erwischt. Neuer Messpunkt: Hintergrund des Label-Controls gegen den des
-  Kopfes, hell und dunkel.
+- 🔒 **Graue Fläche an den Kopf-Labels — Ursache gefunden, eine Änderung gebaut, Pauls Blick steht
+  aus** (Paul 30.12. abends: „das Grau ist noch da"). Nach seiner Frage, was Scroll-Lock und Tool-Button
+  vom Codegraph-Icon unterscheidet: jene sind `Button`s, dieser und der Token-Text sowie die
+  Roster-Labels sind `Label`s. Beide tragen die Kopf-CSS-Klasse, beide Themes malen eine Fläche für
+  sie — gemalt wird sie nur bei den Buttons, ein `Label` behält den Plattform-Grund, solange seine
+  Composite nicht vererbt. Der Weg über die Klasse (`WidgetCss.applyCssClass`) war für Labels ein
+  toter Weg, und der Test, der „die Klasse ist gesetzt" pinnte, blieb grün, während der Kopf grau
+  blieb. Gebaut (Commit `95f2c27d`): `SWT.INHERIT_FORCE` an den drei Kopf-Composites
+  (`HeaderBarWidget`, `TokenHeaderWidget`, `AiAgentStatusWidget`) — die Labels erben die Fläche, es
+  wird keiner gemalt (Paul: der Codegraph ist kein Button). Der Oberflächen-Klassen-Test ist
+  gelöscht, die Icon-Paar-Hälfte bleibt als `IconThemePairTest`. Kein Messlauf, kein neuer Test —
+  Optik prüft Paul direkt (30.12.), damit ist auch `peon-plan/token-header-background.md` überholt;
+  die frühere Lesart „5-px-Rand um den Kopf" und „Label-Grund gegen Kopf messen" erübrigen sich.
+  owner: Paul (Blick), Jon (Flip R-TABS-13 🚧 → ✅ nach seinem Ok).
 
 ## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
 
@@ -508,18 +508,29 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   Modell sah nur „compactSession failed: <Kette>". Der Not-Fallback von langchain4j (alle `\"` → `"`)
   macht die Meldung zusätzlich falsch („expecting comma, column 33") — ein Upgrade repariert die
   Diagnose nicht. Begünstigend: kein Output-Cap gesetzt, `finishReason` wird ignoriert, und der Hint
-  lädt mit „STANDING-RULES (no limit)" zum langen Text ein. Drei Optionen, keine freigegeben:
+  lud zum unbegrenzten Text ein. Drei Optionen:
   (1) Handover aus dem rohen Argument-String retten und trotzdem compacten — der Inhalt ist
   vollständig vorhanden, nur die Hülle kaputt; (2) Argument-Fehler klassifizieren und dem Modell
   konkret sagen „abgeschnitten, kürzer senden" statt einer Exception-Kette, und den Hint erneut
-  scharf stellen, wenn in der Folgerunde kein Compact lief; (3) Handover-Budget im Hint statt
-  „no limit". owner: Jon.
+  scharf stellen, wenn in der Folgerunde kein Compact lief; (3) eine Formgrenze für den
+  Handover-Auftrag. owner: Jon.
   Stand 30.12. abends: Paul hat (3) selbst gesetzt — Hint und `compressor.md` sagen jetzt beide
   „max 5000 token", die old-„no limit"-Einladung ist weg. Der gemessene Fehlschlag lag bei rund
   11 800 Zeichen, also etwa 3000 token: die Zahl allein absichert den Fall nicht. Freigegeben ist von
   Jon nur die Reproduktion (Stub-Test im Core: Loop endet, Handover bleibt als letzte Meldung, Memory
   fällt nicht, plus was das Widget für einen nie ausgeführten Call zeigt); über (1) und (2) wird danach
   entschieden.
+  Stand 30.12. später: die Reproduktion ist gebaut (Test ToolServiceTruncatedCompactCallTest,
+  Commit 972c3417) und der Fall ist bewiesen — der Parse scheitert vor dem Methodenaufruf, die
+  Tool-Methode läuft nie, die Memory bleibt vollständig, das Modell sieht „compactSession failed:
+  …". Zwei Grenzen: der Test pinnt die eigene Kette, nicht den Wortlaut der Bibliotheks-Exception,
+  und der Parsepfad ist am gepinnten Stand 1.23.0 verifiziert (pom.xml:14), nicht an der
+  Workspace-Version 1.26. Die Assertions 1 und 2 von T1
+  (pendingCompact, kein Hint) bleiben stehen: sie sind bei Budget 0 trivial wahr, halten aber einen
+  künftigen Default-Wechsel. (1) und (2) sind damit offen, nicht gebaut.
+  Pauls grüne Zeile erklärt: die Chat-Oberfläche malt Type.PROBLEM rot mit dem Label „Problem"
+  (chat.html:87-95), der abgeschnittene Handover-Text läuft aber als Type.AI. Grün war also die
+  Handover-Zeile, nicht der Fehlschlag — nach der Quelle, ein Lauf durch die echte View steht aus.
   Nicht erklärt ist die Signatur aus dem Issue-Body (Jon: Handover sichtbar, Memory trotzdem nicht
   zurückgesetzt): sichtbar wird der Aufruf beim Empfang, der Clear passiert erst am Rundenende,
   dazwischen liegen Cancel-Pfade — ungeprüft, braucht einen eigenen Logbeleg. Race-Condition über
