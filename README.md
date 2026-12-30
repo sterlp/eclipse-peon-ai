@@ -25,6 +25,8 @@ cycle on his own and reports back at the end. Single threaded for now, for best 
 ## Features
 
 - **Chat interface** — interactive AI chat with syntax-highlighted code blocks and markdown rendering
+- **Multiple chat tabs (beta)** — several conversations side by side in one window, each with its own
+  history and model, restored after a restart ([known limitations](#chat-tabs-are-beta))
 - **Voice chat** — talk to your peon instead of typing ([setup](https://peon-ai-4e.sterl.org/setup/voice-config))
 - **Workspace tools** — read, write, search, edit, build and test from the chat
 - **Context awareness** — knows the active workspace, editor and selection ([selections](https://peon-ai-4e.sterl.org/usage/selections))
@@ -35,6 +37,32 @@ cycle on his own and reports back at the end. Single threaded for now, for best 
 - **Peon memory** — "remember this", "always do", "never do" keeps workspace rules across sessions ([guide](https://peon-ai-4e.sterl.org/peon-memory))
 - **Custom agents, commands, skills** — your own agents with their own prompt and tool allowlist ([agents](https://peon-ai-4e.sterl.org/setup/custom-agents), [commands](https://peon-ai-4e.sterl.org/setup/commands), [skills](https://peon-ai-4e.sterl.org/setup/agents-and-skills))
 - **Any provider, local or hosted** — Ollama, LM Studio, OpenAI and OpenAI-compatible, Azure Foundry, GitHub Copilot, Google Gemini, Mistral, Anthropic Claude, GitHub Models ([configuration](https://peon-ai-4e.sterl.org/setup/configuration))
+
+### Chat tabs are beta
+
+Multiple conversations in one window work: a tab keeps its own conversation, model and running turn,
+its title carries the lane number (`#2 debug startup`), and open conversations come back after a
+restart. Closing a tab deletes that conversation and frees its number.
+
+Known limitations in the 2.21.x line, all of them tracked:
+
+- One workspace context per window instead of per tab — selecting or pinning a project in one tab
+  changes it for the others, and an inactive tab still follows the workbench selection.
+  [#205](https://github.com/sterlp/eclipse-peon-ai/issues/205)
+- A pinned project is not stored with the tab, so no pin survives a restart.
+  [#204](https://github.com/sterlp/eclipse-peon-ai/issues/204)
+- The codegraph connection follows the window's project, not the tab's.
+  [#202](https://github.com/sterlp/eclipse-peon-ai/issues/202)
+- Every tab opens its own MCP client set; a failing server is reported once per window as a
+  workaround, not once per tab. [#203](https://github.com/sterlp/eclipse-peon-ai/issues/203)
+- `Ctrl+T` and `Ctrl+W` are not bound (the workbench claims them). Cycling works with
+  `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+PageUp` / `Ctrl+PageDown` while the chat view has focus,
+  create, rename and close work from the tab bar and its context menu.
+- A tab you never typed into is not restored, and a label typed into such a tab is lost with it —
+  a conversation starts when its first message does.
+
+Tabs become part of the feature set with `3.0.0`; until then expect changes here.
+Feature discussion: [#190](https://github.com/sterlp/eclipse-peon-ai/issues/190).
 
 ## Installation
 
