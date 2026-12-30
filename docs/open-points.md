@@ -3,6 +3,30 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-30 (nachmittags) — Pauls Smoke bestanden, aber PR-CI rot: kein WebKit auf dem Runner (Jon)
+
+Pauls zweiter Smoke auf `fix/chat-tabs-agent-memory-restore` ist bestanden — bis auf den
+Projektpunkt oben. Der PR-Lauf gegen main (PR #200, Job `build`) ist trotzdem rot, und zwar aus
+einem Grund, der kein Produktdefekt unseres Slices ist:
+
+- ❓ Alle UI-Tests, die ein echtes Chat-Panel bauen, laufen in CI auf einem Fehler:
+  `Please ensure that WebKit with its GTK 3.x/4.x bindings is installed` / SWT
+  `No more handles because there is no underlying browser available`.
+  IST: `ChatMarkdownWidget` erzeugt `new Browser(this, SWT.NONE)` ohne Fallback, und jeder echte
+  `ChatSessionPanel` baut dieses Widget — also auch die Tab-, Selection- und MCP-Problem-Tests sowie
+  die Modell-Combo-Tests, die eine Chat-Widget-Subklasse als View benutzen.
+  `.github/workflows/maven.yml` fährt `xvfb-run -a mvn -B clean verify` auf `ubuntu-latest` und
+  installiert kein WebKit-Paket. Lokal (macOS/cocoa) sind dieselben Tests grün. Auf main gab es genau
+  eine solche Teststelle, auf dem Branch mehrere — die Ursache ist älter als der Branch, sichtbar
+  wird sie erst, weil main vorher compile-rot war und nie bis zu den Tests kam.
+  SOLL-Wege: A — der Workflow installiert `libwebkit2gtk-4.1-0` (nötigenfalls zusätzlich
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`, weil WebKitGTK neuerer Versionen in Containern ohne GPU den
+  DMABUF-Pfad nimmt und sonst beim Rendern abbricht). Jons Rat, denn [pipeline.md](pipeline.md)
+  R-PI5/R-PI6 wollen den GTK-Beweis ausdrücklich in CI, lokal läuft alles auf cocoa.
+  B — die Fixture prüft per `Assume` auf einen selbst erzeugten Browser und lässt diese Tests in CI
+  überspringen; billiger, aber überspringen ist kein Beweis und widerspricht dem Zweck von R-PI5.
+  Paul entscheidet; nach seiner Regel „Bugs aufnehmen, nicht fixen" ist hier nichts gebaut.
+
 ## 2026-12-30 — Pauls zweiter Smoke auf dem Tab-Branch: drei Punkte aufgenommen, nicht gebaut (Jon)
 
 Paul entscheidet: aufnehmen, in diesem Zyklus nicht mehr bauen. Der erste Punkt ist kein Defekt im Code,
