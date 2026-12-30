@@ -2,6 +2,7 @@ package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.InputStream;
@@ -18,13 +19,13 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /**
- * Structural wiring check of the chat view's e4 fragment (fragment.e4xmi): a Command for the
- * agent-memory action and a Handler pointing at {@code org.sterl.llmpeon.parts.toolbar.AgentMemoryHandler}
- * exist and reference each other, and the part descriptor carries NO toolbar — the toolbar is
- * built at runtime by {@code AIChatView.ensureChatToolbar} (the single mechanism: persisted
- * MParts from older versions never receive a descriptor toolbar via model merge). Pure XML
- * structure — headless, no e4 runtime; rendering the toolbar and executing the handler needs
- * the workbench and is covered by the manual check.
+ * Structural wiring check of the chat view's e4 fragment (fragment.e4xmi): every toolbar action of
+ * the view — Agent Memory and, since R-TABS-10, the new chat tab — has a Command and a Handler
+ * pointing at its thin routing class, and the two reference each other. The part descriptor carries
+ * NO toolbar — the toolbar is built at runtime by {@code AIChatView.ensureChatToolbar} (the single
+ * mechanism: persisted MParts from older versions never receive a descriptor toolbar via model
+ * merge). Pure XML structure — headless, no e4 runtime; rendering the toolbar and executing the
+ * handler needs the workbench and is covered by Paul's smoke test.
  */
 public class FragmentModelTest {
 
@@ -35,6 +36,8 @@ public class FragmentModelTest {
     private static final String HANDLER_TYPE = "commands:Handler";
     private static final String HANDLER_CLASS =
             "bundleclass://org.sterl.llmpeon/org.sterl.llmpeon.parts.toolbar.AgentMemoryHandler";
+    private static final String NEW_TAB_HANDLER_CLASS =
+            "bundleclass://org.sterl.llmpeon/org.sterl.llmpeon.parts.toolbar.NewChatTabHandler";
 
     @Test
     public void fragmentWiresCommandAndHandlerWithoutDescriptorToolbar() throws Exception {
@@ -51,19 +54,36 @@ public class FragmentModelTest {
         assertTrue("no HandledToolItem may remain in the fragment — the runtime builds it",
                 ofType(all, TOOL_ITEM_TYPE).isEmpty());
 
-        // THEN a Command for the memory action exists
-        Element command = firstOfType(all, COMMAND_TYPE, "Command");
-        assertEquals("org.sterl.llmpeon.command.showAgentMemory", attr(command, "elementId"));
+        // THEN both toolbar actions of the view are wired, the new-tab pair included
+        assertActionWired(all, "org.sterl.llmpeon.command.showAgentMemory",
+                "org.sterl.llmpeon.handler.showAgentMemory", HANDLER_CLASS);
+        assertActionWired(all, "org.sterl.llmpeon.command.newChatTab",
+                "org.sterl.llmpeon.handler.newChatTab", NEW_TAB_HANDLER_CLASS);
+    }
 
-        // THEN a Handler executes that command via the thin AgentMemoryHandler class
-        Element handler = firstOfType(all, HANDLER_TYPE, "Handler");
-        assertEquals("org.sterl.llmpeon.handler.showAgentMemory", attr(handler, "elementId"));
-        assertEquals(HANDLER_CLASS, attr(handler, "contributionURI"));
+    /**
+     * The wiring rule for ONE action: exactly one Command with this id, exactly one Handler with that
+     * id, both declared with their xsi:type, and the handler's command reference resolves to that
+     * Command element. Checked per id — a first-match lookup would let an un- or mis-wired pair in.
+     */
+    private static void assertActionWired(List<Element> all, String commandId, String handlerId, String handlerClass) {
+        Element command = singleElementById(all, commandId, COMMAND_TYPE, "Command");
+        Element handler = singleElementById(all, handlerId, HANDLER_TYPE, "Handler");
 
-        // THEN the handler's command reference resolves to that Command element
+        assertEquals("the handler must contribute the thin routing class",
+                handlerClass, attr(handler, "contributionURI"));
+
         Element referenced = firstWithXmiId(all, attr(handler, "command"));
         assertNotNull("the handler's command reference must resolve in fragment.e4xmi", referenced);
-        assertEquals("handler and command must reference the same element", command, referenced);
+        assertSame("handler and command must reference the same element", command, referenced);
+    }
+
+    private static Element singleElementById(List<Element> all, String elementId, String xsiType, String what) {
+        var found = all.stream().filter(e -> elementId.equals(attr(e, "elementId"))).toList();
+        assertEquals("exactly one <" + what + "> with elementId " + elementId + " in fragment.e4xmi",
+                1, found.size());
+        assertEquals("<" + elementId + "> must be declared as " + xsiType, xsiType, typeOf(found.get(0)));
+        return found.get(0);
     }
 
     private Document fragmentModel() throws Exception {

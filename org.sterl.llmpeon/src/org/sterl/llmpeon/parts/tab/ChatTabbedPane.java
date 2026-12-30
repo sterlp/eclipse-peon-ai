@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.Platform;
@@ -21,10 +22,9 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
-import org.eclipse.swt.widgets.ToolBar;
-import org.eclipse.swt.widgets.ToolItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 
 import jakarta.annotation.Nullable;
 
@@ -39,7 +39,9 @@ import jakarta.annotation.Nullable;
  * the lane dir), never the number. Closing a tab deletes its lane dir; closing the VIEW keeps
  * every dir — the next view creation restores all existing lanes with their history.</p>
  *
- * <p>All tabs share ONE workspace {@link UserContext} (project/selection stay in sync) while the
+ * <p>All tabs share the window's objects through {@link ChatWindowServices} — one workspace
+ * {@link UserContext} (project/selection stay in sync), one guideline store (ADR-0087) and one
+ * codegraph connection (R-SC-1, org.sterl.llmpeon/docs/tabs/shared-connections.md) — while the
  * conversations stay isolated. Shortcuts: Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+PageDown /
  * Ctrl+PageUp cycle; close = middle-click or context menu (Ctrl+T/Ctrl+W need E4 command
  * contributions — the workbench bindings intercept them).</p>
@@ -48,8 +50,15 @@ public class ChatTabbedPane {
 
     private static final ILog LOG = Platform.getLog(ChatTabbedPane.class);
 
-    /** One workspace UserContext shared by every tab — shared, not copied (issue #190 decision). */
-    private final UserContext sharedUserContext = new UserContext();
+    /**
+     * The window's objects, handed in by the view host and given to every tab — shared, never copied
+     * (ADR-0087 for the guideline store, R-SC-1 for the codegraph connection, and one workspace
+     * {@link UserContext} so project/selection stay in sync across tabs). Required on purpose: a tab
+     * container without it is the bug this carrier fixes, and a nullable default would hide the
+     * wiring fault again.
+     */
+    private final ChatWindowServices windowServices;
+
     private final List<ChatTab> tabs = new ArrayList<>();
     private final Composite parent;
     /** The per-workbench registry (GR-4 replacement for the static service handle) — owned by the view host. */
@@ -59,9 +68,11 @@ public class ChatTabbedPane {
     private MenuItem closeMenuItem;
     private MenuItem renameMenuItem;
 
-    public ChatTabbedPane(Composite parent, ChatTabs chatTabs) {
+    public ChatTabbedPane(Composite parent, ChatTabs chatTabs, ChatWindowServices windowServices) {
         this.parent = parent;
         this.chatTabs = chatTabs;
+        this.windowServices = Objects.requireNonNull(windowServices,
+                "the window's objects — every tab shares them (ADR-0087, R-SC-1)");
         build();
         var legacy = addLegacyTab();    // #1 — the workspace state root, existing history survives
         restoreExistingLanes(legacy);   // every persisted state/lanes/<n> reopens with its history
@@ -74,14 +85,9 @@ public class ChatTabbedPane {
         layout.verticalSpacing = 0;
         parent.setLayout(layout);
 
-        // "+" button — right-aligned above the tabs (CTabFolder has no native + item).
-        ToolBar toolBar = new ToolBar(parent, SWT.FLAT);
-        toolBar.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-        ToolItem newItem = new ToolItem(toolBar, SWT.PUSH);
-        newItem.setText("+");
-        newItem.setToolTipText("New chat tab");
-        newItem.addListener(SWT.Selection, e -> addTab());
-
+        // R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the folder IS the first row of the
+        // view's client area. Opening a tab is a view-toolbar entry (AIChatView), never a tool row
+        // of its own — the row cost a line of the smallest area in the IDE.
         folder = new CTabFolder(parent, SWT.TOP);
         folder.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
         folder.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
@@ -103,7 +109,7 @@ public class ChatTabbedPane {
         var menu = new Menu(folder);
         var newItem = new MenuItem(menu, SWT.PUSH);
         newItem.setText("New chat tab");
-        newItem.addListener(SWT.Selection, e -> addTab());
+        newItem.addListener(SWT.Selection, e -> openNewTab());
         new MenuItem(menu, SWT.SEPARATOR);
         closeMenuItem = new MenuItem(menu, SWT.PUSH);
         closeMenuItem.setText("Close tab");
@@ -123,39 +129,37 @@ public class ChatTabbedPane {
     // Tab lifecycle
     // -------------------------------------------------------------------------
 
-    /** A new tab («+»): the smallest free lane number, an empty history dir, title "#n". */
-    ChatTab addTab() { // package-private: test seam
+    /** A new tab (view toolbar, context menu): the smallest free lane number, empty history, title "#n". */
+    ChatTab addTab() { // package-private: test seam; the host route is openNewTab()
         var open = tabs.stream().map(t -> t.laneNumber).toList();
         var number = LaneStore.smallestFreeNumber(lanesDir(), open);
-        return createTab(number, lanesDir().resolve(String.valueOf(number)), "#" + number);
+        return createTab(number, lanesDir().resolve(String.valueOf(number)), null);
     }
 
     /** The legacy first tab: number 1, history dir = the workspace state root (never deleted). */
     private ChatTab addLegacyTab() {
-        var label = LaneStore.readLabel(legacyStateDir());
-        return createTab(1, null, label != null ? label : "#1");
+        return createTab(1, null, LaneStore.readLabel(legacyStateDir()));
     }
 
     /** Restores every persisted lane (ascending) with its label; #1 stays selected (the anchor). */
     private void restoreExistingLanes(ChatTab legacy) {
         for (var number : LaneStore.existingLanes(lanesDir())) {
             var dir = lanesDir().resolve(String.valueOf(number));
-            var label = LaneStore.readLabel(dir);
-            createTab(number, dir, label != null ? label : "#" + number);
+            createTab(number, dir, LaneStore.readLabel(dir));
         }
         select(legacy);
     }
 
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
-    private ChatTab createTab(int number, @Nullable Path stateDir, String title) {
+    private ChatTab createTab(int number, @Nullable Path stateDir, @Nullable String label) {
         var composite = new Composite(folder, SWT.NONE);
-        var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir);
+        var panel = new ChatSessionPanel(composite, windowServices.context(), stateDir, windowServices);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
         var item = new CTabItem(folder, SWT.NONE);
         item.setControl(composite);
         item.setData(tab);
-        item.setText(title);
+        item.setText(titleFor(number, label));
         tab.item = item;
         tabs.add(tab);
         select(tab);
@@ -164,8 +168,8 @@ public class ChatTabbedPane {
 
     /**
      * The activated tab becomes the service the config UI resolves through the registry.
-     * The title is the persisted label ("#n" default) — set at creation/restore/rename ONLY,
-     * never dynamically: the agent name must not overwrite the user's label (R-LANE-5).
+     * The title (titleFor) is written at creation/restore/rename ONLY, never dynamically: the
+     * agent name must not overwrite the user's label (R-LANE-5).
      */
     private void activate(ChatTab tab) {
         chatTabs.setActive(tab.panel.getService());
@@ -210,25 +214,68 @@ public class ChatTabbedPane {
     private void renameTab(ChatTab tab) {
         if (tab == null) return;
         var dialog = new InputDialog(folder.getShell(), "Rename chat tab", "Tab name:",
-                tab.item.getText(), null);
+                renameInitialText(tab), null);
         if (dialog.open() == InputDialog.OK) {
-            var name = dialog.getValue().trim();
-            if (!name.isEmpty()) {
-                tab.item.setText(name);
-                // the label persists with the lane; the NUMBER (its address) never changes
-                LaneStore.writeLabel(labelDir(tab), name);
-            }
+            applyRename(tab, dialog.getValue());
         }
+    }
+
+    /**
+     * R-TABS-13 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the dialog opens with the stored LABEL,
+     * never with the composed title — that would stack another number into the label every round.
+     */
+    String renameInitialText(ChatTab tab) { // package-private: test seam
+        var label = LaneStore.readLabel(labelDir(tab));
+        return label == null ? "" : label;
+    }
+
+    /**
+     * Stores the typed name as this lane's label and repaints its title. A leading "#<n>" of THIS
+     * lane goes first (R-TABS-13) — the user may have copied the displayed title. What is left
+     * empty changes nothing: the current label and title stay.
+     */
+    void applyRename(ChatTab tab, String typed) { // package-private: test seam
+        var label = withoutOwnNumber(tab.laneNumber, typed == null ? "" : typed.trim());
+        if (label.isEmpty()) return;
+        tab.item.setText(titleFor(tab.laneNumber, label));
+        // the label persists with the lane; the NUMBER (its address) never changes
+        LaneStore.writeLabel(labelDir(tab), label);
+    }
+
+    /**
+     * R-TABS-9 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the ONE title rule — "#<n>" plus the label
+     * when one exists. The number is the lane's address (its history dir, its lane messages), so no
+     * state — fresh tab, restore, rename — may show a title without it. Persisted stays the bare
+     * label; the composition is a display rule, nothing is migrated.
+     */
+    private static String titleFor(int laneNumber, @Nullable String label) {
+        return label == null || label.isBlank() ? "#" + laneNumber : "#" + laneNumber + " " + label;
+    }
+
+    /** This lane's prefix only, and only when what follows starts apart from it — "#22" is not "#2". */
+    private static String withoutOwnNumber(int laneNumber, String text) {
+        var prefix = "#" + laneNumber;
+        if (!text.startsWith(prefix)) return text;
+        var rest = text.substring(prefix.length());
+        return rest.isEmpty() || Character.isWhitespace(rest.charAt(0)) ? rest.trim() : text;
     }
 
     /**
      * View teardown: every tab goes — cancel + release. The lane dirs PERSIST so the next view
      * creation restores them with their history (R-LANE-5: only closing a TAB deletes its dir).
+     *
+     * <p>R-TABS-4 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the workbench disposes the CTabFolder — and
+     * with it every CTabItem — BEFORE it destroys the view, so this teardown normally arrives at
+     * items that are already gone; touching them is what wrote {@code Widget is disposed} into the
+     * error log. An item is unbound and closed only while it is alive. Deliberately no try/catch:
+     * a swallowed exception silences the log without releasing anything, and would stay silent if
+     * the order ever changed back.</p>
      */
     public void dispose() {
         for (var tab : new ArrayList<>(tabs)) {
             tabs.remove(tab);
             tab.panel.dispose();
+            if (tab.item.isDisposed()) continue; // the workbench got here first — nothing left to unbind
             tab.item.setControl(null);
             tab.item.dispose();
         }
@@ -245,6 +292,20 @@ public class ChatTabbedPane {
      */
     public List<ChatSessionPanel> panels() {
         return tabs.stream().map(tab -> tab.panel).toList();
+    }
+
+    /**
+     * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): both new-tab entries — the view toolbar
+     * and the tab context menu — open a tab through here, so the focus rule holds for either. The
+     * pane stays the owner of tab creation — lane number, registration, title — the caller only
+     * routes to it.
+     *
+     * <p>The new tab's input takes the focus. That lives here and NOT in {@code createTab}: a restore
+     * creates every tab and then selects the anchor, so focusing on creation would leave the caret in
+     * a tab the user is not looking at.</p>
+     */
+    public void openNewTab() {
+        addTab().panel.setFocus();
     }
 
     public void setFocus() {

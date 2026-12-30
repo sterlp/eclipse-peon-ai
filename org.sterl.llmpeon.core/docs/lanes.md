@@ -10,6 +10,11 @@ idPrefix: LANE
 > **Gebaut wird nur, was ein Produkt heute braucht** (Paul 2026-12-24): zuerst R-LANE-3 (Port der
 > Fabrik-Nachrichten). R-LANE-1/2/4/5 bleiben Zielbild für die Plugin-Tabs (Issue #190) und werden erst
 > gebaut, wenn ein Produkt sie braucht oder sie das Plugin heute schon aufräumen.
+> **Seit 2026-12-29** baut das Plugin mehrere Chat-Tabs mit eigener Nummerierung, eigener Label-Datei
+> und eigener Wiederherstellung — plugin-seitig, ohne Core-`LaneRegistry`
+> ([chat-tabs.md](../../org.sterl.llmpeon/docs/tabs/chat-tabs.md)). Ob damit „ein Produkt braucht sie"
+> erfüllt ist und R-LANE-2/4/5 hier auf ❌ bleiben oder auf ✅ ziehen, ist eine offene Entscheidung
+> (Paul) — die Regeln unten sind davon nicht geändert.
 
 ## Ziel
 

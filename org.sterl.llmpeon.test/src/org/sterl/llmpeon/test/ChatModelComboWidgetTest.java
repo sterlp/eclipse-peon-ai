@@ -316,6 +316,9 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
 
     @Test
     public void givenStateChangeCallback_thenDisplayRefreshedAsyncFromRawIntent() throws Exception {
+        // the panel under test builds its ChatMarkdownWidget; with no engine on this machine there is
+        // nothing to run — and nothing gets touched, hence the ask before any preference is read
+        SwtUi.assumeBrowserEngineAvailable();
         var node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
         var originalServers = node.get(PeonConstants.PREF_MCP_SERVERS, null);
         var originalEnabled = node.get(PeonConstants.PREF_MCP_ENABLED, null);
@@ -325,9 +328,8 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
                 McpPreferenceInitializer.saveServers(List.of(new McpServerConfig("docs", null,
                         "https://docs.example/mcp")));
                 McpPreferenceInitializer.setMcpEnabled(true);
-                // sh: #195 — ChatSessionPanel instead of the old AIChatView monolith
                 var parent = new Composite(shell, SWT.NONE);
-                var view = new ChatSessionPanel(parent, null, null);
+                var view = new ChatSessionPanel(parent, null, null, null);
                 var statusLine = new StatusLineWidget(parent, SWT.NONE, value -> {}, value -> {}, value -> {});
                 setField(view, "statusLine", statusLine);
                 var service = mcpService(view);
@@ -381,7 +383,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     // service's sanitized failure text. Only the last hop (chatHistory/browser) is replaced by the
     // recording override — construction, installation, asyncExec, guards and dispose are production.
 
-    // sh: #195 refactor — onChatResponse lives in ChatSessionPanel now (AIChatView is a thin host)
     /**
      * The view under test: production except that the chat line is recorded instead of rendered.
      */
@@ -389,7 +390,7 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         final List<SimpleMessage> received = Collections.synchronizedList(new ArrayList<>());
 
         RecordingView(Composite parent) {
-            super(parent, null, null);
+            super(parent, null, null, null);
         }
 
         @Override
@@ -401,9 +402,9 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     private record ProblemFixture(RecordingView view, Composite parent, McpConnectionService service,
             List<SimpleMessage> received) {}
 
-    // sh: #195 — the panel takes its parent at construction; no reflection
     /** UI-thread only, MCP disabled and without a server: construction must never connect or fetch. */
     private ProblemFixture newProblemFixture() {
+        SwtUi.assumeBrowserEngineAvailable(); // RecordingView is a ChatSessionPanel — browser included
         McpPreferenceInitializer.saveServers(List.of());
         McpPreferenceInitializer.setMcpEnabled(false);
         var host = new Composite(shell, SWT.NONE);
@@ -470,25 +471,12 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return worker;
     }
 
-    @SuppressWarnings("unchecked")
     private static Consumer<String> problemHandler(McpConnectionService service) {
-        try {
-            var field = McpConnectionService.class.getDeclaredField("problemHandler");
-            field.setAccessible(true);
-            return (Consumer<String>) field.get(service);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("McpConnectionService.problemHandler is not readable", e);
-        }
+        return getField(service, "problemHandler");
     }
 
     private static ReentrantLock preferenceWriteLock(McpConnectionService service) {
-        try {
-            var field = McpConnectionService.class.getDeclaredField("preferenceWriteLock");
-            field.setAccessible(true);
-            return (ReentrantLock) field.get(service);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("McpConnectionService.preferenceWriteLock is not readable", e);
-        }
+        return getField(service, "preferenceWriteLock");
     }
 
     @Test
@@ -650,7 +638,6 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
     }
 
 
-    // sh: #195 — adapted to ChatSessionPanel
     private record McpCallbackFixture(ChatSessionPanel view, StatusLineWidget statusLine,
             McpConnectionService service) {}
 
@@ -682,19 +669,8 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
         return (ReentrantLock) field.get(service);
     }
 
-    // sh: #195 — getService() is public; no reflection on a private aiService
     private static McpConnectionService mcpService(ChatSessionPanel panel) {
         return panel.getService().getMcpConnectionService();
-    }
-
-    private static void setField(Object target, String name, Object value) {
-        try {
-            var field = target.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(target, value);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     // --- helpers ---

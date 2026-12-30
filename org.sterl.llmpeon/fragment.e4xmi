@@ -8,8 +8,10 @@
   </fragments>
   <fragments xsi:type="fragment:StringModelFragment" xmi:id="_PeonCmdFragment1" featurename="commands" parentElementId="xpath:/">
     <elements xsi:type="commands:Command" xmi:id="_PeonShowMemoryCmd" elementId="org.sterl.llmpeon.command.showAgentMemory" commandName="Show Agent Memory"/>
+    <elements xsi:type="commands:Command" xmi:id="_PeonNewChatTabCmd" elementId="org.sterl.llmpeon.command.newChatTab" commandName="New Chat Tab"/>
   </fragments>
   <fragments xsi:type="fragment:StringModelFragment" xmi:id="_PeonHandlerFragment1" featurename="handlers" parentElementId="xpath:/">
     <elements xsi:type="commands:Handler" xmi:id="_PeonShowMemoryHandler1" elementId="org.sterl.llmpeon.handler.showAgentMemory" contributionURI="bundleclass://org.sterl.llmpeon/org.sterl.llmpeon.parts.toolbar.AgentMemoryHandler" command="_PeonShowMemoryCmd"/>
+    <elements xsi:type="commands:Handler" xmi:id="_PeonNewChatTabHandler1" elementId="org.sterl.llmpeon.handler.newChatTab" contributionURI="bundleclass://org.sterl.llmpeon/org.sterl.llmpeon.parts.toolbar.NewChatTabHandler" command="_PeonNewChatTabCmd"/>
   </fragments>
 </fragment:ModelFragments>

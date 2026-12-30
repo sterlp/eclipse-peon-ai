@@ -36,6 +36,7 @@ public class LaneStoreTest {
 
     // --- smallestFreeNumber ---
 
+    // UC-TABS-2
     @Test
     public void firstFreeNumberIsTwoBecauseOneIsTheReservedLegacyLane() throws IOException {
         assertEquals("no lanes yet → 2 (1 is the reserved legacy lane)",
@@ -46,6 +47,7 @@ public class LaneStoreTest {
         assertEquals(4, LaneStore.smallestFreeNumber(lanesDir(), Set.of()));
     }
 
+    // UC-TABS-7
     @Test
     public void closedLaneNumbersAreReused() throws IOException {
         mkLane(2);
@@ -77,6 +79,7 @@ public class LaneStoreTest {
 
     // --- labels ---
 
+    // UC-TABS-3
     @Test
     public void labelRoundTripsAndBlankMeansDefault() throws IOException {
         var lane = lanesDir().resolve("2");
@@ -84,6 +87,8 @@ public class LaneStoreTest {
         assertNull("never renamed → no label", LaneStore.readLabel(lane));
         LaneStore.writeLabel(lane, "core-refactor");
         assertEquals("core-refactor", LaneStore.readLabel(lane));
+        assertFalse("the store never adds the lane number — R-TABS-9 composes it for display only",
+                LaneStore.readLabel(lane).startsWith("#"));
         LaneStore.writeLabel(lane, "  ");
         assertNull("blank removes the label (back to #n)", LaneStore.readLabel(lane));
         assertFalse(Files.exists(lane.resolve("lane.properties")));

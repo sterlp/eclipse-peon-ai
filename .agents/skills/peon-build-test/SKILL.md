@@ -54,10 +54,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   `mvn -o -B clean test -pl org.sterl.llmpeon.core -Dtest='ClassA,ClassB'` runs exactly those classes;
   no reactor needed. KEEP `clean` — without it the m2e auto-build/Lombok trap below yields phantom
   testCompile failures.
-- **Der ganze Reactor ist der billige Gate (hit 2026-10-25):** `mvn -o -B clean verify` offline dauert ~50 s
-   (Target-Platform gecacht) und ist damit billiger als jede Scoped-Variante. Wer trotzdem scoped
-   (`-pl … -am -Dtest=<Klasse>`), muss für Core `-Dsurefire.failIfNoSpecifiedTests=false` mitgeben —
-   sonst bricht Core mit „No tests matching pattern".
+- **Der ganze Reactor ist der Gate, aber nicht billig (korrigiert 2026-12-29, gemessen 1:37–1:40):**
+   `mvn -o -B clean verify` offline, Target-Platform gecacht. Der Wert „~50 s" von 2026-10-25 gilt nicht
+   mehr; pro Iteration ist die Scoped-Variante klar schneller (gemessen ~26 s für
+   `-pl releng/llmpeon-target,org.sterl.llmpeon,org.sterl.llmpeon.test -am -Dtest='<Klasse>'`). Wer scoped
+   fährt, muss für Core `-Dsurefire.failIfNoSpecifiedTests=false` mitgeben — sonst bricht Core mit
+   „No tests matching pattern". Der volle Reactor bleibt der Abnahme-Lauf, nicht der Iterations-Gate.
 
 ## aifactory gate (separate reactor, hit 2026-10-31)
 
@@ -84,11 +86,15 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   (`ShellToolTest`) and ran **one method instead of the class** with `testClassName` (2×
   `PoDelegateToolTest` → 1 of 21, 2026-11-29). So no class or package count comes from the
   tool: run the **full suite**, then read the JUnit history XML
-  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** — the
-  name holds only the session start, a later run writes into the older file, and the file is
-  written only at **session end** (the next launch), so right after a run it does not exist yet —
-  that is no proof of "did not run". Require `started>0`, `failures=0`, `errors=0`, no
-  `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
+  `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** (match the
+  launch, never the file name — the names are UUIDs).
+- **A full run's history arrives at the NEXT launch, not right after the run (corrects the 2026-12-29
+  "the `swap-<uuid>.xml` of the running session carries the final counts immediately" claim, measured
+  again 2026-12-30):** the 13:49 full suite left only an 868-byte header file naming another test
+  class; the complete `tests="684" started="684"` file appeared once a small follow-up launch ran.
+  Procedure: full suite → mini launch → read by mtime. `history-<uuid>.xml` flushes in one batch at
+  session end, so a missing file right after a run is no proof of "did not run". Require `started>0`,
+  `failures=0`, `errors=0`, no `incomplete`; unmatched to the launch time counts as NOT RUN → report.
 - `started` must equal `tests` (hit 2026-12-05): the tool prints the number of STARTED tests plus
   `Failures: 0` — a run where 254 of 493 never started reads as fully green (`Tests: 239` while the
   history said `tests="493" started="239"`, cause: the stale link in the next bullet). There is no
@@ -122,6 +128,16 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   (`CompletableFuture.runAsync`) and join it with a bounded `get(5, TimeUnit.SECONDS)` after `login()`.
 - **Never two PDE runs in parallel** — no re-launch while one hangs: both results are worthless, and the second launch gets misread („kein key window") instead of the first being checked.
 - **A `readAndDispatch` pump needs a measured cap:** cocoa serves an `asyncExec` only after ~1,900 passes in a full suite — a 500-pass pump is a false red test.
+- **A UI wait must DRAIN, sleep alone can never observe a posted update (measured 2026-12-30/31):** the PDE
+  UI harness runs the test body ON the UI thread (`NonUIThreadTestApplication` → `PlatformUITestHarness` →
+  `asyncExec`). Production code that leaves a Job and posts its UI effect via `asyncExec` (view/header
+  refresh from a background job) therefore runs NEVER while the test only polls with `Thread.sleep` — the
+  event loop never gets the turn. Symptom: the awaited value stays null/old, the test times out red, and
+  the production path is innocent (this cost a false "listeners are gone / dispose bug" diagnosis in Ink
+  3b). Fix = drain every poll round inside the harness: `ui(() -> { while (display.readAndDispatch()) {}
+  return null; })` then `sleep(50)` — the repo idiom, see `ChatModelComboWidgetTest.drainDisplay():444`,
+  `AiConfigPreferenceViewTest.waitUntil():542`, `ChatTabbedPaneTest.waitUntil():462`. A missing update is a
+  measurement artefact until a drain has been tried.
 
 
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
@@ -129,6 +145,16 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
   cause `ClassNotFoundException` / unresolved-compilation failures, and stale Surefire reports under
   `target/` mislead result reading.
+- **Mutation gate = scoped Tycho run, not the reactor (measured 2026-12-29: ~26 s):** `mvn -o -B clean
+  verify -pl releng/llmpeon-target,org.sterl.llmpeon,org.sterl.llmpeon.test -am -Dtest='<Class>'
+  -Dsurefire.failIfNoSpecifiedTests=false` — one class, headless, no dialog. `eclipseBuildProject`
+  between edit and run AND between two mutation runs (see "`eclipseRunJavaTests` never builds"). Quote
+  the report's failure message, not the red count: a mutation that leaves the suite green found a
+  non-test — and check that a second production path isn't doing the work you meant to prove.
+- **A plan-named test helper must be FOUND before it is restored (hit 2026-12-29):** a plan cited
+  `PlatformLogWatch.withThreshold(LogLevel…)` — neither the class nor that method existed anywhere (the
+  class had been deleted in `836e9098`). `eclipseFindJavaType` (or grep over `*/src`) first, then build
+  against the real path and the real method names; "the plan says it exists" is not evidence.
 - **Headless plugin suite — name the host explicitly (hit 2026-09-19):** `-pl org.sterl.llmpeon.test
   -am` does **not** pull the host plugin into the reactor (the fragment requires it as an OSGi bundle,
   not a Maven dependency) → stale local-p2 host → phantom `NoSuchMethodError` on green code
@@ -141,6 +167,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   classes run in Maven/CI (xvfb) as well; the `Assume`-skip in `AbstractSwtUiTest` applies only WITHOUT a
   workbench. Prove a widget mutation locally via `eclipseRunJavaTests` (cocoa) — GTK behaviour is only
   proven by the CI run.
+- **A test that builds a real `ChatSessionPanel` or `ChatMarkdownWidget` calls
+  `SwtUi.assumeBrowserEngineAvailable()` first** (`org.sterl.llmpeon.test/src/org/sterl/llmpeon/test/SwtUi.java`):
+  a machine without an SWT browser engine — the GitHub Runner has no WebKitGTK — answers
+  `new Browser(...)` with `No more handles … no underlying browser available`, and without that call the
+  test stands there in ERROR instead of a named skip; locally the call skips nothing (reason:
+  `docs/open-points.md`, 2026-12-30 „Was testen wir eigentlich mit dem Browser?").
 - **Persistent agents are invisible to `getAgent(name)` (hit 2026-10-24, Story 3):** `AgentService.get(name)`
   reads only the `agents` map of *loaded custom* agents (`AgentService.java:227-230`), never `persistentAgents`
   — the built-ins (Scaffold, PO, Dev/Plan/Review) come back `Optional.empty()`, which reads like "not wired"
@@ -215,10 +247,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - On macOS, sum Surefire reports with Perl rather than GNU-only `awk match(..., array)`:
   `perl -ne 'if (/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/) {$t+=$1;$f+=$2;$e+=$3;$s+=$4} END {print "Tests=$t Failures=$f Errors=$e Skipped=$s\n"}' target/surefire-reports/*.txt`
-- Skip numbers come from the attribute VALUE, never from a match count: `grep -c 'ignored'` also
-  matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). Maven and PDE legitimately differ:
-  the same plugin suite reports `Skipped: 1` under Maven (headless CSS assumption) and `ignored="0"`
-  in a PDE run — that is not a discrepancy, quote the harness you measured.
+- Skip numbers come from the per-testcase nodes, never from matching the word `ignored`:
+  `grep -c 'ignored'` also matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). The header
+  attribute itself is no proof either — a PDE run with 19 JUnit `Assume` skips kept `ignored="0"`
+  (measured 2026-12-30), so count the `<skipped>` nodes of the testcases; `tests`, `started` and
+  `failures` in that header DO reflect the run. Maven answers with its own `Skipped: N` (e.g. the
+  headless CSS case), so always quote the harness you measured.
 
 ## Docs-linter gate (lintDocsAndTests, hit 2026-12-05)
 

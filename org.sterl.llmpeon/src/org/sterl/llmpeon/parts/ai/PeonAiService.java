@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -94,6 +95,18 @@ public class PeonAiService {
     /** ADR-0068: built-in Codegraph connection — own MCP group, failure-isolated from the user MCP group. */
     private CodegraphConnectionService codegraph;
 
+    /**
+     * The window's carrier of window-scoped objects, or null = single-view. Decides ownership of
+     * {@link #codegraph}: with a carrier the connection belongs to the window (this service only
+     * attaches/detaches its registries), without one this service owns and closes it.
+     * R-SC-1, org.sterl.llmpeon/docs/tabs/shared-connections.md
+     */
+    @Nullable
+    private final ChatWindowServices windowServices;
+
+    /** The registries THIS service handed to {@link #codegraph} — exactly what detach must release. */
+    private final List<ToolService> codegraphRegistries;
+
     private ReloadConfigTool reloadConfigTool;
 
     private final PlanFileView planFileView = new PlanFileView();
@@ -162,13 +175,38 @@ public class PeonAiService {
             AskUserTool.QuestionPresenter questionPresenter,
             @Nullable UserContext sharedUserContext,
             @Nullable Path historyStateDir) {
+        this(sendTrigger, openInEditorCallback, mcpStateChange, onAgentReload, configuredModel,
+                questionPresenter, sharedUserContext, historyStateDir, null);
+    }
 
+    /**
+     * The canonical constructor. Beyond the tab seam above, the window may hand in its carrier of
+     * window-scoped objects — the ONE guideline store (services given the same instance share it by
+     * identity, so what one tab forgets is gone in every other tab and no tab can write a stale copy
+     * back, ADR-0087, org.sterl.llmpeon/docs/agent-memory-dialog.md R-AMD-3) and the ONE codegraph
+     * connection (R-SC-1, org.sterl.llmpeon/docs/tabs/shared-connections.md).
+     *
+     * @param windowServices null = this service builds its own store and its own connection
+     *                       (single-view behaviour)
+     */
+    public PeonAiService(Runnable sendTrigger,
+            Consumer<IFile> openInEditorCallback,
+            Consumer<Boolean> mcpStateChange,
+            Runnable onAgentReload,
+            ConfiguredChatModel configuredModel,
+            AskUserTool.QuestionPresenter questionPresenter,
+            @Nullable UserContext sharedUserContext,
+            @Nullable Path historyStateDir,
+            @Nullable ChatWindowServices windowServices) {
+
+        this.windowServices     = windowServices;
         this.userContext        = sharedUserContext != null ? sharedUserContext : new UserContext();
         var config              = configuredModel.getConfig();
         this.configuredModel    = configuredModel;
         skillService            = newSkillService(agentsSkillsDir);
         commandService          = new CommandService();
-        sharedTools             = new SharedToolsComponent(skillService, commandService);
+        sharedTools             = new SharedToolsComponent(skillService, commandService,
+                windowServices == null ? null : windowServices.memoryTool());
         sharedToolService       = sharedTools.toolService();
         // R3 (shell-tool.md): default shell working dir = active project's disk path, evaluated at
         // call time — project switch (or unpinned selection change) takes effect without any refresh.
@@ -229,8 +267,16 @@ public class PeonAiService {
         mcpConnectionService = new McpConnectionService(List.of(sharedToolService, poAgent.getToolService()), mcpStateChange);
 
         // ADR-0068: Codegraph built-in — same agent-facing registries, own group + probe.
-        codegraph = new CodegraphConnectionService(this::getProject,
-                List.of(sharedToolService, poAgent.getToolService()), new DefaultCodegraphProbe());
+        codegraphRegistries = List.of(sharedToolService, poAgent.getToolService());
+        if (windowServices != null) {
+            // R-SC-1 (org.sterl.llmpeon/docs/tabs/shared-connections.md): the window owns the ONE
+            // connection. A tab attaches its own registries and lets go of them again (detach) —
+            // it never closes what it does not own (ADR-0069).
+            codegraph = windowServices.codegraph();
+            codegraphRegistries.forEach(codegraph::attach);
+        } else {
+            codegraph = createCodegraphConnectionService(this::getProject, codegraphRegistries);
+        }
         // Context assembly (turn context, static bake, plan/handoff state) — pure component,
         // wired with values + lazy suppliers only (no service dependency). The codegraph item
         // (R-CG-7 / R-CG-12) reads the live state + instructions and is the single codegraph line.
@@ -370,7 +416,17 @@ public class PeonAiService {
             throw new RuntimeException("Failed to load project skills from " + projectPath, e);
         }
         var changed = this.userContext.setCurrentProject(project);
-        if (changed) codegraph.projectChanged();
+        // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): who may tell the connection about a
+        // project change depends on who owns the connection.
+        // Own connection (single-view): the notification is this service's own effect and stays
+        // ungated — a repeat is cheap, schedule() coalesces and apply() churn-compares the workDir
+        // (R-CG-4), so an unchanged connection is never reconnected.
+        // Window connection (chat tabs): every tab's service holds the SAME connection, so the shared
+        // context's once-per-window flag is the honest edge — notified per service it would fire once
+        // per open tab for one project change. UC-TABS-11: exactly once per window.
+        if (windowServices == null || changed) {
+            codegraph.projectChanged();
+        }
         // R-PT-5 (org.sterl.llmpeon/docs/plan-tool.md): unconditional like the clearPlan() above —
         // a selection inside the SAME project has to re-arm the reference too.
         preloadPlanIfNeeded();
@@ -475,7 +531,13 @@ public class PeonAiService {
 
     public void disconnectMcp() {
         mcpConnectionService.disconnect();
-        codegraph.disconnect();
+        if (windowServices != null) {
+            // R-SC-1: a closing tab lets go of the window's connection — detach of its OWN registries,
+            // never disconnect(). Only the window owner closes, last (ADR-0069, ChatWindowServices.close).
+            codegraphRegistries.forEach(codegraph::detach);
+        } else {
+            codegraph.disconnect();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -486,14 +548,37 @@ public class PeonAiService {
         return userContext.getCurrentProject();
     }
 
-    /** ADR-0068: the built-in Codegraph connection service (icon state, context line, instructions). */
+    /**
+     * ADR-0068: the Codegraph connection service (icon state, context line, instructions). With a
+     * window carrier this is the WINDOW's one connection (R-SC-1), so every tab's header and status
+     * line report the same state; without one it is this service's own.
+     */
     public CodegraphConnectionService getCodegraphConnectionService() {
         return codegraph;
     }
 
-    /** Header-icon state listener — the view wraps the callback in the UI thread (D9/I5). */
-    public void setCodegraphStateListener(Consumer<CodegraphConnectionService.State> listener) {
-        codegraph.setOnStateChange(listener);
+    /**
+     * Header-icon state listener — the view wraps the callback in the UI thread (D9/I5). Returns the
+     * unsubscribe token: several tabs listen to one window connection at the same time, so a panel
+     * has to drop exactly its own listener when it goes away.
+     */
+    public Runnable setCodegraphStateListener(Consumer<CodegraphConnectionService.State> listener) {
+        return codegraph.addStateListener(listener);
+    }
+
+    /**
+     * Build seam of the Codegraph connection, used ONLY without a window carrier (single-view):
+     * production then always gets the real service with the real probe. A test subclasses
+     * {@link PeonAiService} and overrides this to observe the per-service project notification —
+     * R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md) makes that notification a per-tab effect,
+     * which is unobservable through the public API alone: the built instance is private and a
+     * workspace without a codegraph install only ever reaches OFF. Called from the constructor, so an
+     * override must not read subclass state (not yet initialized). With a window carrier the seam is
+     * NOT called at all — the window owns the connection (R-SC-1).
+     */
+    protected CodegraphConnectionService createCodegraphConnectionService(Supplier<IProject> projectRef,
+            List<ToolService> registries) {
+        return new CodegraphConnectionService(projectRef, registries, new DefaultCodegraphProbe());
     }
 
     /** R3: disk path of the active project (pin-aware) at call time; null = no project selected. */

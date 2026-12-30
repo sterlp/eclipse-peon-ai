@@ -2,6 +2,7 @@ package org.sterl.llmpeon.parts.ai;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -30,6 +31,12 @@ import org.sterl.llmpeon.tool.ToolService;
  * creates it, calls {@code connect()} exactly once and is its only closer (owner closes last,
  * after detaching every registry). The registries merely ADOPT the service
  * ({@code adoptMcpGroup}), so exactly one {@code serve --mcp} process exists per workDir.
+ *
+ * <p>R-SC-1 (org.sterl.llmpeon/docs/tabs/shared-connections.md): a chat window holds exactly ONE of
+ * these, owned by the view host through {@link ChatWindowServices}. Chat tabs no longer build a
+ * connection each — they {@link #attach(ToolService)} their registries and {@link #detach(ToolService)}
+ * them on close, which is what keeps the "one live server per workDir" invariant (core R-CG-4) intact
+ * for a window with N tabs.</p>
  */
 public class CodegraphConnectionService {
 
@@ -58,7 +65,13 @@ public class CodegraphConnectionService {
     }
 
     private final Supplier<IProject> projectRef;
-    private final List<ToolService> registries;
+    /**
+     * The agent-facing registries that ADOPT this window's codegraph group. A chat tab attaches its
+     * two registries when it opens and detaches them when it closes, so the list changes on the UI
+     * thread while {@link #apply()} iterates it on the apply-job thread — copy-on-write IS the
+     * synchronisation (snapshot iteration, no lock, no torn read).
+     */
+    private final CopyOnWriteArrayList<ToolService> registries;
     private volatile CodegraphProbe probe;
 
     private volatile State state = new State(Kind.OFF, null, "no active project");
@@ -72,17 +85,42 @@ public class CodegraphConnectionService {
         return Status.OK_STATUS;
     });
 
-    private Consumer<State> onStateChange = s -> {};
+    /** Every tab's header listens on the ONE window state — added/removed on the UI thread. */
+    private final CopyOnWriteArrayList<Consumer<State>> stateListeners = new CopyOnWriteArrayList<>();
 
     public CodegraphConnectionService(Supplier<IProject> projectRef, List<ToolService> registries, CodegraphProbe probe) {
         this.projectRef = projectRef;
-        this.registries = List.copyOf(registries);
+        this.registries = new CopyOnWriteArrayList<>(registries);
         this.probe = probe;
     }
 
     /** Schedules the (coalescing) apply — schedule() is idempotent; a running job re-compares afterwards. */
     public void projectChanged() {
         applyJob.schedule();
+    }
+
+    /**
+     * Attaches one agent-facing registry (a tab's shared registry or its Jon registry). Idempotent.
+     * If the window is already connected, the newcomer adopts the LIVE group immediately — a tab
+     * that opens after the connect must not wait for the next project change to see the tool
+     * (R-SC-1, org.sterl.llmpeon/docs/tabs/shared-connections.md). Otherwise the next
+     * {@link #apply()} adopts it like every other registry.
+     */
+    public void attach(ToolService registry) {
+        if (registry == null || !registries.addIfAbsent(registry)) return;
+        var live = liveService;
+        if (state.kind() == Kind.CONNECTED && live != null) registry.adoptMcpGroup(GROUP, live);
+    }
+
+    /**
+     * Detaches one registry — what a closing tab does. It gives up its SHARE only: the group leaves
+     * that registry, the connection keeps running for the tabs that remain. Closing is the owner's
+     * job ({@link #disconnect()}, ADR-0069), so this never touches the live service. Repeat calls do
+     * nothing: a tab that is torn down twice must not release the group twice.
+     */
+    public void detach(ToolService registry) {
+        if (registry == null || !registries.remove(registry)) return;
+        registry.disconnectMcp(GROUP);
     }
 
     /**
@@ -161,12 +199,20 @@ public class CodegraphConnectionService {
 
     private void setState(State newState) {
         this.state = newState;
-        onStateChange.accept(newState);
+        for (var listener : stateListeners) listener.accept(newState);
     }
 
-    /** State callback (default No-Op) — invoked on the apply-job thread; the view wraps it in the UI thread. */
-    public void setOnStateChange(Consumer<State> callback) {
-        this.onStateChange = callback == null ? s -> {} : callback;
+    /**
+     * Adds one state listener — every open tab has its own, all read the same window state.
+     * Invoked on the apply-job thread; the view wraps it in the UI thread (D9/I5).
+     *
+     * @return the unregister token; a tab MUST run it when it closes, or its header keeps being
+     *         called through a disposed widget tree
+     */
+    public Runnable addStateListener(Consumer<State> listener) {
+        if (listener == null) return () -> {};
+        stateListeners.add(listener);
+        return () -> stateListeners.remove(listener);
     }
 
     /**

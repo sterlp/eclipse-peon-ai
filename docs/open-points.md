@@ -3,6 +3,149 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-30 (nachmittags) — Pauls Smoke bestanden, aber PR-CI rot: kein WebKit auf dem Runner (Jon)
+
+Pauls zweiter Smoke auf `fix/chat-tabs-agent-memory-restore` ist bestanden — bis auf den
+Projektpunkt oben. Der PR-Lauf gegen main (PR #200, Job `build`) ist trotzdem rot, und zwar aus
+einem Grund, der kein Produktdefekt unseres Slices ist:
+
+- 🔒 B ist gebaut (Paul 2026-12-30, Commit `1057ddf0`): `SwtUi.assumeBrowserEngineAvailable()` prüft
+  genau einmal pro JVM per `new Browser(...)` und lässt die Tests überspringen, die ein echtes
+  Chat-Panel bauen, wenn die Engine fehlt; lokal laufen alle weiter. Der Skip-Pfad ist mit simulierter
+  Engine-Meldung bewiesen (19 Überspringungen, exakt die Panel-Tests), der Beweis auf dem Runner bringt
+  der PR-Lauf. Damit ist 2.21.1 nicht mehr blockiert. Was bleibt, ist die Frage hinter A:
+
+## 2026-12-30 (spät) — Was testen wir eigentlich mit dem Browser? (Pauls Einwand, Jon)
+
+- 🔒 A („WebKitGTK in den Runner") ist nicht gebaut und nach Pauls Einwand auch nicht empfohlen.
+  Was diese Tests mit dem Browser tun: nichts. Sie behaupten Tab-, Pin-, MCP-Melde- und
+  Modelllisten-Verhalten; der Browser entsteht nur, weil `ChatSessionPanel` im Konstruktor das
+  Chat-Widget baut und dieses zwingend einen Browser erzeugt. Kein Test liest Browser-Zustand, und der
+  MCP-Problem-Test ersetzt das Chat-Widget durch eine aufzeichnende Subklasse, die trotzdem einen
+  Browser erzeugt. WEIL A damit nur die Umgebung bereitstellt, damit ein Nebeneffekt konstruierbar
+  ist, statt Verhalten zu beweisen, lohnt der Preis nicht (Runner-Paket, Build-Zeit, GTK-Version als
+  Testabhängigkeit).
+- ⏳ Jons Rat für die Folgezyklen, beide noch nicht gebaut, Reihenfolge gehört Paul:
+  1. Seam statt Umgebung: das Chat-Widget hinter die Schnittstelle, die `ChatSessionPanel` wirklich
+     nutzt (elf Methoden: appendMessage, showDiff, clear, hideLiveStatus, onStreamingChunk,
+     updateLiveResponse, updateLiveResponseInUIThread, scrollToBottom, setScrollLocked,
+     setShowRealtimeAiResponse, LayoutData). Tests bauen dann einen Fake — kein Browser, kein Skip,
+     keine Runner-Abhängigkeit.
+  2. Die fachliche Lücke im Schatten von A: was tut das Produkt, wenn gar keine Browser-Engine da
+     ist? Heute scheitert die Erzeugung der Chat-View mit `No more handles`. Eine Regel „fehlende
+     Engine → lesbare Meldung anstelle einer kaputten View" hilft Linux-Nutzern tatsächlich; WebKit
+     in unserem Runner hilft ihnen nicht.
+- ❓ [pipeline.md](pipeline.md) R-PI5/R-PI6: Der UI-Harness läuft weiter in CI, aber die
+  browser-backed Tests überspringen dort jetzt mit benanntem Grund. Vorschlag: R-PI5 bleibt, plus ein
+  Satz, dass für diese Widgets bewusst kein GTK-Beweis behauptet wird — sonst liest der nächste Agent
+  „GUI ist in CI bewiesen" und traut dem Skip nicht.
+
+## 2026-12-30 — Pauls zweiter Smoke auf dem Tab-Branch: drei Punkte aufgenommen, nicht gebaut (Jon)
+
+Paul entscheidet: aufnehmen, in diesem Zyklus nicht mehr bauen. Der erste Punkt ist kein Defekt im Code,
+sondern eine offene SOLL-Frage und steht deshalb im Feature-Doc
+([chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open „Does a tab own its project?").
+
+- 🐞 **Projektwahl und Pin wirken pro Fenster, nicht pro Tab.** Symptom: nach dem Tab-Wechsel zeigt die
+  Statuszeile das Projekt des anderen Tabs, und ein in Tab 1 gepinptes Projekt lässt sich in Tab 2 nicht
+  mehr wechseln. Gemessene Ursache, keine Vermutung: `UserContext` hält genau ein `currentProject` und
+  genau ein `projectPinned` (`UserContext.java:23-24`), und der Host gibt allen Tabs dasselbe Objekt
+  (`ChatWindowServices.context()`); `ChatSessionPanel.updateSelectedProject():368` überspringt das Setzen,
+  solange die geteilte Flag „gepinnt" meldet, und beim reinen Tab-Wechsel läuft gar kein Neubinden. Das
+  ist R-TABS-2 („Project, selection and open editor belong to the window") — gebaut wie beschlossen.
+  „Fixen" hieße hier: das SOLL ändern, nicht die Zeile.
+- 🐞 **Graue Label im Header: die Agenten im Jon-Mode und das Codegraph-Icon**, Scroll-Lock und die
+  Tool-Buttons sind unauffällig. Paul meldet „immer noch" — dieselbe Fläche war also schon einmal gemeldet
+  und mit der Theme-Robustheit in
+  [agenten-status-im-header.md](../org.sterl.llmpeon/docs/agenten-status-im-header.md) und der Theme-
+  Paar-Regel ([icons.md](../org.sterl.llmpeon/docs/icons.md)) für erledigt genommen. Ein Wiederfall heißt:
+  die Regel greift nicht überall — zu klären ist, ob eine Fläche fehlt oder ob die Regel nur als Einzelfix
+  und nicht als Regel steht. Gleiche Klasse: ein Icon oder Text, das nur eine helle Variante oder eine
+  eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
+  verboten (Skill `peon-swt-measure-probe`).
+- 🐞 **Token-Kopf: der Text selbst steht auf grauem Grund** (Paul 30.12., korrigiert Jons Lesart — es ist
+  NICHT der 5-px-Rand um den Kopf). Die bisherige Messung (`peon-plan/token-header-background.md`) hatte
+  Kopf, Widget und Label als dieselbe Fläche ergeben und damit den Rand als einzige Abweichung; sie hat
+  also nicht das Label selbst erwischt. Neuer Messpunkt: Hintergrund des Label-Controls gegen den des
+  Kopfes, hell und dunkel.
+
+## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
+
+Fachliche Punkte des Features stehen in seinem Doc
+([chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) Open: MCP-Verdopplung, leerer Tab und
+Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
+`peon-plan/chat-tabs-smoke-defects.md`. Hier nur, was das Feature-Doc nicht trägt:
+
+- ⏳ **main bleibt compile-rot, bis der Tab-Zyklus landet** (Fund 29.12., belegt in
+  `AIChatView.openAgentMemoryDialog()` auf `a561e06c`: liest `parent` und `aiService`, beide Felder
+  existieren auf main nicht). Paul entscheidet 29.12.: **fix forward** auf
+  `fix/chat-tabs-agent-memory-restore`, kein Revert des Merges — die Reparatur ist dort schon
+  enthalten. main ist nicht getaggt (`2.21.0` sitzt auf `8b307b1f` = ohne Tabs), Nutzer sind nicht
+  betroffen. Andere Lesart wäre ein Revert auf main und ein Neuaufbau von einem Wip-Branch aus.
+- ⏳ **R-TABS-4 zurück auf 🚧** (Jon 29.12.): View-Teardown wirft `Widget is disposed` beim
+  Fenster-Schließen (`ChatTabbedPane.dispose():244`). Die Regel war ✅, das Verhalten ist es nicht —
+  Status folgt dem Verhalten, nicht dem Commit.
+- 🔒 **N Codegraph-Verbindungen pro Fenster — entschieden und gebaut** (Paul 29.12.: „eine
+  Codegraph-Verbindung pro Fenster und Verzeichnis"): Besitzer ist das Fenster
+  ([shared-connections.md](../org.sterl.llmpeon/docs/tabs/shared-connections.md) R-SC-1, gebaut
+  30.12.). Der geteilte MCP-Satz bleibt das geparkte Stück (R-SC-2 = core R-LANE-4).
+- ⏳ **Statuszeile zeichnet jetzt bei jeder Auswahl neu** (Jon 29.12., Folge von R-TABS-11):
+  `ChatSessionPanel` kann nicht wissen, ob sich für *dieses* Panel etwas geändert hat, weil die Werte
+  im geteilten Kontext liegen. Label-Texte setzen ist billig; observed werden muss es in Pauls Smoke
+  (Tippen/Auswahl darf nicht flackern oder spürbar langsamer werden).
+- ⏳ **Der Teardown-Guard ist gegen ein stilles `catch` nicht messbar** (Jon 30.12., Nacharbeit N1 nach
+  dem Review): `ChatTabbedPane.dispose()` schützt über `isDisposed()`, die Regel verwirft `try/catch`
+  ausdrücklich. Der befürchtete Defekt ist nicht herstellbar — eine Exception aus einem
+  `DisposeListener` läuft in den Display-Handler des WindowBuilders und berührt unseren Frame nie, ein
+  `catch` an der Stelle firet also gar nicht (gemessen: alle Tests bleiben grün). Der neue Test hält
+  deshalb die Sichtbarkeit im Error-Log (rot bei absorbierendem Display-Handler, rot wenn lebende Items
+  gar nicht mehr angefasst werden), nicht die Abwesenheit eines `catch`; die Regel selbst hält die
+  Codestelle. owner: Jon.
+- ⏳ **Drei MCP-Meldungstexte baut `McpConnectionServiceTest:1787-1800` weiter selbst** (Jon 30.12.):
+  seit N1 liegt die Form zentral in `McpConnectionService.problemMessage(...)` und die Fenster-Meldung
+  testet dagegen; diese drei Helfer bleiben eine zweite Quelle derselben Wortung — gleiche Drift-Klasse,
+  in diesem Zyklus bewusst nicht angefasst. Wer die Datei als Nächstes anfasst, zieht sie nach.
+  owner: Jon.
+- ❓ **Statuszeile schreibt `Text lines :1-1`** (gemessen 30.12., nicht angefasst):
+  `UserContext.getSelectedFile():80-82` hängt den Doppelpunkt an das Literal `"Text lines "`, in der
+  Statuszeile steht deshalb `Text lines :1-1`. Reiner Wortlaut, kein Verhalten; der Test von N1 hält die
+  gemessene Wahrheit, ein Fix wäre eine Zeile im Produzenten. owner: Paul.
+- 🔒 **Titelformat `#<n> <label>`** (Paul 29.12.: „wenn rename sauber geht passt es für mich so wie es
+  ist") — Bedingung als UC-TABS-13 in [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md):
+  Dialog mit dem Label vorbefüllt, führende `#<n>` dieser Lane wird vor dem Speichern entfernt.
+  Gebaut in Ink 3, Rename entfernt nur das **eigene** Präfix (`#22 lane` bleibt erhalten).
+- 🔒 **MCP: Meldung entkoppeln, geteilten Stack später** (Paul 29.12., Option A; Details und
+  Workaround-Kennzeichnung in seinem Doc R-TABS-12). R-LANE-4 bleibt ❌.
+
+## 2026-12-29 — Nach dem Merge von PR #195 (Chat-Tabs) (Jon)
+
+Fachliche offene Punkte des Features selbst stehen in seinem Doc:
+[chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) (Keys, geteilte MCP-Verbindungen, Mikrofon,
+TurnClaim gegen R-ST1). Hier nur, was kein eigenes Doc hat:
+
+- ⏳ **R-AMD-1 und R-AMD-2 auf ✅ gezogen** (Jon 29.12.): der Tag `2.21.0` sitzt auf `8b307b1f`, beide
+  Regeln sind gebaut, ihre BDD-Tests grün (UC-AMD-1, UC-AMD-2) — der Tag gilt als Pauls Abnahme.
+  Andere Lesart: zurück auf 🚧 bis er die Textknopf-Version in seiner laufenden Workbench gesehen hat.
+- ⏳ **CHANGELOG-Abschnitt `2.21.1` ist eine Setzung von Jon** (29.12.): die Überschriften folgen den
+  p2-Tags, die Nummer ist Pauls Hand. Inhalt: Multi chat tabs (Added) + geteilter Agent-Memory-Store
+  (Fixed).
+- ❓ **Geteiltes Werkzeug, geteiltes Stadium** (Fund aus Inkrement 2, ADR-0087): der Agent-Memory-Store
+  ist jetzt einmal pro Fenster und hängt in jedem Tab-`ToolService`. `AbstractTool` hält `monitor` und
+  `request` pro Instanz (`core/.../tool/tools/AbstractTool.java:14,61-64`), also kann die
+  „Stored: …"-Zeile eines Tabs im Turn eines anderen landen, wenn zwei Tabs gleichzeitig Tool-Runden
+  fahren. Dieselbe Klasse von Problem ist für die disk-Tools schon notiert (Night-Cycle 4, 2026-10-15).
+  Richtiger Ort: O-MEM-1 (Core-`MemoryStore`) plus Request-/Monitor-Reichweite im Werkzeug — nicht im
+  Tab-Zyklus zu entscheiden.
+- ⏳ **Ein Log-Fänger für Tests wird wieder auftauchen müssen** (29.12.): der in diesem Zyklus gebaute
+  `PlatformLogWatch` wurde mit der Registry-Route wieder entfernt, die ihn brauchte (ADR-0087). Wenn
+  `McpConnectionServiceTest` auf eine gemeinsame Seam umzieht (Severity UND Meldungsfamilie), führt sie
+  jemand Neues ein — dann mit Emittierer-Vorspann, damit ein Störer einen Namen hat.
+- ❓ **Fremd-PR ohne unsere Doc- und Testform** (Wiederfall von PR #186, jetzt zum zweiten Mal):
+  PR #195 kam mit eigenem Doc-Präfix `_sh-`, mit `<!-- sh: -->`-Markern im Code, mit ✅ in der
+  index-Zeile und mit Testzahlen im Doc. Von Jon in diesem Zyklus aufgeräumt. Offene Regel für uns:
+  gehört in `AGENTS.md` (oder die PR-Vorlage), dass ein beigesteuerter PR Docs nur **vorschlägt**
+  (🚧) und keine Marker, Zahlen oder Provenienz im Code hinterlässt?
+
 ## 2026-12-29 — Agent Memory: Funde aus Pauls Smoke-Test (Jon)
 
 - ⏳ **Forget schreibt keine Chat-Zeile** (Jon 29.12., Regel R-AMD-1): der Dialog erhält beim Öffnen
@@ -10,13 +153,11 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   Monitor des Tool-Rounds, der ihn zuletzt gesetzt hat — ein Dialog hat keinen Round und würde die
   Zeile in einen fremden oder längst beendeten Turn schreiben. Anders entschieden hieße: ein eigener
   View-seitiger Emit-Pfad mit eigener Regel.
-- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): die Assertion pumpt maximal
-  500 `readAndDispatch()`-Pässe; gemessen im seriellen Vollauf braucht cocoa ~1.900 Pässe, bis der
-  `asyncExec` aus `AgentMemoryDialog.focusTableInitially` bedient wird (`pumped=1896`,
-  `asyncProbeRan=1`, `activeShell=Shell` — ein früher gemeldeter „key window"-Blocker stammte aus
-  zwei parallelen PDE-Läufen). `display.getFocusControl()` bleibt damit ein unzuverlässiger Zeuge,
-  Fokus beim Öffnen gilt nach Pauls Smoke-Test: Assertion raus, `asyncExec` bleibt
-  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md)).
+- ⏳ **Fokus-Assertion entfällt, Produktionspfad bleibt** (Jon 29.12.): SWT-Fokus ist im PDE-Harness
+  nicht beweisbar — im seriellen Vollauf braucht cocoa deutlich mehr `readAndDispatch()`-Pässe, als der
+  bisherige Pump-Rahmen zulässt, und `display.getFocusControl()` ist kein Zeuge. Fokus beim Öffnen gilt
+  nach Pauls Smoke-Test: Assertion raus, `asyncExec` in `AgentMemoryDialog.focusTableInitially` bleibt
+  ([ADR-0080](adr/0080-chat-model-select-vs-settings-modal.md); Pump-Grenze im Skill `peon-swt-measure-probe`).
 - ⏳ **Nutzerdoku-Obergrenze 200 plus Überlauf-Satz** (Jon 29.12.): `homepage/src/peon-memory.md`
   nannte 500, die Ablage grenzt bei 200 (`WorkspaceMemoryTool.MAX_ENTRIES`); der Satz „when full, the
   oldest guideline is automatically removed" bleibt stehen, weil er das gebaute Verhalten beschreibt —

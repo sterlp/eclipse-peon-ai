@@ -40,6 +40,7 @@ import org.sterl.llmpeon.context.SimpleContextItem;
 import org.sterl.llmpeon.exception.ExceptionUtil;
 import org.sterl.llmpeon.memory.AgentErrorMemory;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
@@ -115,6 +116,8 @@ public class ChatSessionPanel implements EclipseAiMonitor {
     private volatile LlmConfig lastAppliedConfig = null;
 
     private ChatMarkdownWidget chatHistory;
+    /** Unsubscribe of THIS panel's codegraph header listener — one window connection, several tabs. */
+    private Runnable codegraphStateToken;
     private Composite inputBlock;
     private UserInputWidget chatInput;
     private UserQuestionResponseWidget questionWidget;
@@ -123,9 +126,17 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         EclipseUtil.runInUiThread(parent, this::applyConfig);
     };
 
+    /**
+     * @param windowServices the window's carrier of window-scoped objects — its one guideline store
+     *        (ADR-0087), its one codegraph connection (R-SC-1,
+     *        org.sterl.llmpeon/docs/tabs/shared-connections.md) and its server-failure gate
+     *        (R-TABS-12). Null = this panel's service builds both for itself and every problem
+     *        message reaches this chat (single-view behaviour).
+     */
     public ChatSessionPanel(Composite parent,
             @Nullable UserContext sharedUserContext,
-            @Nullable Path historyStateDir) {
+            @Nullable Path historyStateDir,
+            @Nullable ChatWindowServices windowServices) {
         this.parent = parent;
         aiService = new PeonAiService(
             this::doSendMessage,
@@ -140,10 +151,13 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             LlmPreferenceInitializer.buildWithDefaults().build(),
             this::showQuestion,
             sharedUserContext,
-            historyStateDir);
+            historyStateDir,
+            windowServices);
         // R-MCP6: installed before any config is applied, so no connect or login failure can
-        // happen unobserved.
-        aiService.setMcpProblemHandler(this::onMcpProblem);
+        // happen unobserved. R-TABS-12: within a window the window decides how often one broken
+        // server reaches the user — once, not once per tab; without a carrier every message arrives.
+        aiService.setMcpProblemHandler(windowServices == null ? this::onMcpProblem
+                : message -> windowServices.mcpProblems().report(message, this::onMcpProblem));
         shellApproval = new ShellApprovalService(
             aiService.getSharedToolService(), this::showQuestion, aiService::getActiveAgent);
         buildUi();
@@ -183,7 +197,9 @@ public class ChatSessionPanel implements EclipseAiMonitor {
                 enabled -> chatHistory.setScrollLocked(enabled));
         headerBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         // R-CG-8: the service fires from its Job thread — hop to the UI thread, then render.
-        aiService.setCodegraphStateListener(state -> EclipseUtil.runInUiThread(parent,
+        // One window connection serves every tab's header (R-SC-1), so this panel keeps its own
+        // unsubscribe token and releases exactly its own listener — never the others'.
+        codegraphStateToken = aiService.setCodegraphStateListener(state -> EclipseUtil.runInUiThread(parent,
                 () -> headerBar.setCodegraphState(state)));
         headerBar.setCodegraphState(aiService.getCodegraphConnectionService().state());
 
@@ -264,6 +280,9 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         if (questionWidget != null) questionWidget.cancelSilently();
         InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID).removePreferenceChangeListener(prefListener);
         aiService.setMcpProblemHandler(null);
+        if (codegraphStateToken != null) codegraphStateToken.run();
+        // R-SC-1: with a window connection this releases only this tab's registries and listener;
+        // the connection itself stays open for the tabs that remain.
         aiService.disconnectMcp();
         voiceService.close();
     }
@@ -295,12 +314,14 @@ public class ChatSessionPanel implements EclipseAiMonitor {
 
     private void applyTextSelection(ITextSelection ts) {
         var uc = aiService.getUserContext();
-        boolean changed = false;
         if (parent == null || parent.isDisposed()) return;
         // R-SEL-2: open file = known resource (UI-thread path of EclipseUtil.getOpenFile)
-        changed |= uc.setSelectedResource(EclipseUtil.getOpenFile().orElse(null));
-        changed |= uc.setTextSelection(ts); 
-        if (changed) EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
+        uc.setSelectedResource(EclipseUtil.getOpenFile().orElse(null));
+        uc.setTextSelection(ts);
+        // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): every tab receives the same selection
+        // event, so the shared context reports a change for the first panel only. The repaint of
+        // this panel's own status line is this panel's effect — it never waits for that flag.
+        EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
     }
 
     public void handleSelectionObject(Object o) {
@@ -315,8 +336,11 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // would resolve a source IType to its .java file and kill the type. Resource and
         // project stay untouched on a type event.
         if (selectionElement instanceof IType || selectionElement instanceof IClassFile) {
-            if (aiService.getUserContext().setJavaType((IJavaElement) selectionElement))
-                EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
+            aiService.getUserContext().setJavaType((IJavaElement) selectionElement);
+            // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the type name is part of THIS panel's
+            // status line (UserContext.getSelectedFile() reads it) — the shared context's flag fired
+            // for the first panel of the window only, so it cannot decide here either.
+            EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
             return;
         }
         var selection = EclipseUtil.resolveResource(selectionElement).orElse(null);
@@ -325,9 +349,10 @@ public class ChatSessionPanel implements EclipseAiMonitor {
                 && aiService.getConfig().isDebugMode()) {
             LOG.info("Unknown resource type selected " + selectionElement.getClass());
         }
-        if (aiService.getUserContext().setSelectedResource(selection)) {
-            EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
-        }
+        // R-TABS-11: same rule as the type branch above — the selected resource shows in this
+        // panel's status line, so its repaint never waits for the flag of the shared context.
+        aiService.getUserContext().setSelectedResource(selection);
+        EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
         EclipseUtil.resolveProject(selection).ifPresent(this::updateSelectedProject);
     }
 
@@ -341,8 +366,11 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // the guard is not dead: EclipseUtil.firstOpenOrSelectedProject() hands out null on a
         // workspace without an open project — the selection path can no longer do so
         if (project != null && !aiService.getUserContext().isProjectPinned()) {
-            var changed = aiService.setProject(project);
-            if (changed) refreshStatusLine();
+            aiService.setProject(project);
+            // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): this panel shows its own service —
+            // the shared context already reported the change for the first tab, so waiting for that
+            // flag left this one at `0 skills` although its skills were loaded.
+            refreshStatusLine();
         }
     }
 

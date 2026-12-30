@@ -18,13 +18,23 @@ Trail, ADR-Links). Status: ✅ done · 🚧 design/WIP · ❌ not done · ⏳ ge
 * [Chat Markdown Links](chat-markdown-links.md) - **✅ done.** Klickbare Dateiverweise im Chat öffnen im Eclipse Editor (Workspace-Pfade, relative Doc-Links, Fallback-Suche, externe URLs im Browser).
 * [Agenten-Namen im Chat-Header](agenten-namen-im-chat.md) - **✅ umgesetzt (2026-10-30, ADR-0078/0079).** AI-Header zeigt den sprechenden Agenten (`origin`-Stempel: Jon/Plan/Dev/Review, Custom-Agents, Search/Compact) statt „Peon"; ohne Agenten-Bezug kein Kopf.
 * [Interaction Design](interaction-design.md) - **✅ done.** the chat view layout: history, input block, action bar and status line.
-* [Agent Memory Dialog](agent-memory-dialog.md) - 🚧 Read-only Ansicht gemerged (PR #196), ✅ nach Pauls Smoke-Test; Forget-Knopf (R-AMD-1) und sauberes Dispose ohne Workbench-NPE (R-AMD-2) spezifiziert, nicht gebaut. Read-only agent memory view: an "Agent Memory" button in the chat view's tab row (runtime toolbar, single mechanism) → dialog with table (fixed slot / created at / text), platform-style filter field, sortable columns, sash detail pane, one write action (forget). Architektur: [agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md). User docs: [peon-memory.md](../../homepage/src/peon-memory.md).
+* [Agent Memory Dialog](agent-memory-dialog.md) - ◐ partly done. Ein Knopf in der Tab-Leiste öffnet, was sich das
+  Agent-System gemerkt hat: Tabelle mit Slot, Datum und Text, Filter, Sortierung, Detail darunter.
+  R-AMD-1 und R-AMD-2 sind mit `2.21.0` ausgeliefert; R-AMD-3 (ein gemeinsamer Store pro Fenster statt
+  eine Kopie pro Chat-Tab) ist gebaut und getestet, aber unabgenommen — Pauls Smoke am 29.12. galt dem
+  Tab-Fenster und ist durchgefallen.
+  Architektur: [agent-memory-dialog-architektur.md](agent-memory-dialog-architektur.md).
+  User docs: [peon-memory.md](../../homepage/src/peon-memory.md).
 * [SWT Integrated Input Buttons](swt-integrated-input-buttons.md) - **✅ done.** flat icon buttons beside a `StyledText` that read as one white field on macOS + Windows.
 * [Einheitliche Köpfe (flach, selbst gemalt)](flat-action-buttons.md) - ein Kopf-System für Text und Bild, damit Antwortzeile, Statuszeile und Leisten nicht mehr zwei Zeichensprachen mischen. **🚧 design** (2026-12-19), fünf offene Punkte; Vorarbeit [ADR-0082](../../docs/adr/0082-answer-row-33px-hotfix-before-flat-heads.md).
 * [Ask User Tool](user-question-tool-design.md) - the LLM pausing mid-task to ask a clarifying question inline in the chat. **R-UI1 ✅ (2026-09-06, inc-3):** Frage bleibt beim Widget-Erscheinen vollständig sichtbar — finaler Scroll-to-bottom nach Widget-Completion (ScrollToBottomCommand → chat.html); manuelle Verifikation (kein SWT-Test-Harness). **R-UI2 ✅ (2026-12-15, User-Smoke):** answer buttons submit directly (click = submit), edit icon copies the full answer into the text field (caret at end); radios + "Enter own answer" gone; buttons individually text-sized (width cap = widget width − edit column, resize-adaptive). **R-UI3 ✅ (2026-12-16, User-Smoke):** multi-line answers max. 3 lines (left-aligned) + `…`, answer area scrollable — cap = 40 % upper bound, fit-based when less space (input row always visible; answer area may collapse to 0 on very small windows), resize-adaptive incl. purely vertical shrink.
 
-<!-- sh: multi chat tabs (issue #190) -->
-* [Chat Tabs — mehrere Chat-Sessions](_sh-chat-tabs.md) - **✅ done (2026-12-26, issue #190).** Mehrere Tabs in einem Eclipse-Fenster — jeder Tab eine unabhängige Konversation (`PeonAiService` pro Tab), User-Context (Projekt/Selektion/Datei) geteilt. Lane-Nummern `#n` (kleinste freie ≥ 2; `1` = reservierter Legacy-Root) + Wiederherstellung beim Öffnen/Schließen der View (R-LANE-5, `state/lanes/<n>`, Labels in `lane.properties`) — plugin-seitig, bis der Core-`LaneRegistry` existiert. `ChatTabs`-Registry + OSGi-Lookup ersetzt den statischen Handle `PeonAiService.current` (GR-4; `Bundle-ActivationPolicy: lazy` erforderlich). `TurnClaim`: pro Tab „one turn or one action (clear/compact), never both". Tests: ChatTabsTest (7), LaneStoreTest (7), TurnClaimTest (5).
+## chat-tabs — mehrere Sessions in einem Fenster
+
+Themenordner mit eigener Karte: [tabs/index.md](tabs/index.md) — Feature-Doc, Architektur und das
+geparkte Feature der geteilten Verbindungen. Stand 2026-12-30: auf main seit PR #195, Pauls Smoke am
+29.12. ist mit acht Funden durchgefallen; die Reparatur läuft.
+
 ## header & roster
 
 * [Agenten-Status im Header](agenten-status-im-header.md) - **Roster ✅ gebaut** (MVP-Neubau: Pull/MVC, `getTeam()` mit Jon/Plan/Dev/Review, Blatt-Regel, [ADR-0025](../../docs/adr/0025-po-status-widget-named-agents.md); Namen seit ADR-0079). **✅ done (2026-09-14, story/po-compact-2026-09-13):** Per-Sklave Compact-Button im Header (Plan/Dev/Review, Icon-only) — komprimiert genau diesen Agenten; User-Smoke ✅ 2026-09-30. **Theme-Robustheit ✅ done (2026-10-15):** `resolveTheme` null-safe — `getActiveTheme()` ist Javadoc-nullable → "light"-Fallback; `HeaderRosterStructureTest` pinnt das Theme vor Widget-Bau.

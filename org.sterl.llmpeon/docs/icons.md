@@ -95,5 +95,12 @@ Token, dann ein Leerzeichen, dann der bestehende Text.
 
 ## Umsetzung (SOLL)
 
+- **Theme-Paar für SVG-Icons:** hängt ein Icon in einem Toolbar- oder Header-Streifen, liegt es als
+  `foo.svg` **und** `foo_dark.svg` vor, und der Code wählt nach Theme (Muster
+  `ImageUtil.BRAIN`/`BRAIN_DARK`, gewählt in `AIChatView.ensureChatToolbar`). Ein Icon, das nur
+  `stroke="currentColor"` trägt oder seine Farbe über `@media (prefers-color-scheme: dark)` löst,
+  verlässt sich auf Rendering, das Eclipse für eine Icon-URI nicht liefert — sichtbar ist im Dark
+  Theme ein schwarzes, also unsichtbares Icon. Explizite Farben: hell `#16150f`, dunkel `#aaaaaa`
+  (die Werte des Brain-Icons).
 - UI-Icons (Header/Status-Leiste): eigener Build-Zyklus (UI-Widgets)
   (`AiAgentStatusWidget`/`ActionsBarWidget`-Erweiterung) — NICHT im Symbol-Rollout.
