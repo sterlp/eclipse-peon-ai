@@ -230,7 +230,9 @@ first item, "new" belongs at the end of the strip), with an icon instead of the 
 `icons/add-new-tab.svg` plus its gray `icons/add-new-tab_dark.svg`, because a toolbar icon that only
 carries `currentColor` renders as black on a dark theme. A separate tool
 row above the tabs costs a line of the smallest area in the IDE and puts the action where nobody
-looks for it. Placement and appearance are checked in Paul's smoke test, not by a harness.
+looks for it. Opening a new tab puts the cursor in that tab's input field (Paul 2026-12-30), on the
+toolbar entry as on the context-menu entry — both are the same action, and starting a conversation is
+what the button is for. Placement and appearance are checked in Paul's smoke test, not by a harness.
 
 ### R-TABS-11 — Every tab binds the project, not only the first one to notice 🚧
 

@@ -27,10 +27,23 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
   `ChatSessionPanel` kann nicht wissen, ob sich für *dieses* Panel etwas geändert hat, weil die Werte
   im geteilten Kontext liegen. Label-Texte setzen ist billig; observed werden muss es in Pauls Smoke
   (Tippen/Auswahl darf nicht flackern oder spürbar langsamer werden).
-- ❓ **Neuer Tab setzt keinen Fokus ins Eingabefeld** (Fund aus Ink 4, 30.12.): der neue
-  Toolbar-Eintrag öffnet den Tab, aber der Cursor steht nicht im Input des neuen Tabs. Für
-  „neue Conversation starten" wäre das der erwartete Ablauf, entschieden ist es nirgends. Eine Zeile
-  im Host, Abnahme durch Pauls Smoke. owner: Paul.
+- ⏳ **Der Teardown-Guard ist gegen ein stilles `catch` nicht messbar** (Jon 30.12., Nacharbeit N1 nach
+  dem Review): `ChatTabbedPane.dispose()` schützt über `isDisposed()`, die Regel verwirft `try/catch`
+  ausdrücklich. Der befürchtete Defekt ist nicht herstellbar — eine Exception aus einem
+  `DisposeListener` läuft in den Display-Handler des WindowBuilders und berührt unseren Frame nie, ein
+  `catch` an der Stelle firet also gar nicht (gemessen: alle Tests bleiben grün). Der neue Test hält
+  deshalb die Sichtbarkeit im Error-Log (rot bei absorbierendem Display-Handler, rot wenn lebende Items
+  gar nicht mehr angefasst werden), nicht die Abwesenheit eines `catch`; die Regel selbst hält die
+  Codestelle. owner: Jon.
+- ⏳ **Drei MCP-Meldungstexte baut `McpConnectionServiceTest:1787-1800` weiter selbst** (Jon 30.12.):
+  seit N1 liegt die Form zentral in `McpConnectionService.problemMessage(...)` und die Fenster-Meldung
+  testet dagegen; diese drei Helfer bleiben eine zweite Quelle derselben Wortung — gleiche Drift-Klasse,
+  in diesem Zyklus bewusst nicht angefasst. Wer die Datei als Nächstes anfasst, zieht sie nach.
+  owner: Jon.
+- ❓ **Statuszeile schreibt `Text lines :1-1`** (gemessen 30.12., nicht angefasst):
+  `UserContext.getSelectedFile():80-82` hängt den Doppelpunkt an das Literal `"Text lines "`, in der
+  Statuszeile steht deshalb `Text lines :1-1`. Reiner Wortlaut, kein Verhalten; der Test von N1 hält die
+  gemessene Wahrheit, ein Fix wäre eine Zeile im Produzenten. owner: Paul.
 - ❓ **Fund 1 der Token-Anzeige: ist der 5-px-Rand gemeint?** (gemessen 30.12.,
   `peon-plan/token-header-background.md`): Kopf, Token-Widget und Label haben in beiden Themes
   dieselbe Fläche (hell `#ffffff`, dunkel `#1e1e1e`) — sie kommt aus unserer eigenen CSS-Class

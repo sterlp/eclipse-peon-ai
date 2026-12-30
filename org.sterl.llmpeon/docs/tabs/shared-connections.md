@@ -7,15 +7,16 @@ Technical home: `org.sterl.llmpeon` — `parts/ai/PeonAiService.java` (wiring of
 `parts/tab/` (the host that owns the window-scoped objects). The mechanism behind the MCP half is
 owned by core: [lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4.
 
-Status: ❌ specified. R-SC-1 is picked up in the current repair cycle (Paul 2026-12-29: "eine
-Codegraph-Verbindung pro Fenster und Verzeichnis"), R-SC-2 stays parked until the tab feature is
-accepted or the cost of N processes becomes a topic.
+Status: R-SC-1 ✅ done (repair cycle 2026-12-30), R-SC-2 ❌ parked until the tab feature is accepted or
+the cost of N processes becomes a topic.
 
 ## Goal
 
-A window works on one project, so it needs each external connection exactly once. Today every tab
-builds its own: N codegraph `serve` processes on the same directory, N MCP client sets, and the same
-server failure reported once per tab. The user should not have to care how many tabs are open.
+A window works on one project, so it needs each external connection exactly once. The codegraph half
+holds since the tab repair cycle: one connection per window and directory, tabs only tenant it. The MCP
+half is parked — every tab still builds its own client set, and a failing server is folded to one
+message per window ([chat-tabs.md](chat-tabs.md) R-TABS-12) instead of one per tab. The user should not
+have to care how many tabs are open.
 
 **WEIL** (Paul 2026-12-29): "eine Codegraph-Verbindung pro Fenster und Verzeichnis"; the shared MCP
 set is "fast wichtiger als diese Codegraph-Story" — we bring the tab feature to run first and park
@@ -23,7 +24,7 @@ everything that can be parked without costing twice.
 
 ## Rules
 
-### R-SC-1 — One codegraph connection per window and directory ❌
+### R-SC-1 — One codegraph connection per window and directory ✅
 
 A window holds exactly one codegraph connection for the project directory it currently works on; a
 further tab on that directory opens none, and the state a tab displays is the window's state.
