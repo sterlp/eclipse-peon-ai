@@ -32,7 +32,7 @@ public class TokenHeaderWidget extends Composite {
         layout.marginHeight = 0;
         layout.marginWidth = 0;
         setLayout(layout);
-        setBackgroundMode(SWT.INHERIT_DEFAULT);
+        setBackgroundMode(SWT.INHERIT_FORCE);
 
         label = new Label(this, SWT.NONE);
         label.setLayoutData(new GridData(SWT.END, SWT.CENTER, true, true));

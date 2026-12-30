@@ -59,7 +59,9 @@ public class HeaderBarWidget extends Composite {
         layout.marginHeight = 0;
         layout.marginWidth = 4;
         setLayout(layout);
-        setBackgroundMode(SWT.INHERIT_DEFAULT);
+        // a Label's surface comes only through inherited painting, never through its CSS class —
+        // so this must FORCE it, otherwise the labels stay on the platform grey
+        setBackgroundMode(SWT.INHERIT_FORCE);
         WidgetCss.applyCssClass(this, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         tokens = new TokenHeaderWidget(this, SWT.NONE);

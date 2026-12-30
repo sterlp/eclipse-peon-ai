@@ -36,7 +36,7 @@ public class ImageUtil {
      * An icon together with its dark-theme sibling — the ONLY place the theme is decided for icons
      * (see {@link #loadImage(Widget, Icon)}). Every own {@code icons/*.svg} listed here MUST have the
      * {@code _dark} file next to it, light stroke {@code #1f1f1f} vs. light-on-dark {@code #aaaaaa};
-     * {@code HeaderSurfaceAndIconThemeTest} (plugin tests) watches both.
+     * {@code IconThemePairTest} (plugin tests) watches both.
      */
     public enum Icon {
         COMPACT(COMPACT_PATH, COMPACT_DARK_PATH),

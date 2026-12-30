@@ -75,7 +75,7 @@ public class AiAgentStatusWidget extends Composite {
         layout.marginWidth = 0;
         layout.spacing = 0;
         setLayout(layout);
-        setBackgroundMode(SWT.INHERIT_DEFAULT);
+        setBackgroundMode(SWT.INHERIT_FORCE);
 
         refresh();
     }
