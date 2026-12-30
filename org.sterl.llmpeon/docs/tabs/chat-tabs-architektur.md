@@ -32,6 +32,11 @@
   belongs to the project, the project belongs to the window, and a static or per-tab holder is exactly
   what R-CG-4 and R-TABS-6 forbid. Both shared objects arrive at the tab through one seam, so the next
   one (the MCP set, R-SC-2) does not add another constructor argument.
+- **Ownership of the server-failure report — "how often does one broken server reach the user":** the
+  window, through the same carrier. Every tab keeps its own `McpConnectionService` (R-SC-2 parked), so
+  N tabs produce N failure callbacks; what the user must read is one message per server per window
+  (R-TABS-12). The reporter therefore lives and dies with the window — never a static collector, which
+  would outlive the view and mix two windows into one message.
 - **Ownership of the project binding — "which project does this tab work on":** undecided, and the
   smoke test proved the gap is not free. The `UserContext` is shared while the effects of binding a
   project are per tab: the project skill directory and that tab's status line. (The codegraph effect
