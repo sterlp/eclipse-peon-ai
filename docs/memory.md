@@ -43,7 +43,11 @@
   (der Linter kennt nur UC-IDs), aber das Schema passt nicht zur Konvention — Umbenennung gehört in
   den nächsten Zyklus, der die Datei anfasst, inklusive der Querverweise auf `R6`/`R8`.
 - Wartet auf Pauls Smoke auf dem neuen Zweig: Kopf-Fläche hell und dunkel, Clear- und
-  Mikrofon-Icon im dunklen Theme. Danach UC-TABS-15-Marker, Flip R-TABS-13, CHANGELOG-Fassung.
+  Mikrofon-Icon im dunklen Theme, Chat-Eingabefeld im hellen Theme. Danach UC-TABS-15-Marker,
+  Flip R-TABS-13, CHANGELOG-Fassung.
+- #198 analysiert (30.12., Log + Code belegt, nichts gebaut): der `compactSession`-Aufruf kam
+  abgeschnitten an, der Parse-Fehler liegt vor dem Methodenaufruf — das Tool lief nie, es gab nichts
+  zu leeren. Drei Fix-Optionen stehen als ❓ in [open-points.md](open-points.md); Paul entscheidet.
 
 ## Tickets zum Tab-Thema (GitHub, 30.12. — Paul hat sie angelegt, Jon aus den Docs ergänzt)
 
