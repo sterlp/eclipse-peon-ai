@@ -51,6 +51,7 @@ import org.sterl.llmpeon.mcp.CodegraphProbe;
 import org.sterl.llmpeon.mcp.McpServerConfig;
 import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.ai.component.AgentContextComponent;
@@ -961,16 +962,20 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     }
 
     /**
-     * R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): the tabs of one window share a workspace
-     * context whose change flag fires exactly once, while the effects of a project binding belong to
-     * each service — the project skill slot and the codegraph connection. The lanes are built through
-     * the {@link PeonAiService#createCodegraphConnectionService} seam: that codegraph runs the
-     * production apply() body including the churn compare and only swaps the McpService factory, so
-     * connections are counted instead of a codegraph server being started.
+     * The single-view shape (no window carrier): a service owns its codegraph connection, so every
+     * bind notifies ITS OWN connection — ungated on purpose. The shared context's flag fires once and
+     * must not gate it (that gate was Paul's symptom: a second view/tab showing codegraph inactive
+     * while the first connected). Repeats stay cheap: the production apply() churn-compares the
+     * workDir, so a rebind of the same project keeps the one connection (R-CG-4).
+     *
+     * <p>No UC marker: {@code docs/tabs/chat-tabs.md} UC-TABS-11 describes the WINDOW shape (shared
+     * connection) — proved by {@link #twoServicesOnOneWindowTellTheSharedConnectionOnce()}. The
+     * connections here run the production apply() body through the
+     * {@link PeonAiService#createCodegraphConnectionService} seam and only swap the McpService
+     * factory, so they are counted instead of a codegraph server being started.</p>
      */
-    // UC-TABS-11
     @Test
-    public void twoServicesOnSharedContextBothBindTheProject() throws Exception {
+    public void twoServicesWithoutWindowEachNotifyTheirOwnConnection() throws Exception {
         assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
         forgetRememberedAgent();
         var shared = new UserContext();
@@ -1038,7 +1043,86 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         }
     }
 
-    /** The lane state dirs of {@link #twoServicesOnSharedContextBothBindTheProject()} — never nested. */
+    /**
+     * R-TABS-11 restated with the window scope of R-SC-1
+     * (org.sterl.llmpeon/docs/tabs/chat-tabs.md UC-TABS-11): two chat services of one window share the
+     * workspace context AND one codegraph connection. Binding the project in the second service still
+     * fills ITS project skill directory, while the window's connection hears the project change
+     * EXACTLY ONCE — once per service is what opened one codegraph process per tab.
+     */
+    // UC-TABS-11
+    @Test
+    public void twoServicesOnOneWindowTellTheSharedConnectionOnce() throws Exception {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        forgetRememberedAgent();
+        var shared = new UserContext();
+        var skillsDir = Files.createDirectories(
+                Path.of(JdtUtil.diskPathOf(project)).resolve(SkillService.PROJECT_SKILLS_DIR));
+        var laneRoot = Files.createTempDirectory("peon-window-codegraph-");
+        // The window's ONE connection, put into the carrier by the test: RecordingCodegraph runs the
+        // production apply() body and counts connections instead of starting a server.
+        var windowConnection = new RecordingCodegraph(shared::getCurrentProject, List.of());
+        var window = new ChatWindowServices(shared, new WorkspaceMemoryTool(), windowConnection);
+        try {
+            Files.writeString(skillsDir.resolve("tabs-project-skill.md"),
+                    "---\nname: tabs-project-skill\ndescription: project skill of the fixture\n---\nFixture body.");
+
+            // GIVEN: two tabs of one window — same context, same connection, own state dir each
+            var lane1 = new WindowedCodegraphService(window, Files.createDirectories(laneRoot.resolve("1")));
+            var lane2 = new WindowedCodegraphService(window, Files.createDirectories(laneRoot.resolve("2")));
+            assertSame("lane 1 must show the window's connection", windowConnection,
+                    lane1.getCodegraphConnectionService());
+            assertSame("lane 2 must show the window's connection", windowConnection,
+                    lane2.getCodegraphConnectionService());
+
+            // WHEN both bind the same project, exactly as the fanned-out selection does in the view
+            assertTrue("the first bind reports a change", lane1.setProject(project));
+            assertFalse("the second tab sees the shared flag as unchanged (return contract, R-SEL-5)",
+                    lane2.setProject(project));
+
+            // THEN: the project skill directory is set in BOTH — that effect stays per tab
+            assertTrue("lane 1 project skill: " + skillNames(lane1),
+                    skillNames(lane1).contains("tabs-project-skill"));
+            assertTrue("lane 2 project skill: " + skillNames(lane2),
+                    skillNames(lane2).contains("tabs-project-skill"));
+
+            // AND the window heard the project change exactly once and holds one connection
+            assertEquals("one project change reaches the window's connection once, not once per tab",
+                    1, windowConnection.notifications);
+            assertEquals("two tabs must not open a second connection on one directory",
+                    1, windowConnection.connections.size());
+
+            // AND both tabs' agents work on that one connection
+            for (var lane : List.of(lane1, lane2)) {
+                assertTrue("the tab's registry must serve the window's codegraph tool",
+                        lane.getSharedToolService().mcpToolNames().contains("codegraph_explore"));
+            }
+
+            // AND the shared context holds exactly one current project
+            assertSame("the shared context has one current project", project, shared.getCurrentProject());
+
+            // WHEN the same lane binds the same project again (a selection inside the same project)
+            lane1.setProject(project);
+
+            // THEN the window is not told twice and stays on its one connection
+            assertEquals("an unchanged project must not notify the window's connection again",
+                    1, windowConnection.notifications);
+            assertEquals(1, windowConnection.connections.size());
+
+            // AND a phantom handle still binds nothing and notifies nothing (R-SEL-5)
+            var phantom = ResourcesPlugin.getWorkspace().getRoot().getProject("aaa_phantom_window");
+            assertFalse("a handle that does not exist is rejected", lane2.setProject(phantom));
+            assertEquals("a rejected handle must not notify the window's connection",
+                    1, windowConnection.notifications);
+            assertSame("a rejected handle leaves the bound project in place", project, lane2.getProject());
+        } finally {
+            deleteOwnSkillArtifacts(skillsDir, "tabs-project-skill.md");
+            deleteLaneDirs(laneRoot);
+            forgetRememberedAgent();
+        }
+    }
+
+    /** The lane state dirs of the two-services tests — never nested. */
     private static void deleteLaneDirs(Path laneRoot) throws IOException {
         for (var lane : List.of(laneRoot.resolve("1"), laneRoot.resolve("2"))) {
             if (!Files.isDirectory(lane)) continue;
@@ -1071,6 +1155,20 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
 
         RecordingCodegraph codegraph() {
             return (RecordingCodegraph) getCodegraphConnectionService();
+        }
+    }
+
+    /**
+     * A chat-tab service of ONE window: the carrier is handed in, so the service builds no connection
+     * of its own (R-SC-1) and the test observes the connection it put into the carrier itself.
+     */
+    private static class WindowedCodegraphService extends PeonAiService {
+        WindowedCodegraphService(ChatWindowServices window, Path historyStateDir) {
+            super(() -> {}, null, null, null, new ConfiguredChatModel(LlmConfig.builder()
+                    .model("test")
+                    .url("http://localhost:0")
+                    .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
+                    .build()), null, window.context(), historyStateDir, window);
         }
     }
 
@@ -1130,7 +1228,9 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
 
         @Override
         public List<ToolSpecification> getToolSpecifications() {
-            return List.of();
+            // the name the real codegraph server offers — a registry that adopted this connection
+            // shows it in mcpToolNames(), which is how the window tests observe the adoption
+            return List.of(ToolSpecification.builder().name("codegraph_explore").description("explore").build());
         }
 
         @Override

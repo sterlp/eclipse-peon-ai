@@ -26,7 +26,7 @@ import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
-import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 
 import jakarta.annotation.Nullable;
 
@@ -41,7 +41,9 @@ import jakarta.annotation.Nullable;
  * the lane dir), never the number. Closing a tab deletes its lane dir; closing the VIEW keeps
  * every dir — the next view creation restores all existing lanes with their history.</p>
  *
- * <p>All tabs share ONE workspace {@link UserContext} (project/selection stay in sync) while the
+ * <p>All tabs share the window's objects through {@link ChatWindowServices} — one workspace
+ * {@link UserContext} (project/selection stay in sync), one guideline store (ADR-0087) and one
+ * codegraph connection (R-SC-1, org.sterl.llmpeon/docs/tabs/shared-connections.md) — while the
  * conversations stay isolated. Shortcuts: Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+PageDown /
  * Ctrl+PageUp cycle; close = middle-click or context menu (Ctrl+T/Ctrl+W need E4 command
  * contributions — the workbench bindings intercept them).</p>
@@ -50,15 +52,14 @@ public class ChatTabbedPane {
 
     private static final ILog LOG = Platform.getLog(ChatTabbedPane.class);
 
-    /** One workspace UserContext shared by every tab — shared, not copied (issue #190 decision). */
-    private final UserContext sharedUserContext = new UserContext();
-
     /**
-     * The window's one guideline store, handed in by the view host and given to every tab — shared,
-     * not copied (ADR-0087). Required on purpose: a tab container without it is the bug this fixes,
-     * and a nullable default would hide the wiring fault again.
+     * The window's objects, handed in by the view host and given to every tab — shared, never copied
+     * (ADR-0087 for the guideline store, R-SC-1 for the codegraph connection, and one workspace
+     * {@link UserContext} so project/selection stay in sync across tabs). Required on purpose: a tab
+     * container without it is the bug this carrier fixes, and a nullable default would hide the
+     * wiring fault again.
      */
-    private final WorkspaceMemoryTool windowMemoryTool;
+    private final ChatWindowServices windowServices;
 
     private final List<ChatTab> tabs = new ArrayList<>();
     private final Composite parent;
@@ -69,11 +70,11 @@ public class ChatTabbedPane {
     private MenuItem closeMenuItem;
     private MenuItem renameMenuItem;
 
-    public ChatTabbedPane(Composite parent, ChatTabs chatTabs, WorkspaceMemoryTool windowMemoryTool) {
+    public ChatTabbedPane(Composite parent, ChatTabs chatTabs, ChatWindowServices windowServices) {
         this.parent = parent;
         this.chatTabs = chatTabs;
-        this.windowMemoryTool = Objects.requireNonNull(windowMemoryTool,
-                "the window's memory store — every tab shares it (ADR-0087)");
+        this.windowServices = Objects.requireNonNull(windowServices,
+                "the window's objects — every tab shares them (ADR-0087, R-SC-1)");
         build();
         var legacy = addLegacyTab();    // #1 — the workspace state root, existing history survives
         restoreExistingLanes(legacy);   // every persisted state/lanes/<n> reopens with its history
@@ -159,7 +160,7 @@ public class ChatTabbedPane {
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
     private ChatTab createTab(int number, @Nullable Path stateDir, @Nullable String label) {
         var composite = new Composite(folder, SWT.NONE);
-        var panel = new ChatSessionPanel(composite, sharedUserContext, stateDir, windowMemoryTool);
+        var panel = new ChatSessionPanel(composite, windowServices.context(), stateDir, windowServices);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
         var item = new CTabItem(folder, SWT.NONE);
@@ -227,7 +228,7 @@ public class ChatTabbedPane {
     }
 
     /**
-     * R-TABS-13 (org.sterl.llmpeon/docs/chat-tabs.md): the dialog opens with the stored LABEL,
+     * R-TABS-13 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the dialog opens with the stored LABEL,
      * never with the composed title — that would stack another number into the label every round.
      */
     String renameInitialText(ChatTab tab) { // package-private: test seam
@@ -249,7 +250,7 @@ public class ChatTabbedPane {
     }
 
     /**
-     * R-TABS-9 (org.sterl.llmpeon/docs/chat-tabs.md): the ONE title rule — "#<n>" plus the label
+     * R-TABS-9 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the ONE title rule — "#<n>" plus the label
      * when one exists. The number is the lane's address (its history dir, its lane messages), so no
      * state — fresh tab, restore, rename — may show a title without it. Persisted stays the bare
      * label; the composition is a display rule, nothing is migrated.
@@ -270,7 +271,7 @@ public class ChatTabbedPane {
      * View teardown: every tab goes — cancel + release. The lane dirs PERSIST so the next view
      * creation restores them with their history (R-LANE-5: only closing a TAB deletes its dir).
      *
-     * <p>R-TABS-4 (org.sterl.llmpeon/docs/chat-tabs.md): the workbench disposes the CTabFolder — and
+     * <p>R-TABS-4 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the workbench disposes the CTabFolder — and
      * with it every CTabItem — BEFORE it destroys the view, so this teardown normally arrives at
      * items that are already gone; touching them is what wrote {@code Widget is disposed} into the
      * error log. An item is unbound and closed only while it is alive. Deliberately no try/catch:

@@ -10,6 +10,10 @@ import java.util.List;
 import org.junit.Test;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
+import org.sterl.llmpeon.context.UserContext;
+import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
+import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.shared.WorkspaceGuideline;
@@ -44,7 +48,7 @@ public class AgentMemoryRoutingTest {
         assertSame("the first tab must serve the window's store", store, first.getWorkspaceMemoryTool());
         assertSame("the second tab must serve the SAME instance, not a copy", store,
                 second.getWorkspaceMemoryTool());
-        assertNotSame("a service built without a store falls back to a private one (single-view default)",
+        assertNotSame("a service without a window carrier falls back to a private store (single-view default)",
                 store, single.getWorkspaceMemoryTool());
     }
 
@@ -87,11 +91,27 @@ public class AgentMemoryRoutingTest {
         return guidelines.stream().map(WorkspaceGuideline::text).toList();
     }
 
+    /**
+     * A tab service as the window builds it: the store reaches it inside the window's carrier
+     * (ChatWindowServices) — the only way window objects get to a tab (R-SC-1 decided the shape,
+     * ADR-0087 the store). The carrier's connection is built here, not shared, because this test is
+     * about the store; it never connects (no project bound).
+     *
+     * @param sharedMemoryTool null = no window at all: the single-view shape, which builds its own
+     *                         store and its own connection through the build seam
+     */
     private static PeonAiService newService(WorkspaceMemoryTool sharedMemoryTool) {
         var ccm = new ConfiguredChatModel(LlmConfig.builder()
                 .model("test").url("http://localhost:0")
                 .configDir(Path.of(System.getProperty("java.io.tmpdir"), ".peon-test"))
                 .build());
-        return new PeonAiService(() -> {}, null, null, null, ccm, null, null, null, sharedMemoryTool);
+        if (sharedMemoryTool == null) {
+            return new PeonAiService(() -> {}, null, null, null, ccm, null, null, null, null);
+        }
+        var context = new UserContext();
+        var codegraph = new CodegraphConnectionService(context::getCurrentProject, List.of(),
+                new DefaultCodegraphProbe());
+        var window = new ChatWindowServices(context, sharedMemoryTool, codegraph);
+        return new PeonAiService(() -> {}, null, null, null, ccm, null, context, null, window);
     }
 }

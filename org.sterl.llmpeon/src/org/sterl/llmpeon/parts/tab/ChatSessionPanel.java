@@ -40,6 +40,7 @@ import org.sterl.llmpeon.context.SimpleContextItem;
 import org.sterl.llmpeon.exception.ExceptionUtil;
 import org.sterl.llmpeon.memory.AgentErrorMemory;
 import org.sterl.llmpeon.parts.PeonConstants;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.PeonAiService;
 import org.sterl.llmpeon.parts.config.EclipseLlmConfigStore;
 import org.sterl.llmpeon.parts.config.LlmPreferenceInitializer;
@@ -50,7 +51,6 @@ import org.sterl.llmpeon.parts.log.EclipseSlf4jLogger;
 import org.sterl.llmpeon.parts.monitor.EclipseAiMonitor;
 import org.sterl.llmpeon.parts.shared.EclipseUtil;
 import org.sterl.llmpeon.parts.shell.ShellApprovalService;
-import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.parts.widget.ActionsBarWidget;
 import org.sterl.llmpeon.parts.widget.ChatMarkdownWidget;
 import org.sterl.llmpeon.parts.widget.HeaderBarWidget;
@@ -116,6 +116,8 @@ public class ChatSessionPanel implements EclipseAiMonitor {
     private volatile LlmConfig lastAppliedConfig = null;
 
     private ChatMarkdownWidget chatHistory;
+    /** Unsubscribe of THIS panel's codegraph header listener — one window connection, several tabs. */
+    private Runnable codegraphStateToken;
     private Composite inputBlock;
     private UserInputWidget chatInput;
     private UserQuestionResponseWidget questionWidget;
@@ -125,13 +127,15 @@ public class ChatSessionPanel implements EclipseAiMonitor {
     };
 
     /**
-     * @param sharedMemoryTool the window's one guideline store, handed through so every tab of the
-     *        window shares it (ADR-0087); null = this panel's service builds its own.
+     * @param windowServices the window's carrier of window-scoped objects — its one guideline store
+     *        (ADR-0087) and its one codegraph connection (R-SC-1,
+     *        org.sterl.llmpeon/docs/tabs/shared-connections.md). Null = this panel's service builds
+     *        both for itself (single-view behaviour).
      */
     public ChatSessionPanel(Composite parent,
             @Nullable UserContext sharedUserContext,
             @Nullable Path historyStateDir,
-            @Nullable WorkspaceMemoryTool sharedMemoryTool) {
+            @Nullable ChatWindowServices windowServices) {
         this.parent = parent;
         aiService = new PeonAiService(
             this::doSendMessage,
@@ -147,7 +151,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
             this::showQuestion,
             sharedUserContext,
             historyStateDir,
-            sharedMemoryTool);
+            windowServices);
         // R-MCP6: installed before any config is applied, so no connect or login failure can
         // happen unobserved.
         aiService.setMcpProblemHandler(this::onMcpProblem);
@@ -190,7 +194,9 @@ public class ChatSessionPanel implements EclipseAiMonitor {
                 enabled -> chatHistory.setScrollLocked(enabled));
         headerBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         // R-CG-8: the service fires from its Job thread — hop to the UI thread, then render.
-        aiService.setCodegraphStateListener(state -> EclipseUtil.runInUiThread(parent,
+        // One window connection serves every tab's header (R-SC-1), so this panel keeps its own
+        // unsubscribe token and releases exactly its own listener — never the others'.
+        codegraphStateToken = aiService.setCodegraphStateListener(state -> EclipseUtil.runInUiThread(parent,
                 () -> headerBar.setCodegraphState(state)));
         headerBar.setCodegraphState(aiService.getCodegraphConnectionService().state());
 
@@ -271,6 +277,9 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         if (questionWidget != null) questionWidget.cancelSilently();
         InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID).removePreferenceChangeListener(prefListener);
         aiService.setMcpProblemHandler(null);
+        if (codegraphStateToken != null) codegraphStateToken.run();
+        // R-SC-1: with a window connection this releases only this tab's registries and listener;
+        // the connection itself stays open for the tabs that remain.
         aiService.disconnectMcp();
         voiceService.close();
     }
@@ -306,7 +315,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // R-SEL-2: open file = known resource (UI-thread path of EclipseUtil.getOpenFile)
         uc.setSelectedResource(EclipseUtil.getOpenFile().orElse(null));
         uc.setTextSelection(ts);
-        // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): every tab receives the same selection
+        // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): every tab receives the same selection
         // event, so the shared context reports a change for the first panel only. The repaint of
         // this panel's own status line is this panel's effect — it never waits for that flag.
         EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
@@ -325,7 +334,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // project stay untouched on a type event.
         if (selectionElement instanceof IType || selectionElement instanceof IClassFile) {
             aiService.getUserContext().setJavaType((IJavaElement) selectionElement);
-            // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): the type name is part of THIS panel's
+            // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the type name is part of THIS panel's
             // status line (UserContext.getSelectedFile() reads it) — the shared context's flag fired
             // for the first panel of the window only, so it cannot decide here either.
             EclipseUtil.runInUiThread(parent, this::refreshStatusLine);
@@ -355,7 +364,7 @@ public class ChatSessionPanel implements EclipseAiMonitor {
         // workspace without an open project — the selection path can no longer do so
         if (project != null && !aiService.getUserContext().isProjectPinned()) {
             aiService.setProject(project);
-            // R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md): this panel shows its own service —
+            // R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): this panel shows its own service —
             // the shared context already reported the change for the first tab, so waiting for that
             // flag left this one at `0 skills` although its skills were loaded.
             refreshStatusLine();

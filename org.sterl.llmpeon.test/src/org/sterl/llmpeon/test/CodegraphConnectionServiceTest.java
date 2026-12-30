@@ -5,29 +5,28 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
+import static org.sterl.llmpeon.test.CodegraphTestDoubles.deleteRecursively;
+import static org.sterl.llmpeon.test.CodegraphTestDoubles.projectProxy;
 
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.core.resources.IProject;
-import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IStatus;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.sterl.llmpeon.mcp.CodegraphProbe;
 import org.sterl.llmpeon.mcp.CodegraphServerFactory;
 import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
 import org.sterl.llmpeon.mcp.McpServerConfig;
-import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService.Kind;
+import org.sterl.llmpeon.test.CodegraphTestDoubles.FakeProbe;
+import org.sterl.llmpeon.test.CodegraphTestDoubles.RecordingService;
+import org.sterl.llmpeon.test.CodegraphTestDoubles.RecordingToolService;
 import org.sterl.llmpeon.tool.ToolService;
 
 /**
@@ -367,6 +366,61 @@ public class CodegraphConnectionServiceTest {
         assertEquals(Kind.CONNECTED, service.state().kind());
     }
 
+    // UC-SC-1 / UC-SC-2 (org.sterl.llmpeon/docs/tabs/shared-connections.md): the connection is the
+    // window's, a chat tab is only a tenant — it adopts on attach and lets go on detach.
+
+    /** R-SC-1: GIVEN a connected window WHEN a later tab attaches its registry THEN that registry
+     *  adopts the LIVE group — no second connect, no second server. */
+    // UC-SC-1
+    @Test
+    public void givenConnected_whenRegistryAttached_thenItAdoptsLiveGroupWithoutNewConnect() {
+        // GIVEN: the window's first two tabs are connected on dirA
+        service.apply();
+        assertEquals(Kind.CONNECTED, service.state().kind());
+        var late = new RecordingToolService();
+
+        // WHEN: a third tab opens after the connect
+        service.attach(late);
+
+        // THEN: it receives the already-live service, and nothing new was built or connected
+        assertSame("an attached registry must adopt the live instance",
+                service.createdFakes.get(0), late.adopted.get(CodegraphConnectionService.GROUP));
+        assertEquals("attaching must not create a second generation", 1, service.createdFakes.size());
+        assertEquals("attaching must not connect again", 1, service.createdFakes.get(0).connectCalls);
+    }
+
+    /** R-SC-1: GIVEN a connected window WHEN one tab detaches its registry THEN only that registry
+     *  loses the group — the connection stays live for the tabs that remain. */
+    // UC-SC-2
+    @Test
+    public void givenConnected_whenRegistryDetached_thenGroupGoesAndConnectionStaysOpen() {
+        // GIVEN
+        service.apply();
+        var live = service.createdFakes.get(0);
+        var poBefore = po.adopted.get(CodegraphConnectionService.GROUP);
+        // apply() replaces the group, so the release count is read as a delta, never as an absolute
+        var sharedReleasesBefore = shared.disconnectedGroups.size();
+
+        // WHEN: the first tab closes
+        service.detach(shared);
+
+        // THEN: the closing registry gave up the group…
+        assertEquals("a detach must release exactly the codegraph group on that registry",
+                List.of(CodegraphConnectionService.GROUP),
+                shared.disconnectedGroups.subList(sharedReleasesBefore, shared.disconnectedGroups.size()));
+        // … a second detach of the same tab releases nothing again …
+        service.detach(shared);
+        assertEquals("detach must be idempotent — a tab torn down twice releases once",
+                sharedReleasesBefore + 1, shared.disconnectedGroups.size());
+        // …the staying registry keeps it…
+        assertSame("the remaining tab must keep the same live group", poBefore,
+                po.adopted.get(CodegraphConnectionService.GROUP));
+        // …and nobody closed the connection — only the owner may (ADR-0069)
+        assertEquals("a detaching tab must never close the window's connection", 0, live.disconnectCalls);
+        assertEquals(Kind.CONNECTED, service.state().kind());
+    }
+
+
     private static void assertCodegraphConfig(McpServerConfig cfg, Path expectedBinary, Path expectedWorkDir) {
         assertEquals(CodegraphServerFactory.NAME, cfg.name());
         assertEquals(McpServerConfig.McpTransportType.STDIO, cfg.type());
@@ -380,28 +434,6 @@ public class CodegraphConnectionServiceTest {
         return System.getProperty("os.name", "").toLowerCase().contains("win");
     }
 
-    private static IProject projectProxy(String name, String diskPath) {
-        return (IProject) Proxy.newProxyInstance(IProject.class.getClassLoader(),
-                new Class<?>[] { IProject.class }, (proxy, method, args) -> switch (method.getName()) {
-                    case "getName" -> name;
-                    case "getRawLocation" -> IPath.fromOSString(diskPath);
-                    case "getLocation" -> IPath.fromOSString(diskPath);
-                    case "equals" -> proxy == args[0];
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "toString" -> "IProject(" + name + ")";
-                    default -> primitiveDefault(method.getReturnType());
-                });
-    }
-
-    private static Object primitiveDefault(Class<?> type) {
-        if (!type.isPrimitive() || type == void.class) return null;
-        if (type == boolean.class) return false;
-        if (type == long.class) return 0L;
-        if (type == double.class) return 0d;
-        if (type == float.class) return 0f;
-        return 0;
-    }
-
     private static Path repoRoot() throws Exception {
         var dir = Path.of(CodegraphConnectionServiceTest.class
                 .getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -409,128 +441,4 @@ public class CodegraphConnectionServiceTest {
         return dir;
     }
 
-    private static void deleteRecursively(Path dir) throws Exception {
-        if (dir == null || !Files.exists(dir)) return;
-        try (var stream = Files.walk(dir)) {
-            stream.sorted((a, b) -> b.compareTo(a)).forEach(p -> p.toFile().delete());
-        }
-    }
-
-    /** Canned probe: binary hint + indexed roots (R-CG-2): a project inside one of the roots
-     *  resolves to the nearest such root (mimics the real probe's upward walk); no hit = no index. */
-    private static class FakeProbe implements CodegraphProbe {
-        private final Optional<Path> binary;
-        private final List<Path> indexedRoots; // empty = no index anywhere
-
-        FakeProbe(Optional<Path> binary, Path... indexedRoots) {
-            this.binary = binary;
-            this.indexedRoots = List.of(indexedRoots);
-        }
-
-        @Override
-        public Optional<Path> findBinary() {
-            return binary;
-        }
-
-        @Override
-        public Optional<Path> findIndexWorkDir(Path projectDiskPath) {
-            for (var dir = projectDiskPath; dir != null; dir = dir.getParent()) {
-                if (indexedRoots.contains(dir)) return Optional.of(dir);
-            }
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * ADR-0069 seam: the createMcpService factory is swapped for canned fakes (config
-     * captured, connect/disconnect counted, optional failure, canned instructions).
-     */
-    private static class RecordingService extends CodegraphConnectionService {
-        final List<FakeMcpService> createdFakes = new java.util.ArrayList<>();
-        RuntimeException nextConnectFailure;
-        String cannedInstructions;
-
-        RecordingService(java.util.function.Supplier<IProject> projectRef, List<ToolService> registries, CodegraphProbe probe) {
-            super(projectRef, registries, probe);
-        }
-
-        @Override
-        public McpService createMcpService(McpServerConfig config) {
-            var fake = new FakeMcpService(List.of(config));
-            fake.failure = nextConnectFailure;
-            fake.instructions = cannedInstructions;
-            createdFakes.add(fake);
-            return fake;
-        }
-    }
-
-    /** Canned McpService: no real transport, counts connect/disconnect, canned specs + instructions. */
-    private static class FakeMcpService extends McpService {
-        final List<McpServerConfig> configured;
-        RuntimeException failure;
-        String instructions;
-        int connectCalls;
-        int disconnectCalls;
-
-        FakeMcpService(List<McpServerConfig> configured) {
-            super(configured);
-            this.configured = configured;
-        }
-
-        @Override
-        public void connect() {
-            connectCalls++;
-            if (failure != null) throw failure;
-        }
-
-        @Override
-        public java.util.List<dev.langchain4j.agent.tool.ToolSpecification> getToolSpecifications() {
-            return List.of(dev.langchain4j.agent.tool.ToolSpecification.builder()
-                    .name("codegraph_explore").description("explore").build());
-        }
-
-        @Override
-        public boolean hasTool(String toolName) {
-            return "codegraph_explore".equals(toolName);
-        }
-
-        @Override
-        public Optional<String> instructionsOf(String serverName) {
-            return Optional.ofNullable(instructions);
-        }
-
-        @Override
-        public void disconnect() {
-            disconnectCalls++;
-        }
-    }
-
-    /**
-     * Recorder registry: captures group-scoped adoptions/detaches without opening a real
-     * MCP connection; the no-arg disconnectMcp() models the user MCP path (toggle off).
-     */
-    private static class RecordingToolService extends ToolService {
-        final Map<String, McpService> adopted = new HashMap<>();
-        final List<String> disconnectedGroups = new java.util.ArrayList<>();
-        boolean userDisconnected;
-
-        RecordingToolService() {
-            super(false);
-        }
-
-        @Override
-        public void adoptMcpGroup(String group, McpService service) {
-            adopted.put(group, service);
-        }
-
-        @Override
-        public void disconnectMcp(String group) {
-            disconnectedGroups.add(group);
-        }
-
-        @Override
-        public void disconnectMcp() {
-            userDisconnected = true;
-        }
-    }
 }

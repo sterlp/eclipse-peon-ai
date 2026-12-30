@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.List;
+
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.jdt.core.IType;
@@ -19,13 +21,16 @@ import org.eclipse.ui.PlatformUI;
 import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.context.UserContext;
+import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
+import org.sterl.llmpeon.parts.ai.ChatWindowServices;
+import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
 import org.sterl.llmpeon.parts.widget.StatusLineWidget;
 import org.sterl.llmpeon.test.AbstractIntegrationTest;
 import org.sterl.llmpeon.test.SwtUi;
 
 /**
- * R-TABS-11 (org.sterl.llmpeon/docs/chat-tabs.md), the display half: the host fans ONE workspace
+ * R-TABS-11 (org.sterl.llmpeon/docs/tabs/chat-tabs.md), the display half: the host fans ONE workspace
  * selection event out to every tab's panel, while the shared {@link UserContext} reports the change
  * for the first panel only. The repaint of a status line is that panel's own effect, so it must
  * never wait for the shared flag — before the fix a second tab kept showing no selected file.
@@ -145,19 +150,23 @@ public class ChatSessionPanelSelectionTest extends AbstractIntegrationTest {
     // --- helpers ---
 
     /**
-     * Two panels on one shared context, built the way the pane builds its tabs. UI thread only.
+     * Two panels of one window — one carrier, so one shared context, one guideline store and one
+     * codegraph connection — built the way the pane builds its tabs. UI thread only.
      *
-     * <p>The context pins its project on purpose: an unpinned selection binds that project into every
-     * panel's service, and since R-TABS-11 each of them then opens its own codegraph connection for the
-     * repo (R-LANE-4 not built) — in the PDE suite that collides with the real-server case of
+     * <p>The context pins its project on purpose: an unpinned selection binds that project into the
+     * window's connection, and this repo IS an indexed codegraph directory, so the fixture would open
+     * a real server for it (R-LANE-4 not built) and collide with the real-server case of
      * {@code CodegraphConnectionServiceTest}, which then lands in ERROR. The display rule under test
      * does not depend on the project binding.</p>
      */
     private static Tabs twoPanelsOn() {
         var shared = new UserContext();
         shared.setProjectPinned(true);
+        var window = new ChatWindowServices(shared, new WorkspaceMemoryTool(),
+                new CodegraphConnectionService(shared::getCurrentProject, List.of(),
+                        new DefaultCodegraphProbe()));
         var shell = new Shell(Display.getDefault());
-        return new Tabs(newPanel(shell, shared), newPanel(shell, shared), shared, shell);
+        return new Tabs(newPanel(shell, window), newPanel(shell, window), shared, shell);
     }
 
     /**
@@ -165,10 +174,10 @@ public class ChatSessionPanelSelectionTest extends AbstractIntegrationTest {
      * creates its own status line in its constructor, so the recording one replaces it there —
      * every later repaint of this panel goes through {@link RecordingStatusLine#update}.
      */
-    private static Panel newPanel(Shell shell, UserContext shared) {
+    private static Panel newPanel(Shell shell, ChatWindowServices window) {
         var parent = new Composite(shell, SWT.NONE);
         parent.setLayout(new RowLayout());
-        var panel = new ChatSessionPanel(parent, shared, null, new WorkspaceMemoryTool());
+        var panel = new ChatSessionPanel(parent, window.context(), null, window);
         var statusLine = new RecordingStatusLine(parent);
         setField(panel, "statusLine", statusLine);
         return new Panel(panel, statusLine);
