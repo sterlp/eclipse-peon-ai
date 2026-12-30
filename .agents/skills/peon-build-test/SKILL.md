@@ -161,10 +161,9 @@ score: 2
   you already changed. Mutate with `diskEditFile`/`eclipseEditFile`; before a measurement run refresh +
   build (see "Stale artifacts"); prove a revert by comparing `shasum` against a copy taken before the
   mutation — "the diff looks right" is not the revert proof.
-- **Between a mutation edit and the error look-up: `eclipseReadProjectProblems` with `severity=ERROR`
-  and the changed `files` filter (measured 2026-12-30).** `eclipseBuildProject` answers the same yes/no
-  with a dump of ~824 standing markers (~15k tokens); the full build belongs before running tests, not
-  after every mutation edit.
+- Error check stays with `eclipseBuildProject` (its output is capped at 100 markers).
+  `eclipseReadProjectProblems` does not filter by `severity` — measured 2026-12-30: it returned the full
+  warning list (~190k chars). Never use it to save context.
 - **A plan-named test helper must be FOUND before it is restored (hit 2026-12-29):** a plan cited
   `PlatformLogWatch.withThreshold(LogLevel…)` — neither the class nor that method existed anywhere (the
   class had been deleted in `836e9098`). `eclipseFindJavaType` (or grep over `*/src`) first, then build
