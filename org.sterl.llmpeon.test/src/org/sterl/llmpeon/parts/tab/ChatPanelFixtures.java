@@ -12,6 +12,7 @@ import org.sterl.llmpeon.mcp.DefaultCodegraphProbe;
 import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.test.SwtUi;
 
 /**
  * Panels of ONE window for the tab tests: the carrier plus the shell its tabs live in, built the way
@@ -54,6 +55,7 @@ final class ChatPanelFixtures {
     }
 
     static Window oneWindow() {
+        SwtUi.assumeBrowserEngineAvailable(); // every tab's panel builds a ChatMarkdownWidget
         var context = new UserContext();
         context.setProjectPinned(true);
         var services = new ChatWindowServices(context, new WorkspaceMemoryTool(),

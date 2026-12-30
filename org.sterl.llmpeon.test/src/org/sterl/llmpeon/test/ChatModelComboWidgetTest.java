@@ -316,6 +316,9 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
 
     @Test
     public void givenStateChangeCallback_thenDisplayRefreshedAsyncFromRawIntent() throws Exception {
+        // the panel under test builds its ChatMarkdownWidget; with no engine on this machine there is
+        // nothing to run — and nothing gets touched, hence the ask before any preference is read
+        SwtUi.assumeBrowserEngineAvailable();
         var node = InstanceScope.INSTANCE.getNode(PeonConstants.PLUGIN_ID);
         var originalServers = node.get(PeonConstants.PREF_MCP_SERVERS, null);
         var originalEnabled = node.get(PeonConstants.PREF_MCP_ENABLED, null);
@@ -401,6 +404,7 @@ public class ChatModelComboWidgetTest extends AbstractSwtUiTest {
 
     /** UI-thread only, MCP disabled and without a server: construction must never connect or fetch. */
     private ProblemFixture newProblemFixture() {
+        SwtUi.assumeBrowserEngineAvailable(); // RecordingView is a ChatSessionPanel — browser included
         McpPreferenceInitializer.saveServers(List.of());
         McpPreferenceInitializer.setMcpEnabled(false);
         var host = new Composite(shell, SWT.NONE);

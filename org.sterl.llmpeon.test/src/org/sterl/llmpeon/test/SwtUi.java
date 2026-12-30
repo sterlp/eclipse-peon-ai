@@ -5,13 +5,18 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.PlatformUI;
 import org.junit.Assume;
+import org.junit.AssumptionViolatedException;
 import org.sterl.llmpeon.parts.shared.EclipseUtil;
 
 /**
@@ -52,6 +57,53 @@ public final class SwtUi {
         }
     }
 
+    /** Whether this JVM has already probed the browser engine. */
+    private static boolean browserEngineProbed;
+    /** The probe's failure — non-null only when the machine has no browser engine. */
+    private static Throwable browserEngineProbeFailure;
+
+    /**
+     * Skips the calling test (JUnit Assume) when this machine has no SWT browser engine. A machine
+     * without WebKit (the GitHub Runner ships no GTK WebKit binding) answers
+     * <code>new Browser(...)</code> with <code>No more handles … no underlying browser available</code>,
+     * so every widget built on it — the whole {@code ChatSessionPanel} — lands in ERROR instead of a
+     * skip. Where an engine exists (macOS, a GTK image with WebKit) this holds and the test stays
+     * fully effective.
+     *
+     * <p>Probed exactly once per JVM: the answer belongs to the machine, not the test, and probing
+     * again per test would retry a web process that cannot start.</p>
+     */
+    public static void assumeBrowserEngineAvailable() {
+        probeBrowserEngineOnce();
+        if (browserEngineProbeFailure != null) {
+            Assume.assumeNoException("no SWT browser engine available — WebKitGTK missing on this machine",
+                    browserEngineProbeFailure);
+        }
+    }
+
+    /** Nothing of the probe may survive: the browser and its shell both go in the same hop. */
+    private static synchronized void probeBrowserEngineOnce() {
+        if (browserEngineProbed) {
+            return;
+        }
+        browserEngineProbed = true;
+        try {
+            ui(() -> {
+                var probeShell = new Shell(Display.getDefault());
+                try {
+                    new Browser(probeShell, SWT.NONE).dispose();
+                } finally {
+                    if (!probeShell.isDisposed()) {
+                        probeShell.dispose();
+                    }
+                }
+                return null;
+            });
+        } catch (Throwable engineMissing) { // SWT reports a missing engine as SWTException, sometimes as Error
+            browserEngineProbeFailure = engineMissing;
+        }
+    }
+
     /** Runs the given code on the workbench UI thread and returns its result (or throws). */
     public static <T> T ui(Supplier<T> fn) {
         try {
@@ -60,8 +112,28 @@ public final class SwtUi {
             Thread.currentThread().interrupt();
             throw new AssertionError("interrupted waiting for UI thread", e);
         } catch (Exception e) {
+            var assumption = assumptionInside(e);
+            if (assumption != null) {
+                throw assumption;
+            }
             throw new AssertionError("UI thread call failed: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * A JUnit assumption stays an assumption across the UI hop:
+     * {@link EclipseUtil#runInUiThread(Supplier)} captures everything the supplier throws into the
+     * future, so a skip requested inside a ui-call — a fixture that needs a browser engine, e.g. —
+     * would otherwise reach the test as an ERROR, the very thing it tried to prevent.
+     * Null when nothing in the chain is an assumption.
+     */
+    private static AssumptionViolatedException assumptionInside(Throwable uiCallFailure) {
+        for (var cause = uiCallFailure; cause != null && cause.getCause() != cause; cause = cause.getCause()) {
+            if (cause instanceof AssumptionViolatedException assumption) {
+                return assumption;
+            }
+        }
+        return null;
     }
 
     public static void sleep(long ms) {

@@ -21,6 +21,7 @@ import org.eclipse.core.runtime.Platform;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
@@ -57,6 +58,15 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
     private ChatTabbedPane pane;
     /** A lane dir a test created — gone after the test, so the next lane scan starts clean. */
     private Path createdLaneDir;
+
+    /**
+     * Each test builds a tab and every tab's panel builds its {@code ChatMarkdownWidget}; without a
+     * browser engine on the machine nothing here can run, so the class skips instead of erroring.
+     */
+    @Before
+    public void requireBrowserEngine() {
+        SwtUi.assumeBrowserEngineAvailable();
+    }
 
     @After
     public void disposePane() throws IOException {
