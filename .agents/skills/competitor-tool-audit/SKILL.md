@@ -13,5 +13,5 @@ description: Systematically compare an external plugin/product tool surface (LLM
 2. **Abdeckungsgarantie:** JEDES eigene Tool steht genau einmal in der Matrix — auch wenn das Fazit „kein Übernahme-Bedarf“ lautet.
 3. **Je Paar:** Was ist besser + **WARUM**, UI-Aspekt, Empfehlung Ja/Nein/Teilweise + Aufwand S/M/L. **KEINE** PO-Entscheidung vorwegnehmen — der Plan liefert Empfehlungen + Begründung.
 4. **Selbst-Audit nebenbei:** eigene Caps/Disclosure-Lücken tauchen als Hygiene-Items auf (AGENTS-Regel „a tool must never lie about a limit“). Befunde gegen den Quellcode verifizieren, nicht aus Doku übernehmen.
-5. **Output:** ein hoch-leveliger Plan (`overview.md`) + neutrale Feature-Docs + **GENAU EINE** Ursprungs-Datei mit allen externen Bezügen (wird nach dem PO-Run gelöscht) — die Feature-Docs bleiben neutral.
+5. **Output:** ein hoch-leveliger Plan + neutrale Feature-Docs + **GENAU EINE** Ursprungs-Datei mit allen externen Bezügen (wird nach dem PO-Run gelöscht) — die Feature-Docs bleiben neutral.
 6. **Ende:** PO-Run mit dem Owner (accept/reject je Item), erst danach Build-Pläne.
