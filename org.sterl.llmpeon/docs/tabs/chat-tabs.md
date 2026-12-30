@@ -266,6 +266,13 @@ duplication we knowingly accept. The code has to say so: the class or method tha
 shared stack as the real fix, so nobody mistakes the dedupe for the design (Paul 2026-12-29: stabilize
 first, build the small thing, show that it is a workaround).
 
+Counted is the **server**, not the message: inside one window a server that has already spoken stays
+quiet, even when it fails again for a different reason, and a text that names no server is delivered
+unchanged — a gate that cannot tell which server a problem belongs to must not decide about it.
+**WEIL** the reason string is the least stable part of such a message (port, transport, transient
+detail), so a gate keyed on it would let the same server speak once per tab again — the flood this rule
+exists to stop. Decided by Jon 2026-12-30 after the implementation, listed for Paul.
+
 #### UC-TABS-14: Two tabs, one failure, one message
 
 ```gherkin
@@ -273,6 +280,7 @@ Given two chat tabs of one window both report the MCP server "github" as failing
 When the failures arrive
 Then the user reads one message about "github"
   And the message names the server and the reason
+  And a second failing server "jira" of the same window gets its own message
 ```
 
 ## Open
