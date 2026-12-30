@@ -202,10 +202,16 @@ public class ChatTabbedPane {
         tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
         tab.composite.dispose(); // CTabItem.dispose() does NOT dispose its control — free the widget tree explicitly
         // the lane dir is tab-private and never restored; null (legacy lane 1) is a no-op. One
-        // warning for the whole remainder, never one per entry (R-SH-2, core docs shared-capabilities.md)
-        var remaining = FileUtils.deleteRecursively(tab.stateDir);
-        if (!remaining.isEmpty()) {
-            LOG.warn("chat lane cleanup left " + remaining.size() + " entries in " + tab.stateDir);
+        // warning for the whole remainder, never one per entry (R-SH-2, core docs shared-capabilities.md).
+        // The cleanup must never reach the caller: the item disposal below is what keeps folder and
+        // registry consistent, and an unreadable lane dir throws (a zombie CTabItem is the alternative).
+        try {
+            var remaining = FileUtils.deleteRecursively(tab.stateDir);
+            if (!remaining.isEmpty()) {
+                LOG.warn("chat lane cleanup left " + remaining.size() + " entries in " + tab.stateDir);
+            }
+        } catch (RuntimeException cleanupFailed) {
+            LOG.warn("chat lane cleanup failed for " + tab.stateDir + ": " + cleanupFailed.getMessage());
         }
         tab.item.setControl(null);
         tab.item.dispose();

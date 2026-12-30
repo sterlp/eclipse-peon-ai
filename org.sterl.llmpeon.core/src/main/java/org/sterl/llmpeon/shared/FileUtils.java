@@ -1,6 +1,7 @@
 package org.sterl.llmpeon.shared;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -214,22 +215,13 @@ public class FileUtils {
     }
 
     /**
-     * Deletes {@code root} and everything under it, best effort over the whole walk, and names what
-     * blocked the run: the entries that could not be deleted — an empty list means everything is gone.
-     * Ancestors of a reported entry are never reported again, they only stand there because of it;
-     * that is what makes "empty" really mean "everything gone".
-     *
-     * <p>Never passes {@code FileVisitOption.FOLLOW_LINKS}: a symbolic link is deleted as a link.
-     * Following it would delete files outside the named tree, and a link back into that tree would
-     * turn the walk into a loop. The walk handle is always closed — the entries are collected before
-     * the first delete, so deleting never races its own walk. An I/O failure of the walk itself is
-     * thrown: the tree could not be enumerated, so nothing is claimed about its remainder.
-     *
-     * <p>{@code null} and a missing path are a no-op — the caller often cannot know whether the
-     * directory ever existed. On a store with a read-only bit, that bit is lowered once on the blocked
-     * entry and the delete retried once; the permissions of a parent directory are never touched.
-     * Never logs: the caller decides how a remainder is reported.
-     * See {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
+     * Deletes {@code root} and everything under it, best effort over the whole walk; the returned entries
+     * are what blocked the run, so an empty list is the only answer that means "everything gone". The walk
+     * never follows symbolic links — a link belongs to the tree it stands in, following it would delete
+     * files outside that tree, and a link back into it would loop. Entries are collected before the first
+     * delete: the handle is closed while deleting and the run cannot race its own walk. A tree that cannot
+     * be read is thrown, never reported as a remainder — nothing is claimed about what was not enumerated.
+     * Contract: {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
      */
     public static List<Path> deleteRecursively(@Nullable Path root) {
         // NOFOLLOW_LINKS: a symbolic link belongs to the tree it sits in, not to the one it points at
@@ -237,8 +229,10 @@ public class FileUtils {
         List<Path> entries;
         try (var walk = Files.walk(root)) {
             entries = walk.sorted(Comparator.reverseOrder()).toList(); // deepest first: children before their directory
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to walk " + root, e);
+        } catch (IOException | UncheckedIOException cannotWalk) {
+            // Files.walk is lazy: an unreadable SUBdirectory only surfaces at toList(), and then as
+            // UncheckedIOException - both have to end in the same named failure, not one of them raw
+            throw new RuntimeException("Failed to walk " + root, cannotWalk);
         }
         var remaining = new ArrayList<Path>();
         for (var entry : entries) {
@@ -249,9 +243,14 @@ public class FileUtils {
         return List.copyOf(remaining);
     }
 
-    /** Deletes one entry, retrying once after lowering its own read-only bit — only where that bit exists. */
+    /**
+     * Deletes one entry, retrying once after lowering its own read-only bit — where that bit exists, and on
+     * a non-directory only: a directory that stays merely because something below it is blocked must never
+     * have its permissions touched (R-SH-2).
+     */
     private static boolean deleteEntry(Path entry) {
         if (tryDelete(entry)) return true;
+        if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) return false;
         if (!FileSystems.getDefault().supportedFileAttributeViews().contains("dos")) return false;
         try {
             Files.setAttribute(entry, "dos:readonly", false, LinkOption.NOFOLLOW_LINKS);

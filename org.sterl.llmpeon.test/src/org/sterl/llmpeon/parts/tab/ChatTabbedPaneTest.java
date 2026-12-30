@@ -2,6 +2,7 @@ package org.sterl.llmpeon.parts.tab;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -21,6 +22,7 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.junit.After;
@@ -140,8 +142,9 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
     /**
      * UC-SH-1 (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2): closing a tab whose lane
      * holds an entry that cannot be deleted reports the remainder ONCE, naming the count and the lane
-     * dir. The old own walk logged one warning per entry — what a UI teardown must not do — and a lane
-     * that deletes fully must log nothing at all.
+     * dir. The old own walk logged one warning per entry — what a UI teardown must not do. Both
+     * directions are asserted: the blocked lane logs exactly one line, the lane that deletes fully
+     * logs nothing at all.
      */
     // UC-SH-1
     @Test
@@ -153,10 +156,12 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
         var lane = lanes.resolve("2");
         var lockedDir = lane.resolve("locked");
         var locked = lockedDir.resolve("locked.txt");
+        var cleanLane = lanes.resolve("3"); // the counterpart: deletable in full, so it must stay silent
         Files.createDirectories(lockedDir);
         Files.writeString(locked, "history that stays");
         var free = lane.resolve("free.txt");
         Files.writeString(free, "history that goes");
+        Files.createDirectories(cleanLane);
         Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("r-xr-xr-x"));
         try {
             // GIVEN check, not decoration: a fixture that deletes would log nothing under every mutation
@@ -168,9 +173,11 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
             }
             pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
             var tabs = pane.openTabs();
-            assertEquals("legacy plus the fixture lane", 2, tabs.size());
+            assertEquals("legacy plus the two fixture lanes", 3, tabs.size());
             var laneTab = tabs.get(1); // creation order: lane 1 first, restored lanes ascending
             assertEquals("the fixture lane must be the tab this test closes", 2, laneTab.laneNumber);
+            var cleanTab = tabs.get(2);
+            assertEquals("the empty lane must be the second tab closed here", 3, cleanTab.laneNumber);
 
             var log = PlatformLogWatch.start();
             try {
@@ -193,13 +200,104 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
                 assertTrue("the blocked entry must still stand — the run really was partial",
                         Files.exists(locked));
                 assertFalse("everything not blocked is gone", Files.exists(free));
+
+                // AND the counterpart under the same log watch: a lane that deletes fully stays silent
+                ui(() -> {
+                    pane.closeTab(cleanTab);
+                    return null;
+                });
+                assertFalse("nothing blocked this lane, so its dir must be gone", Files.exists(cleanLane));
+                assertEquals("a full delete must add no cleanup line — " + log.report(), 1,
+                        log.entries(IStatus.WARNING, "chat lane cleanup").size());
             } finally {
                 log.close();
             }
         } finally {
             Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("rwxr-xr-x"));
-            FileUtils.deleteRecursively(lane); // the dir belongs to this test — the shared capability, no own walk
+            // the dir belongs to this test — the shared capability, no own walk; a leftover means the
+            // fixture is broken and every assertion above would say nothing
+            var leftovers = FileUtils.deleteRecursively(lane);
+            assertTrue("cleanup of the test fixture left entries: " + leftovers, leftovers.isEmpty());
+            FileUtils.deleteRecursively(cleanLane); // may already be gone — a no-op then
         }
+    }
+
+
+    /**
+     * UC-SH-1 (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2): a lane dir the walk cannot read
+     * makes the capability throw, and a UI teardown must not die there — by then the tab is out of
+     * {@code tabs} and out of the registry, so a throw would leave the CTabItem standing for a tab the pane
+     * forgot (zombie tab). SOLL: one warning of the same family naming the dir, and the disposal runs.
+     */
+    // UC-SH-1
+    @Test
+    public void closingATabWithUnreadableLaneContentStillFinishesTheTeardownAndLogsOnce() throws Exception {
+        Assume.assumeTrue("the fixture needs POSIX permissions to block a read",
+                FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        // GIVEN lane 2 persisted BEFORE the pane is built, holding a subdirectory nothing can read. The
+        // lane dir itself stays writable, so only the walk fails — not the panel's own work.
+        var lanes = LaneStore.lanesDir(stateRoot());
+        var lane = lanes.resolve("2");
+        var closed = lane.resolve("closed");
+        Files.createDirectories(closed);
+        Files.writeString(closed.resolve("history.jsonl"), "content nobody can list");
+        var free = lane.resolve("free.txt");
+        Files.writeString(free, "content that goes");
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
+        var tabs = pane.openTabs();
+        assertEquals("legacy plus the fixture lane", 2, tabs.size());
+        var laneTab = tabs.get(1); // creation order: lane 1 first, restored lanes ascending
+        assertEquals("the fixture lane must be the tab this test closes", 2, laneTab.laneNumber);
+        var folder = ui(() -> tabFolderOf(shell));
+        assertNotNull("the pane must own a CTabFolder to assert the item count against", folder);
+        Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"));
+        try {
+            // GIVEN check, not decoration: a process that ignores the bits (root) can prove nothing here
+            try (var listing = Files.newDirectoryStream(closed)) {
+                listing.iterator().hasNext();
+                fail("fixture does not block reading " + closed + " — permissions are not enforced");
+            } catch (IOException expected) {
+                // unreadable, so the delete has to throw
+            }
+
+            var log = PlatformLogWatch.start();
+            try {
+                // WHEN the tab closes on a lane the walk cannot read
+                ui(() -> {
+                    pane.closeTab(laneTab);
+                    return null;
+                });
+
+                // THEN one line for the failed cleanup, naming the lane dir ...
+                var entries = log.entries(IStatus.WARNING, "chat lane cleanup");
+                assertEquals("exactly one cleanup line for the failed run — " + log.report(), 1,
+                        entries.size());
+                assertTrue("the line must carry the lane dir, got: " + entries.get(0).getMessage(),
+                        entries.get(0).getMessage().contains(lane.toString()));
+                // ... and the teardown finished: no item for a tab the pane already forgot
+                assertEquals("the folder must hold only the remaining tab", 1,
+                        ui(() -> folder.getItems()).length);
+                assertTrue("the closed tab's item must be disposed", laneTab.item.isDisposed());
+            } finally {
+                log.close();
+            }
+        } finally {
+            Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwxr-xr-x"));
+            var leftovers = FileUtils.deleteRecursively(lane);
+            assertTrue("cleanup of the test fixture left entries: " + leftovers, leftovers.isEmpty());
+        }
+    }
+
+    /** The pane's CTabFolder, found by type under the shell — no production seam, no child index. */
+    private static CTabFolder tabFolderOf(Composite parent) {
+        for (var child : parent.getChildren()) {
+            if (child instanceof CTabFolder folder) return folder;
+            if (child instanceof Composite composite) {
+                var found = tabFolderOf(composite);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
 

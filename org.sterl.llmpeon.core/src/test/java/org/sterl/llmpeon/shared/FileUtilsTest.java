@@ -287,6 +287,96 @@ class FileUtilsTest {
         assertThat(Files.exists(empty)).isFalse();
     }
 
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyThrowsWhenTheRootCannotBeRead() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a read");
+        Path root = Files.createDirectory(tempDir.resolve("unreadable-root"));
+        Files.writeString(root.resolve("inside.txt"), "inside");
+        unreadable(root);
+        RuntimeException failure;
+        try {
+            assertReadingThrows(root);
+            // WHEN the tree cannot be enumerated
+            failure = assertThrows(RuntimeException.class, () -> FileUtils.deleteRecursively(root));
+        } finally {
+            restore(root);
+        }
+        // THEN it is thrown and never invented as a remainder, naming the root
+        assertThat(failure).hasMessage("Failed to walk " + root);
+        assertThat(Files.exists(root.resolve("inside.txt"))).isTrue();
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyThrowsTheSameWayWhenOnlyASubdirectoryCannotBeRead() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a read");
+        Path root = Files.createDirectory(tempDir.resolve("partly-readable"));
+        Files.writeString(root.resolve("top.txt"), "top");
+        Path sub = Files.createDirectory(root.resolve("closed"));
+        Files.writeString(sub.resolve("deep.txt"), "deep");
+        unreadable(sub);
+        RuntimeException failure;
+        try {
+            assertReadingThrows(sub);
+            // WHEN only a subdirectory resists: Files.walk is lazy, so the JDK raises this at toList()
+            // and as UncheckedIOException - a second catch, or the named failure is bypassed
+            failure = assertThrows(RuntimeException.class, () -> FileUtils.deleteRecursively(root));
+        } finally {
+            restore(sub);
+        }
+        // THEN one named failure for both directions, and nothing deleted from the readable part
+        assertThat(failure).hasMessage("Failed to walk " + root);
+        assertThat(Files.exists(root.resolve("top.txt"))).isTrue();
+        assertThat(Files.exists(sub.resolve("deep.txt"))).isTrue();
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyLeavesThePermissionsOfABlockedDirectoryAlone() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a delete");
+        Path dir = tempDir.resolve("keep-permissions");
+        Path lockedDir = dir.resolve("locked");
+        Path locked = lockedDir.resolve("locked.txt");
+        Files.createDirectories(lockedDir);
+        Files.writeString(locked, "locked");
+        readOnlyDir(lockedDir);
+        var permissionsBefore = Files.getPosixFilePermissions(lockedDir);
+        try {
+            // WHEN
+            var remaining = FileUtils.deleteRecursively(dir);
+            // THEN the blocked entry stays the finding ...
+            assertThat(remaining).containsExactly(locked);
+            // ... and the directory that only stands because of it kept every bit: the read-only
+            // recovery lowers a bit on the entry itself, never on a directory above it (R-SH-2)
+            assertEquals(permissionsBefore, Files.getPosixFilePermissions(lockedDir),
+                    "the run must not change the permissions of " + lockedDir);
+        } finally {
+            restore(lockedDir);
+        }
+    }
+
+    /** ----------: nothing inside it can be listed, read or removed. */
+    private static void unreadable(Path dir) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("---------"));
+    }
+
+    /**
+     * Given check, not decoration: a process that ignores the bits (a run as root) would make every
+     * walk-failure assertion below hold under each mutation.
+     */
+    private static void assertReadingThrows(Path dir) {
+        try (var listing = Files.newDirectoryStream(dir)) {
+            listing.iterator().hasNext();
+            fail("fixture does not block reading " + dir + " — permissions are not enforced");
+        } catch (IOException expected) {
+            // unreadable, exactly as the fixture needs it
+        }
+    }
+
     /** r-xr-xr-x: still listable, but nothing inside it can be removed. */
     private static void readOnlyDir(Path dir) throws IOException {
         Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-xr-xr-x"));
