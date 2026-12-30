@@ -3,80 +3,77 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
-## Stand 2026-12-30 vormittags — Docs thematisch, Codegraph gehört dem Fenster, Pauls Smoke-Punkte offen
+## Stand 2026-12-30 mittags — Tab-Zyklus gebaut und Review abgearbeitet, wartet auf Pauls Smoke
 
-- Branch `fix/chat-tabs-agent-memory-restore`, gepusht. main ist weiterhin compile-rot (fix forward,
-  Pauls Entscheidung 29.12.), Tag `2.21.0` = `8b307b1f` ohne Tabs.
-- **Docs-Struktur**: Themenordner `org.sterl.llmpeon/docs/tabs/` mit eigener Karte `tabs/index.md`;
-  `chat-tabs.md` und `chat-tabs-architektur.md` sind dorthin umgezogen, alle Verweise nachgezogen
-  (Plugin-Index, Root-Punkte, `lanes.md`, `agent-memory-dialog*`, `CHANGELOG.md`), auch in den
-  Java-Kommentaren (Ink 3b). `tabs/shared-connections.md` neu (idPrefix `SC`): R-SC-1 gebaut,
-  R-SC-2 (geteilte MCP-Sets, = core R-LANE-4) geparkt.
-- **Gebaut in diesem Zyklus** (je Inkrement grün, Dev, Commit auf dem Branch):
-  Ink 1/2/3 aus dem Vortag (`561fd14f`, `30a600eb`, `aac1029e`, `037ad806`) ·
-  **Ink 3b** `b60b8451` R-SC-1: Host besitzt über `ChatWindowServices` (UserContext +
-  `WorkspaceMemoryTool` + `CodegraphConnectionService`) genau eine Verbindung pro Fenster, Tabs
-  `attach`/`detach` ihre Registries, `addStateListener` statt `setOnStateChange`, Close-Reihenfolge
-  Host zuletzt; UC-SC-1, UC-SC-2, UC-TABS-11 neu gefasst. Suite 678 / F0 / E0 / S0, der
-  echte Codegraph-Fall meldet wieder CONNECTED. · **Ink 4** `e2358c4a` R-TABS-10: ToolBar-Zeile raus,
-  Command `org.sterl.llmpeon.command.newChatTab` + `parts/toolbar/NewChatTabHandler` in
-  `fragment.e4xmi`, Icon-Paar `add-new-tab.svg`/`_dark.svg`, `create-tab.svg` gelöscht.
-  Skill-Lehre `peon-build-test` (`6d3b021a`): UI-Wait braucht `readAndDispatch`-Drain, `sleep`-Poll
-  hungert den Job aus.
-- **Statusmarker**: nichts auf ✅ gezogen — Flip erst nach Review und Pauls Smoke.
-- **Nach Ink 4 offen (Jons Liste, noch nicht gebaut)**: `NewChatTabHandler` und `AgentMemoryHandler`
-  duplizieren die Route zum Chat-View (`ChatViewRoute` als Vorschlag von Dev) — Jon will das kleine
-  Folgeinkrement, weil beide Dateien gerade heiß waren. Fokus ins Eingabefeld und
-  Token-Hintergrund stehen als ❓ in open-points (Paul).
-- Rest des Plans: Ink 5 (Token-Hintergrund, erst messen), Ink 6 (R-TABS-12/UC-TABS-14,
-  MCP-Meldung pro Fenster, Workaround-Kommentar → R-SC-2), dann Plan-Gate + Review.
+- Branch `fix/chat-tabs-agent-memory-restore`, HEAD `eb159758`, gepusht. main bleibt compile-rot
+  (Paul: fix forward), Tag `2.21.0` = `8b307b1f` ohne Tabs. **Pauls Icon-Commit `1d6e3e32` sitzt jetzt
+  auf dem Branch** und wird beim Squash mitgenommen — Rebase auf `c9e3ffef` wäre seine Entscheidung.
+- Gebaut (je Inkrement grün, Dev, Commits auf dem Branch): Ink 1/2/3 (`561fd14f`, `30a600eb`,
+  `aac1029e`, `037ad806`) · Ink 3b `b60b8451` (R-SC-1 Fenster-Besitz über `ChatWindowServices`) ·
+  Ink 4 `e2358c4a` (R-TABS-10 Toolbar) · Ink 4b `773bcb3d` (`ChatViewRoute`, Fokus) · Ink 6 `f1024933`
+  (`McpProblemReporter`) · **N1 `d6a5ee2a`** (Nacharbeit Review: dritter Repaint-Zweig getestet,
+  falscher `// UC-SC-2`-Marker entfernt, MCP-Meldung auf einer Produzenten-Vorlage mit Drift-Test,
+  Kein-Server-Klausel direkt getestet, Teardown-Sichtbarkeit im Error-Log).
+- Review genau einmal (CONCERNS, 5 Befunde) — alle in N1, danach Vollsuite **684/684 F0 E0 S0**,
+  `lintDocsAndTests UC-(TABS|AMD|SC)-\d+` = 0 Befunde. Plan archiviert
+  (`peon-plan/archive/2026-12-30-11-59-done.md`).
+- **Statusmarker**: R-SC-1 ✅ (Docs-Commit `eb159758`). Alles andere bleibt 🚧, bis Pauls Smoke die
+  Funde selbst bestätigt (R-TABS-4, -7, -9, -10, -11, -12); R-SC-2 bleibt ❌ geparkt (= core R-LANE-4).
+- Docs-Thema `tabs/` ist komplett: Karte `tabs/index.md`, `chat-tabs.md`, `chat-tabs-architektur.md`,
+  `shared-connections.md`; alle Verweise nachgezogen.
 
 ## Nächste Schritte
 
-1. Pauls Antworten: (a) `lanes.md` in `tabs/` umziehen oder in core lassen (Jons Empfehlung: lassen —
-   core besitzt die Lane-Regeln, die Fabrik nutzt sie), (b) Fokus ins Input beim neuen Tab,
-   (c) Ink 5 jetzt messen oder parken.
-2. Ink 4b (Handler-Route, klein) und je nach Antwort Ink 5/6; dann Plan-Gate: Volle PDE-Suite plus
-   `mvn clean verify` (Surefire-Zahlen), `lintDocsAndTests` `UC-(TABS|AMD|SC)-\d+` → vor Ink 6 ein
-   Befund `UNBELEGT UC-TABS-14`, danach null.
-3. Review (reviewPlanAgent, genau einmal), Architektur-Check durch Jon, erst dann ❌/🚧 → ✅,
-   `CHANGELOG.md` für `2.21.1` prüfen, `planImplemented`, gemergte Branches löschen (Paul squashet).
-4. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
+1. Pauls Antworten: (a) `test-honesty` im Repo behalten oder weg (er sagte „diskutiere" — Jon hat nichts
+   geschrieben; die Repo-Kopie ist untracked und enthält drei Lehren, die `ai-skill-codex` fehlen),
+   (b) Fund 1: sind die 5 px Rand um den Kopf gemeint?, (c) Smoke-Urteil, (d) `lanes.md` in `tabs/`
+   umziehen oder in core lassen (Jons Empfehlung: lassen), (e) Wortlaut `Text lines :1-1`
+   (`UserContext:80-82`).
+2. Nach dem Smoke: gefundene Regeln auf ✅ ziehen, `CHANGELOG.md` für `2.21.1` gegenlesen,
+   Branch löschen (Paul squashet, memory #80/#82).
+3. `feature-after-main`: Closure-Gate statt Jar-Ausschluss und langchain4j-Bump
    (`peon-plan/dependency-gate-analysis.md`, untracked).
+4. R-SC-2 / core R-LANE-4 (geteilter MCP-Satz pro Fenster) als eigener Zyklus — Arch-Doc beantwortet
+   vorher die Projektbindungs-Frage.
 5. R-PI7 in `docs/pipeline.md` bleibt ❌: Beweis braucht den PR-Lauf aus `ci/artifact-retention`.
 6. O-MEM-1 (core `MemoryStore`): Dialog-Naht `read`/`forget(slot)` muss unverändert bleiben; dort gehört
    auch der geteilte `AbstractTool.monitor`-Fall hin (open-points ❓).
 
 ## Fallstricke
 
+- Eine Exception aus einem SWT-`DisposeListener` läuft in den Display-Handler des WindowBuilders und
+  berührt unseren Frame nie: ein `catch` an der Teardown-Stelle firet nicht, die Mutation ist ein
+  äquivalenter Mutant. Guard-vs-catch ist im PDE-Harness nicht entscheidbar (gemessen 30.12., ⏳ in
+  open-points) — die Regel hält dort die Codestelle.
+- Zwei Text-Quellen, die dasselbe versprechen (Produzent-Wortmeldung + Matcher/Regex/Prompt-Text)
+  brauchen einen Drift-Test gegeneinander; abgeschrieben Test-Text ist grün, während die Produktion
+  driften kann. Restfall: `McpConnectionServiceTest:1787-1800` (⏳).
 - Geteilter Zustand plus N Kopien ist derselbe Fehler in zwei Kleidern: Memory-Store (ADR-0087),
   Projektbindung, Codegraph-Verbindung. Vor jeder neuen geteilten Instanz fragen: wem gehört der
   Zustand, und wer löst ihn beim Schließen wieder?
-- `ADR-0069` gilt jetzt erst recht: nur der Owner schließt eine MCP-Verbindung, und zwar zuletzt.
-  Ein Tab, der `disconnect()` statt `detach()` ruft, killt die Verbindung der anderen Tabs.
+- `ADR-0069` gilt weiter: nur der Owner schließt eine MCP-Verbindung, und zwar zuletzt. Ein Tab, der
+  `disconnect()` statt `detach()` ruft, killt die Verbindung der anderen Tabs.
 - Ein UI-Wait im PDE-Test muss `display.readAndDispatch()` drainieren — `Thread.sleep`-Poll sieht
-  Job-Updates nie (Skill `peon-build-test`).
+  Job-Updates nie (Skill `peon-build-test`). Die JUnit-History des Volllaufs erscheint erst beim
+  nächsten Launch.
 - Restore arbeitet auf Verzeichnissen, nicht auf einer Tab-Liste: ein Tab ohne Nachricht hat kein
   Verzeichnis und ist beim nächsten Start weg (`LaneStore.writeLabel` ohne `createDirectories`).
-- Nach einem Doc-Umzug zeigen die Pfade auch in Java-Kommentaren und im Plan — grep über das ganze
-  Repo, nicht nur über `docs/**`.
-- `nextIds` reserviert nichts; IDs ziehen → sofort in EINEM Schreibvorgang schreiben. Präfix `SC` ist
-  jetzt belegt bis R-SC-2 / UC-SC-2.
-- overlapping `docRoots` beim Linter (`tabs` plus Parent) melden jede ID als `DOPPELT_DEFINIERT` —
-  das ist der Aufruf, nicht die Docs.
-- Docs-Root für `nextIds`/Lint ist die Repo-Wurzel; `docRoots` relativ dazu, sonst
-  „Doc root not found".
+- `nextIds` reserviert nichts; IDs ziehen → sofort in EINEM Schreibvorgang schreiben. Präfix `SC` belegt
+  bis R-SC-2/UC-SC-2, `TABS` bis R-TABS-12/UC-TABS-14. Überlappende `docRoots` (`tabs` plus Parent)
+  melden jede ID falsch als `DOPPELT_DEFINIERT` — das ist der Aufruf, nicht die Docs. Docs-Root für
+  `nextIds`/Lint ist die Repo-Wurzel, `docRoots` relativ dazu.
 - `eclipse*`-Tools brauchen `/llmpeon-parent/...`; Disk-Pfade → `disk*`-Tools. Jon schreibt keine
-  Nicht-Doc-Dateien (Icons/Code immer über Dev).
+  Nicht-Doc-Dateien (Icons/Code immer über Dev, Plan-Datei über Plan-Agent).
 - Jeder PDE-/Maven-Lauf schreibt `test_project/.classpath` um — zurücksetzen, nie committen.
-  Pauls Icon-Löschungen (`hammer_old.svg`, `think_old.svg`) und `peon-plan/**` nie committen.
+  `peon-plan/**` nie committen. Fremd veränderte Dateien ungeklärt lassen und melden:
+  `.agents/skills/competitor-tool-audit/SKILL.md`, `docs/pull_request_template.md`.
 
 ## Ablagen
 
 - [open-points.md](open-points.md) · [resolved-points.md](resolved-points.md) · [open-to-discuss.md](open-to-discuss.md)
 - Modul-Indexen: [Core](../org.sterl.llmpeon.core/docs/index.md), [Plugin](../org.sterl.llmpeon/docs/index.md),
   Theme [tabs/index.md](../org.sterl.llmpeon/docs/tabs/index.md)
-- Arbeitsdateien: `peon-plan/active-plan.md` (Ink 1-6 + Ink 3b, noch nicht archiviert),
-  `peon-plan/chat-tabs-smoke-defects.md`, `peon-plan/old-design-multiple-tabs-paul-and-jon.md`,
-  `peon-plan/pr-195-multi-chat-tabs.md`, `peon-plan/pr-196-agent-memory.md`,
-  `peon-plan/dependency-gate-analysis.md`, `peon-plan/mcp-review.md`, `peon-plan/archive/`
+- Arbeitsdateien (untracked): `peon-plan/archive/2026-12-30-11-59-done.md`,
+  `peon-plan/chat-tabs-smoke-defects.md`, `peon-plan/token-header-background.md`,
+  `peon-plan/dependency-gate-analysis.md`, `peon-plan/old-design-multiple-tabs-paul-and-jon.md`,
+  `peon-plan/pr-195-multi-chat-tabs.md`, `peon-plan/pr-196-agent-memory.md`, `peon-plan/mcp-review.md`
