@@ -129,6 +129,16 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   (`CompletableFuture.runAsync`) and join it with a bounded `get(5, TimeUnit.SECONDS)` after `login()`.
 - **Never two PDE runs in parallel** — no re-launch while one hangs: both results are worthless, and the second launch gets misread („kein key window") instead of the first being checked.
 - **A `readAndDispatch` pump needs a measured cap:** cocoa serves an `asyncExec` only after ~1,900 passes in a full suite — a 500-pass pump is a false red test.
+- **A UI wait must DRAIN, sleep alone can never observe a posted update (measured 2026-12-30/31):** the PDE
+  UI harness runs the test body ON the UI thread (`NonUIThreadTestApplication` → `PlatformUITestHarness` →
+  `asyncExec`). Production code that leaves a Job and posts its UI effect via `asyncExec` (view/header
+  refresh from a background job) therefore runs NEVER while the test only polls with `Thread.sleep` — the
+  event loop never gets the turn. Symptom: the awaited value stays null/old, the test times out red, and
+  the production path is innocent (this cost a false "listeners are gone / dispose bug" diagnosis in Ink
+  3b). Fix = drain every poll round inside the harness: `ui(() -> { while (display.readAndDispatch()) {}
+  return null; })` then `sleep(50)` — the repo idiom, see `ChatModelComboWidgetTest.drainDisplay():444`,
+  `AiConfigPreferenceViewTest.waitUntil():542`, `ChatTabbedPaneTest.waitUntil():462`. A missing update is a
+  measurement artefact until a drain has been tried.
 
 
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
