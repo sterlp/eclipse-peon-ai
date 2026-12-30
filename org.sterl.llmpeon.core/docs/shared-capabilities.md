@@ -45,7 +45,9 @@ stehen — nur deshalb bedeutet „leer" wirklich „alles weg". Ein Symlink wir
 Ziel folgt der Lauf nie, sonst löscht die Fähigkeit Dateien außerhalb des genannten Baums und ein
 Link zurück in den Baum macht den Lauf zur Schleife. Auf Dateisystemen mit Read-only-Bit wird es an
 dem einen Eintrag gesenkt und der Versuch einmal wiederholt; Rechte eines Eltern-Verzeichnisses werden
-nie angefasst.
+nie angefasst. Ist der Walk selbst nicht möglich (Wurzel nicht lesbar), war die Reihenfolge
+„sammeln, dann löschen" noch gar nicht begonnen: es wurde nichts gelöscht, also wirft die Fähigkeit,
+statt eine Teilmeldung zu erfinden — das Werkzeug zeigt diesen Fall als Fehler, nie als „Deleted".
 
 Kopien gibt es mehrere, Bedeutungen drei — und das ist der eigentliche Schaden:
 * `ChatTabbedPane.deleteRecursively()` (Plugin) — meldet jeden Rest einzeln ins Platform-Log.
