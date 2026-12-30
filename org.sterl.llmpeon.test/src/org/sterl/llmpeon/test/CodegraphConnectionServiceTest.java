@@ -366,8 +366,9 @@ public class CodegraphConnectionServiceTest {
         assertEquals(Kind.CONNECTED, service.state().kind());
     }
 
-    // UC-SC-1 / UC-SC-2 (org.sterl.llmpeon/docs/tabs/shared-connections.md): the connection is the
-    // window's, a chat tab is only a tenant — it adopts on attach and lets go on detach.
+    // R-SC-1 (org.sterl.llmpeon/docs/tabs/shared-connections.md): the connection is the window's,
+    // a chat tab is only a tenant — it adopts on attach and lets go on detach. The rebind half of
+    // this rule is proven in the pane test, the only place that rebinds a project.
 
     /** R-SC-1: GIVEN a connected window WHEN a later tab attaches its registry THEN that registry
      *  adopts the LIVE group — no second connect, no second server. */
@@ -391,7 +392,6 @@ public class CodegraphConnectionServiceTest {
 
     /** R-SC-1: GIVEN a connected window WHEN one tab detaches its registry THEN only that registry
      *  loses the group — the connection stays live for the tabs that remain. */
-    // UC-SC-2
     @Test
     public void givenConnected_whenRegistryDetached_thenGroupGoesAndConnectionStaysOpen() {
         // GIVEN

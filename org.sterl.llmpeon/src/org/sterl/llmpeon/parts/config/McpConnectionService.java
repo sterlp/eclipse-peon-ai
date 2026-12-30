@@ -979,6 +979,16 @@ public class McpConnectionService {
         }
     }
 
+    /**
+     * The one shape of both problem texts ({@link #connectFailure}, {@link #loginFailure}). The
+     * window's reader {@code McpProblemReporter} keys on the quoted server name inside it, so a
+     * second wording here would leave that gate reading nothing (R-TABS-12,
+     * org.sterl.llmpeon/docs/tabs/chat-tabs.md).
+     */
+    public static String problemMessage(String serverName, String action, String reason) {
+        return "MCP server '" + serverName + "' failed to " + action + ": " + reason;
+    }
+
     private ConnectFailure connectFailure(ServerState state, Exception failure, boolean diagnose) {
         String reason;
         try {
@@ -991,7 +1001,7 @@ public class McpConnectionService {
         var token = state.tokens.find(state.config.name()).orElse(null);
         var secrets = secretSnapshot(state.config, token);
         reason = redact(reason, secrets);
-        String error = "MCP server '" + state.config.name() + "' failed to connect: " + reason;
+        String error = problemMessage(state.config.name(), "connect", reason);
         return new ConnectFailure(error, reason.startsWith("OAuth2 login required"),
                 sanitizeThrowable(failure, secrets));
     }
@@ -1057,7 +1067,7 @@ public class McpConnectionService {
         var token = context.state.tokens.find(context.state.config.name()).orElse(null);
         var secrets = secretSnapshot(context.state.config, token);
         reason = redact(reason, secrets);
-        String error = "MCP server '" + context.state.config.name() + "' failed to login: " + reason;
+        String error = problemMessage(context.state.config.name(), "login", reason);
         return new ServerError(error, sanitizeThrowable(failure, secrets));
     }
 

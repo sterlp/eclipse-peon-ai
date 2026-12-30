@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
 import org.junit.Test;
+import org.sterl.llmpeon.parts.config.McpConnectionService;
 import org.sterl.llmpeon.parts.widget.ChatMarkdownWidget;
 import org.sterl.llmpeon.test.AbstractIntegrationTest;
 import org.sterl.llmpeon.test.SwtUi;
@@ -28,9 +29,14 @@ import org.sterl.llmpeon.tool.model.SimpleMessage.Type;
  */
 public class ChatSessionPanelMcpProblemTest extends AbstractIntegrationTest {
 
-    private static final String GITHUB_REFUSED = "MCP server 'github' failed to connect: connection refused";
-    private static final String GITHUB_LOGIN = "MCP server 'github' failed to login: OAuth2 login required";
-    private static final String JIRA_NOT_FOUND = "MCP server 'jira' failed to connect: 404 not found";
+    // The producer's own template, never a hand-written copy of it: if the text and the reader's
+    // pattern ever drift apart, these tests go red instead of quietly accepting a new wording.
+    private static final String GITHUB_REFUSED = McpConnectionService.problemMessage("github", "connect",
+            "connection refused");
+    private static final String GITHUB_LOGIN = McpConnectionService.problemMessage("github", "login",
+            "OAuth2 login required");
+    private static final String JIRA_NOT_FOUND = McpConnectionService.problemMessage("jira", "connect",
+            "404 not found");
 
     // UC-TABS-14
     @Test

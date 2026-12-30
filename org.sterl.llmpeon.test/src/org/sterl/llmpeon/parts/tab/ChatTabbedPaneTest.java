@@ -192,6 +192,63 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
     }
 
     /**
+     * R-TABS-4 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): "a swallowed exception is no fix". The test
+     * above cannot tell the guard apart from a {@code catch (RuntimeException ignored)} around the
+     * unbind — both leave the error log empty. This is the other half of that line: a LIVE item whose
+     * teardown throws.
+     *
+     * <p>Measured route (SWT 3.135 source + this workbench, 2026-12-31): {@code CTabItem.dispose()} →
+     * {@code Widget.release(true)} → {@code sendEvent(SWT.Dispose)} → {@code EventTable.sendEvent}
+     * stashes the listener's exception and offers it to {@code Display.getRuntimeExceptionHandler()}.
+     * SWT's own default re-throws ({@code DefaultExceptionHandler}), but the e4 workbench replaces it —
+     * the running handler was a {@code PartRenderingEngine} lambda that LOGS "Unhandled event loop
+     * exception" and returns. So no exception ever leaves {@code pane.dispose()} and a test on an
+     * escaping exception is not buildable here; what the pane must still never do is decide about the
+     * exception itself. Measured, both directions: a {@code catch} around the unbind stays GREEN — it
+     * never fires on this route — while an absorbing handler or a teardown that stops touching live
+     * items makes the log entry disappear and turns this test red. So the test guards the visibility
+     * of the failure, not the absence of a catch.</p>
+     */
+    @Test
+    public void aThrowingLiveItemIsNotSwallowed() {
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
+        var added = ui(() -> {
+            var tab = pane.addTab();
+            tab.item.addDisposeListener(e -> {
+                throw new IllegalStateException("teardown-probe");
+            });
+            return tab;
+        });
+        assertFalse("the probe needs a live tab item — the already-disposed one is the test above",
+                ui(() -> added.item.isDisposed()));
+
+        var log = PlatformLogWatch.start();
+        try {
+            // WHEN the pane tears both tabs down; the probe throws on the added one. Nothing escapes
+            // ui(...) — measured: the workbench's handler absorbs the throw (javadoc above).
+            ui(() -> {
+                pane.dispose();
+                return null;
+            });
+            ui(() -> {
+                SwtUi.drainUiEvents();
+                return null;
+            });
+
+            // THEN the pane still forgot both tabs — the pane is not the one deciding about the
+            // exception …
+            assertEquals("the pane must still forget both tabs", 0, pane.openTabs().size());
+            // … and the failure stayed visible rather than being swallowed by us (R-TABS-4). The
+            // family is found on the exception chain, so a logged-and-dropped failure still counts.
+            assertEquals("a live tab's teardown exception must reach the error log — a teardown that "
+                    + "avoids the throw or absorbs it silences it — " + log.report(), 1,
+                    log.count(IStatus.ERROR, "teardown-probe"));
+        } finally {
+            log.close();
+        }
+    }
+
+    /**
      * R-TABS-9 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): no state shows a title without its lane number —
      * restored lane with label, lane without label, fresh tab, and lane 1, whose label lives in the
      * state root (Paul's workspace kept `title=asdasd` there: it has to read `#1 asdasd`).

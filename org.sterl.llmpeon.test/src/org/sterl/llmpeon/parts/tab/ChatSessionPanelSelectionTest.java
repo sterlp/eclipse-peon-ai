@@ -10,6 +10,8 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.JavaCore;
+import org.eclipse.jface.text.Document;
+import org.eclipse.jface.text.TextSelection;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.PlatformUI;
@@ -130,6 +132,47 @@ public class ChatSessionPanelSelectionTest extends AbstractIntegrationTest {
                     tabs.first().statusLine().lastSelectedFile);
             assertEquals("the second tab must show the type as well", "org.sterl.fixture.Alpha",
                     tabs.second().statusLine().lastSelectedFile);
+        } finally {
+            SwtUi.ui(() -> {
+                tabs.close();
+                return null;
+            });
+        }
+    }
+
+    // UC-TABS-11
+    @Test
+    public void everyPanelRepaintsItsStatusLineForTheSameTextSelection() {
+        // GIVEN one text selection over both panels. The instance is shared on purpose:
+        // UserContext.setTextSelection returns false for `old == newText`, so for the second panel
+        // the shared context reports NO change — exactly the flag R-TABS-11 forbids as a condition.
+        var selection = new TextSelection(new Document("alpha\nbeta\n"), 0, 5);
+        var tabs = SwtUi.ui(ChatSessionPanelSelectionTest::twoPanelsOn);
+        try {
+            assertNull("the second tab starts with nothing selected in its own status line",
+                    tabs.second().statusLine().lastSelectedFile);
+
+            // WHEN the host fans the same text event out to both panels, in order
+            SwtUi.ui(() -> {
+                tabs.first().panel().handleTextSelection(selection);
+                return null;
+            });
+            SwtUi.ui(() -> {
+                tabs.second().panel().handleTextSelection(selection);
+                return null;
+            });
+
+            // THEN both name the selected lines. The text is UserContext.getSelectedFile()'s
+            // composition "<name>:<lines>" with the name "Text lines " when no java type is selected,
+            // colon included — measured, not copied from the plan. "no editor open" (see @Before) is
+            // what keeps it that text instead of an editor's file name.
+            assertEquals("the first tab shows the selected lines", "Text lines :1-1",
+                    tabs.first().statusLine().lastSelectedFile);
+            assertEquals("a second tab on the same text event must show them too — its repaint does "
+                    + "not wait for the shared context's one-time change flag", "Text lines :1-1",
+                    tabs.second().statusLine().lastSelectedFile);
+            assertSame("the event went through the window's one shared context", selection,
+                    tabs.shared().getTextSelection());
         } finally {
             SwtUi.ui(() -> {
                 tabs.close();
