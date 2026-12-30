@@ -22,8 +22,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
-import org.eclipse.swt.widgets.ToolBar;
-import org.eclipse.swt.widgets.ToolItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.ChatWindowServices;
@@ -87,14 +85,9 @@ public class ChatTabbedPane {
         layout.verticalSpacing = 0;
         parent.setLayout(layout);
 
-        // "+" button — right-aligned above the tabs (CTabFolder has no native + item).
-        ToolBar toolBar = new ToolBar(parent, SWT.FLAT);
-        toolBar.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-        ToolItem newItem = new ToolItem(toolBar, SWT.PUSH);
-        newItem.setText("+");
-        newItem.setToolTipText("New chat tab");
-        newItem.addListener(SWT.Selection, e -> addTab());
-
+        // R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the folder IS the first row of the
+        // view's client area. Opening a tab is a view-toolbar entry (AIChatView), never a tool row
+        // of its own — the row cost a line of the smallest area in the IDE.
         folder = new CTabFolder(parent, SWT.TOP);
         folder.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
         folder.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
@@ -136,8 +129,8 @@ public class ChatTabbedPane {
     // Tab lifecycle
     // -------------------------------------------------------------------------
 
-    /** A new tab («+»): the smallest free lane number, an empty history dir, title "#n". */
-    ChatTab addTab() { // package-private: test seam
+    /** A new tab (view toolbar, context menu): the smallest free lane number, empty history, title "#n". */
+    ChatTab addTab() { // package-private: test seam; the host route is openNewTab()
         var open = tabs.stream().map(t -> t.laneNumber).toList();
         var number = LaneStore.smallestFreeNumber(lanesDir(), open);
         return createTab(number, lanesDir().resolve(String.valueOf(number)), null);
@@ -299,6 +292,15 @@ public class ChatTabbedPane {
      */
     public List<ChatSessionPanel> panels() {
         return tabs.stream().map(tab -> tab.panel).toList();
+    }
+
+    /**
+     * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the view toolbar's new-tab entry opens a
+     * tab through here. The pane stays the owner of tab creation — lane number, registration, title —
+     * the handler only routes to it.
+     */
+    public void openNewTab() {
+        addTab();
     }
 
     public void setFocus() {

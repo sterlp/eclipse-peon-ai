@@ -58,8 +58,21 @@ public class AIChatView {
 
     private static final ILog LOG = Platform.getLog(AIChatView.class);
 
-    private static final String AGENT_MEMORY_TOOL_ITEM_ID = "org.sterl.llmpeon.toolbar.chat.agentMemory";
-    private static final String AGENT_MEMORY_COMMAND_ID   = "org.sterl.llmpeon.command.showAgentMemory";
+    /** One button of the view toolbar: its model ids, its tooltip and its theme icon pair. */
+    private record ToolButton(String itemId, String commandId, String tooltip, String lightIcon, String darkIcon) {
+    }
+
+    /** Strip order is the SOLL (R-TABS-10): Agent Memory first, the new-tab action at its end. */
+    private static final ToolButton AGENT_MEMORY_BUTTON = new ToolButton(
+            "org.sterl.llmpeon.toolbar.chat.agentMemory",
+            "org.sterl.llmpeon.command.showAgentMemory",
+            "Show what the agent remembers (Agent Memory)",
+            ImageUtil.BRAIN, ImageUtil.BRAIN_DARK);
+    private static final ToolButton NEW_CHAT_TAB_BUTTON = new ToolButton(
+            "org.sterl.llmpeon.toolbar.chat.newTab",
+            "org.sterl.llmpeon.command.newChatTab",
+            "New chat tab",
+            ImageUtil.ADD_NEW_TAB, ImageUtil.ADD_NEW_TAB_DARK);
 
     /** Supplies the dialog shell; set by {@code createPartControl}, read on the UI thread. */
     private volatile Composite parent;
@@ -134,44 +147,58 @@ public class AIChatView {
         AgentMemoryDialog.open(parent.getShell(), memoryTool::guidelines, memoryTool::forgetSlot);
     }
 
+    /**
+     * R-TABS-10 (org.sterl.llmpeon/docs/tabs/chat-tabs.md): the view toolbar's new-tab entry routes
+     * here. The pane owns tab creation — lane number, registration, title — this host only hands the
+     * request on; no pane before {@code createPartControl}, so nothing happens there.
+     */
+    public void addNewChatTab() {
+        if (tabbedPane == null) return;
+        tabbedPane.openNewTab();
+    }
+
+    /**
+     * The part toolbar, built at runtime — a persisted MPart never receives a descriptor toolbar via
+     * model merge. Idempotent PER BUTTON: a view saved by an older version knows only that version's
+     * buttons, so a missing one is appended in strip order and an existing one only gets its theme
+     * icon re-resolved.
+     */
     private void ensureChatToolbar() {
         if (part == null) return;
         boolean dark = EclipseUiUtil.DARK_THEME_NAME.equals(EclipseUiUtil.resolveTheme());
         MToolBar toolbar = part.getToolbar();
-        if (toolbar == null) {
+        boolean created = toolbar == null;
+        if (created) {
             toolbar = MMenuFactory.INSTANCE.createToolBar();
             toolbar.setElementId("org.sterl.llmpeon.toolbar.chat");
         }
-        var children = toolbar.getChildren();
-        if (children.isEmpty()) {
-            MHandledToolItem item = createAgentMemoryToolItem(dark);
-            if (item == null) return;
-            children.add(item);
-            part.setToolbar(toolbar);
-        } else {
-            children.stream()
-                    .filter(MToolItem.class::isInstance)
-                    .map(MToolItem.class::cast)
-                    .filter(item -> AGENT_MEMORY_TOOL_ITEM_ID.equals(item.getElementId()))
-                    .findFirst()
-                    .ifPresent(item -> item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN));
-        }
+        ensureToolItem(toolbar, AGENT_MEMORY_BUTTON, dark);
+        ensureToolItem(toolbar, NEW_CHAT_TAB_BUTTON, dark);
+        // an empty toolbar is never installed — with a missing command, the error log is the report
+        if (created && !toolbar.getChildren().isEmpty()) part.setToolbar(toolbar);
     }
 
-    private MHandledToolItem createAgentMemoryToolItem(boolean dark) {
-        MCommand command = application == null ? null : application.getCommand(AGENT_MEMORY_COMMAND_ID);
+    /** Appends the button when the model does not carry it yet, else only re-resolves its theme icon. */
+    private void ensureToolItem(MToolBar toolbar, ToolButton button, boolean dark) {
+        for (var child : toolbar.getChildren()) {
+            if (child instanceof MToolItem item && button.itemId().equals(item.getElementId())) {
+                item.setIconURI(dark ? button.darkIcon() : button.lightIcon());
+                return;
+            }
+        }
+        MCommand command = application == null ? null : application.getCommand(button.commandId());
         if (command == null) {
-            LOG.error("Command " + AGENT_MEMORY_COMMAND_ID
-                    + " not found in the application model — the agent-memory toolbar button is skipped");
-            return null;
+            LOG.error("Command " + button.commandId()
+                    + " not found in the application model — the toolbar button '" + button.tooltip() + "' is skipped");
+            return;
         }
         MHandledToolItem item = MMenuFactory.INSTANCE.createHandledToolItem();
-        item.setElementId(AGENT_MEMORY_TOOL_ITEM_ID);
+        item.setElementId(button.itemId());
         item.setLabel("");
-        item.setIconURI(dark ? ImageUtil.BRAIN_DARK : ImageUtil.BRAIN);
-        item.setTooltip("Show what the agent remembers (Agent Memory)");
+        item.setIconURI(dark ? button.darkIcon() : button.lightIcon());
+        item.setTooltip(button.tooltip());
         item.setCommand(command);
-        return item;
+        toolbar.getChildren().add(item);
     }
 
     // -------------------------------------------------------------------------
