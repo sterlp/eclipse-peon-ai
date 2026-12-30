@@ -514,6 +514,12 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   konkret sagen „abgeschnitten, kürzer senden" statt einer Exception-Kette, und den Hint erneut
   scharf stellen, wenn in der Folgerunde kein Compact lief; (3) Handover-Budget im Hint statt
   „no limit". owner: Jon.
+  Stand 30.12. abends: Paul hat (3) selbst gesetzt — Hint und `compressor.md` sagen jetzt beide
+  „max 5000 token", die old-„no limit"-Einladung ist weg. Der gemessene Fehlschlag lag bei rund
+  11 800 Zeichen, also etwa 3000 token: die Zahl allein absichert den Fall nicht. Freigegeben ist von
+  Jon nur die Reproduktion (Stub-Test im Core: Loop endet, Handover bleibt als letzte Meldung, Memory
+  fällt nicht, plus was das Widget für einen nie ausgeführten Call zeigt); über (1) und (2) wird danach
+  entschieden.
   Nicht erklärt ist die Signatur aus dem Issue-Body (Jon: Handover sichtbar, Memory trotzdem nicht
   zurückgesetzt): sichtbar wird der Aufruf beim Empfang, der Clear passiert erst am Rundenende,
   dazwischen liegen Cancel-Pfade — ungeprüft, braucht einen eigenen Logbeleg. Race-Condition über
