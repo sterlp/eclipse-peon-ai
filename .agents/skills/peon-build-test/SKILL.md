@@ -87,15 +87,14 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   `PoDelegateToolTest` → 1 of 21, 2026-11-29). So no class or package count comes from the
   tool: run the **full suite**, then read the JUnit history XML
   `<workspace>/.metadata/.plugins/org.eclipse.jdt.junit.core/history/*.xml` by **mtime** (match the
-  launch, never the file name — the names are UUIDs). Measured 2026-12-29, two families:
-  `swap-<uuid>.xml` is the file of the RUNNING session — created at launch (mtime = launch START, not run
-  end) and after the run it carries the final counts (`tests="669" started="669" failures="0"`; the
-  16:38 entry proves the header does reflect results: `failures="1"`). So it is there immediately,
-  contrary to the old 2026-11-29 claim "written only at session end". Only the `history-<uuid>.xml`
-  family is flushed in one batch when the session closes (all nine entries shared one mtime of the
-  previous day) — a missing `history-*` right after a run is no proof of "did not run"; read the newest
-  `swap-*`. Require `started>0`, `failures=0`, `errors=0`, no
-  `incomplete`; unmatched to the launch time counts as NOT RUN → report it as not run.
+  launch, never the file name — the names are UUIDs).
+- **A full run's history arrives at the NEXT launch, not right after the run (corrects the 2026-12-29
+  "the `swap-<uuid>.xml` of the running session carries the final counts immediately" claim, measured
+  again 2026-12-30):** the 13:49 full suite left only an 868-byte header file naming another test
+  class; the complete `tests="684" started="684"` file appeared once a small follow-up launch ran.
+  Procedure: full suite → mini launch → read by mtime. `history-<uuid>.xml` flushes in one batch at
+  session end, so a missing file right after a run is no proof of "did not run". Require `started>0`,
+  `failures=0`, `errors=0`, no `incomplete`; unmatched to the launch time counts as NOT RUN → report.
 - `started` must equal `tests` (hit 2026-12-05): the tool prints the number of STARTED tests plus
   `Failures: 0` — a run where 254 of 493 never started reads as fully green (`Tests: 239` while the
   history said `tests="493" started="239"`, cause: the stale link in the next bullet). There is no
@@ -168,6 +167,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   classes run in Maven/CI (xvfb) as well; the `Assume`-skip in `AbstractSwtUiTest` applies only WITHOUT a
   workbench. Prove a widget mutation locally via `eclipseRunJavaTests` (cocoa) — GTK behaviour is only
   proven by the CI run.
+- **A test that builds a real `ChatSessionPanel` or `ChatMarkdownWidget` calls
+  `SwtUi.assumeBrowserEngineAvailable()` first** (`org.sterl.llmpeon.test/src/org/sterl/llmpeon/test/SwtUi.java`):
+  a machine without an SWT browser engine — the GitHub Runner has no WebKitGTK — answers
+  `new Browser(...)` with `No more handles … no underlying browser available`, and without that call the
+  test stands there in ERROR instead of a named skip; locally the call skips nothing (reason:
+  `docs/open-points.md`, 2026-12-30 „Was testen wir eigentlich mit dem Browser?").
 - **Persistent agents are invisible to `getAgent(name)` (hit 2026-10-24, Story 3):** `AgentService.get(name)`
   reads only the `agents` map of *loaded custom* agents (`AgentService.java:227-230`), never `persistentAgents`
   — the built-ins (Scaffold, PO, Dev/Plan/Review) come back `Optional.empty()`, which reads like "not wired"
@@ -242,10 +247,12 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - On macOS, sum Surefire reports with Perl rather than GNU-only `awk match(..., array)`:
   `perl -ne 'if (/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/) {$t+=$1;$f+=$2;$e+=$3;$s+=$4} END {print "Tests=$t Failures=$f Errors=$e Skipped=$s\n"}' target/surefire-reports/*.txt`
-- Skip numbers come from the attribute VALUE, never from a match count: `grep -c 'ignored'` also
-  matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). Maven and PDE legitimately differ:
-  the same plugin suite reports `Skipped: 1` under Maven (headless CSS assumption) and `ignored="0"`
-  in a PDE run — that is not a discrepancy, quote the harness you measured.
+- Skip numbers come from the per-testcase nodes, never from matching the word `ignored`:
+  `grep -c 'ignored'` also matches `ignored="0"` and reads as "1 skipped" (hit 2026-12-28). The header
+  attribute itself is no proof either — a PDE run with 19 JUnit `Assume` skips kept `ignored="0"`
+  (measured 2026-12-30), so count the `<skipped>` nodes of the testcases; `tests`, `started` and
+  `failures` in that header DO reflect the run. Maven answers with its own `Skipped: N` (e.g. the
+  headless CSS case), so always quote the harness you measured.
 
 ## Docs-linter gate (lintDocsAndTests, hit 2026-12-05)
 
