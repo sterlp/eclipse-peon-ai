@@ -729,3 +729,16 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   bewusst nur ein **Hotfix**. Pauls Idee (2026-11-09): „später erweitern wir die Tools, Skill-Writes
   gehen an den Scaffold, das Refresh kommt ins Tool" — Proper fix = eigenes Tool-Extension-Inkrement
   (Refresh ins Tool / Skill-Writes an den Scaffold). Kein Core-Bug-Fix jetzt.
+
+## 2026-12-30 — Shared-Löschfähigkeit gebaut (R-SH-2), zwei Nachbefunde (Jon)
+
+- ⏳ Die Rest-Klausel und die Read-only-Erholung sind auf POSIX bewiesen, nicht auf Windows: ein
+  `dos`-View existiert in den Läufen nicht, die Gegenprobe musste den Windows-Effekt über eine
+  POSIX-Chmod-Sonde simulieren. Annahme: ein Windows-Tester prüft beim nächsten Kontakt mit der
+  Fähigkeit den Read-only-Fall. Wäre die Annahme falsch, bleibt die Klausel Regel ohne Nachweis.
+  owner: Jon.
+- ❓ Vorbefund, bewusst nicht gebaut: die Vorprüfung von `diskDeleteFile` (`Files.exists`) folgt
+  Symlinks, die Fähigkeit tut es nicht. Ein kaputter Symlink als Wurzel wird deshalb als
+  „File not found" abgelehnt, obwohl die Fähigkeit ihn als Link löschen würde. Entscheidung: Vorprüfung
+  auf `NOFOLLOW_LINKS` ziehen (konsistent) oder absichtlich ablehnen (kein Löschen von Links).
+  owner: Jon.

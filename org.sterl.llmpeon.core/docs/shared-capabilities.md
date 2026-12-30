@@ -6,9 +6,11 @@ idPrefix: SH
 Technical home: `org.sterl.llmpeon.core` — Package `org.sterl.llmpeon.shared` (die Klassen), dieses Doc
 (die Liste der Fähigkeiten).
 
-> Status: ❌ specified (Paul 2026-12-30). Umsetzung nach dem Release des Chat-Tab-Features, auf einem
-> eigenen Branch von main. Anlass: `ChatTabbedPane.deleteRecursively()` fiel beim Review der Tabs auf —
-> dieselbe Fähigkeit existierte bereits im Core-Werkzeug, mit anderer Semantik.
+> Status: teilweise gebaut (30.12.). R-SH-2 ✅ — die erste Fähigkeit ist gebaut und hat ihre
+> Verbraucher. R-SH-1 ❌ — die Liste existiert, wird aber weiter umgangen; sie wird nicht per
+> Großputz ✅, sondern Fähigkeit für Fähigkeit.
+> Anlass: `ChatTabbedPane.deleteRecursively()` fiel beim Review der Tabs auf — dieselbe Fähigkeit
+> existierte bereits im Core-Werkzeug, mit anderer Semantik.
 
 ## Ziel
 
@@ -32,14 +34,14 @@ bereits gelistete Fähigkeit ist kein Cleanup-Kandidat, sondern ein Befund, der 
 Gelistet wird die Fähigkeit (fachlich), nicht die Signatur — die Signatur steht im Code und würde
 driften. Eine Zeile ist maximal: Fähigkeit · Klasse · Stand.
 
-### R-SH-2 — Rekursives Löschen ist eine Fähigkeit mit einer Semantik ❌
+### R-SH-2 — Rekursives Löschen ist eine Fähigkeit mit einer Semantik ✅
 
 Eine Implementierung im Shared-Package, best effort über den gesamten Walk, und sie nennt, was übrig
 geblieben ist: der Rückgabewert sind die Einträge, die nicht gelöscht werden konnten (leer = alles
 weg). Der Walk-Handle wird immer geschlossen. `null` und ein fehlender Pfad sind ein No-op, kein
 Fehler — der Aufrufer weiß oft nicht, ob es das Verzeichnis je gab.
 
-Drei Präzisierungen des Vertrags (30.12., Randfälle aus `peon-plan/shared-functions-sweep.md` §10):
+Präzisierungen des Vertrags (30.12., Randfälle aus `peon-plan/shared-functions-sweep.md` §10):
 Vorfahren eines gemeldeten Eintrags werden nicht zusätzlich gemeldet, sie bleiben nur wegen ihm
 stehen — nur deshalb bedeutet „leer" wirklich „alles weg". Ein Symlink wird als Link gelöscht, seinem
 Ziel folgt der Lauf nie, sonst löscht die Fähigkeit Dateien außerhalb des genannten Baums und ein
@@ -49,17 +51,15 @@ nie angefasst. Ist der Walk selbst nicht möglich (Wurzel nicht lesbar), war die
 „sammeln, dann löschen" noch gar nicht begonnen: es wurde nichts gelöscht, also wirft die Fähigkeit,
 statt eine Teilmeldung zu erfinden — das Werkzeug zeigt diesen Fall als Fehler, nie als „Deleted".
 
-Kopien gibt es mehrere, Bedeutungen drei — und das ist der eigentliche Schaden:
-* `ChatTabbedPane.deleteRecursively()` (Plugin) — meldet jeden Rest einzeln ins Platform-Log.
-* `diskDeleteFile` (Core-Werkzeug) — verschluckt den Einzelfehler kommentarlos und meldet danach
-  trotzdem „Deleted: <pfad>".
-* Test-Helfer — mehrere Kopien desselben Reverse-Order-Walks (`CodegraphTestDoubles`,
-  `NestedProjectFixture`, `LaneStoreTest`, `SkillServiceTest`), die werfen.
+Nicht als Fähigkeit gemeinsam, und das ist Absicht: Einzeldatei-Löschungen (`FileAgentHistoryStore`,
+`PlanFiles`, `FileLlmConfigStore`, `LaneStore`) sind kein Walk — für sie gilt nur die No-op-Klausel, eine
+zweite Implementierung brauchen sie nicht. `eclipseDeleteResource` löscht über `IResource` (Workspace,
+Local History, Fortschritts-Monitor — andere API, anderer Besitz).
 
 Der Verbraucher entscheidet über die Meldung, nicht die Fähigkeit: das Werkzeug nennt die Reste in
 seiner Ausgabe, ein View-Teardown meldet einmal Zahl und Pfad ins Log, ein Test verlangt „leer".
 
-#### UC-SH-1: Ein teilweiser Löschlauf verschweigt seine Reste nicht
+#### UC-SH-1: Ein teilweiser Löschlauf verschweigt seine Reste nicht ✅
 
 ```gherkin
 Given ein Verzeichnis mit zwei Dateien, davon eine nicht löschbar
@@ -70,21 +70,16 @@ When das Lösch-Werkzeug denselben Fall abarbeitet
 Then nennt seine Ausgabe die übrige Datei statt "Deleted"
 ```
 
-Der Fixture-Fall muss legal herstellbar sein (nicht löschbar durch Schreibrecht des Eltern-
-Verzeichnisses). Ist er im Harness nicht herstellbar, wird die Klausel nicht in einen Test verkleidet,
-der unter jeder Mutation grün bleibt — dann meldet der Bau die Grenze.
-
-Nicht gemeinsam, und das ist Absicht: `eclipseDeleteResource` löscht über `IResource` (Workspace,
-Local History, Fortschritts-Monitor — andere API, anderer Besitz). Kein Walk, aber derselbe
-schluckende Aufsatz: er wiederholt sich an mehreren Einzeldatei-Löschungen
-(`FileAgentHistoryStore`, `PlanFiles`, `FileLlmConfigStore`, `LaneStore`) — für sie gilt die
-No-op-Klausel oben, eine zweite Implementierung brauchen sie nicht.
+Der Fixture-Fall muss legal herstellbar sein; auf POSIX sitzt das Löschverbot am Eltern-Verzeichnis,
+der Fall wird deshalb über ein gesperrtes Verzeichnis statt über zwei Nachbars-Dateien gebaut. Ist eine
+Klausel im Harness nicht herstellbar, wird sie nicht in einen Test verkleidet, der unter jeder Mutation
+grün bleibt — dann meldet der Bau die Grenze.
 
 ## Die Liste (Anfang, wächst beim Bedarf)
 
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
-| Rekursiv löschen mit Restmeldung | `shared.FileUtils` (geplant, R-SH-2) | ❌ — siehe R-SH-2 |
+| Rekursiv löschen mit Restmeldung | `shared.FileUtils.deleteRecursively` | ✅ gebaut, R-SH-2 — Verbraucher: Lösch-Werkzeug, Lane-Cleanup, Test-Aufräumen |
 | Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut, enthält heute einen Existenztest — Vergleichbarkeit ist eine eigene Fähigkeit |
 | Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf |
 | Datei kopieren | `shared.FileUtils` | ✅ gebaut |

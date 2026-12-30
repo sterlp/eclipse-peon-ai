@@ -27,11 +27,12 @@ THEN it carries the absolute path of the written file (workingDir resolved)
 ```
 
 ### `diskDeleteFile(filePath)`
-Delete a file or directory **recursively**. Works on both files and non-empty directories.
+Delete a file or directory **recursively** ✅. Works on both files and non-empty directories.
 
-SOLL ab [shared-capabilities.md](shared-capabilities.md) R-SH-2: eine gemeinsame Löschfähigkeit im
-Shared-Package, die ihre Reste nennt — heute verschluckt diese Stelle einen Einzelfehler und meldet
-danach „Deleted". Umsetzung nach dem Tab-Release (Paul 2026-12-30).
+Die Löschung nutzt die eine Fähigkeit `shared.FileUtils.deleteRecursively`
+([shared-capabilities.md](shared-capabilities.md) R-SH-2) und lügt nie über Reste: war alles löschbar
+`Deleted: <abs>`, sonst `Partially deleted: <abs> — <n> could not be deleted: <Pfade>`. Ein unlesbarer
+Baum ist ein Fehler, keine Teilmeldung — vorher war nichts gelöscht.
 
 ### `diskReplaceLines(filePath, line, newContent)`
 Replace lines by 1-based line number. Reads entire file, replaces, writes back.
@@ -131,7 +132,7 @@ THEN Datei = "a\nb\nx\n"
 |---------|----------|
 | **Path resolution** | `FileUtils.resolve(workingDir, path)` — resolves relative to workingDir |
 | **File I/O** | Java NIO `Files.*` API — no Eclipse dependencies |
-| **Delete** | Recursive via `Files.walk` + reverse order delete (children before parents) |
+| **Delete** | Shared capability `FileUtils.deleteRecursively` — collect then delete, children before parents, returns what blocked the run |
 | **Monitoring** | `monitor.onFileUpdate(AiFileUpdate)` for tracking changes |
 | **WorkingDir** | Set via constructor or `setWorkingDir()` — can change at runtime (scaffold agent reads from config on each call) |
 

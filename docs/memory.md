@@ -3,6 +3,24 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
+## Stand 2026-12-30 abends — Shared-Löschfähigkeit gebaut, Warteliste: zwei Smokes
+
+- Branch `feature/shared-delete-capability` (Base main `1c35772a`), Commits `a14b8b25` (Fähigkeit) ·
+  Docs-Commits · `2734c422` (Verbraucher) · `66952bdf` (Helfer, CHANGELOG `## [Unreleased]`, Skill) ·
+  `2c254e3e` (Nacharbeit nach Review). Gates: Core 1998/0F, PDE 686/0F, Lint 49 Befunde = Baseline.
+  R-SH-2 ✅, UC-SH-1 ✅ (beidseitig Marker), R-SH-1 bleibt ❌ — die Liste wird weiter umgangen.
+- Review war REJECTED (3 BUG), alle nachgearbeitet: Wurf der Fähigkeit hätte in `closeTab` ein
+  `CTabItem` hinterlassen; Walk-Fehler ohne Test und kam als `UncheckedIOException` durch die eigene
+  Meldung; Read-only-Erholung hätte auf Windows die Rechte eines blockierten Verzeichnisses gesenkt.
+  Lehrensatz für Pläne: ein neuer Wurf einer geteilten Fähigkeit braucht den Consumer-Pfad mit.
+- Zwei Zweige schweben, beide mit Docs: `fix/header-surface-and-icon-themes` (graue Kopf-Fläche,
+  Icon-Paare, wartet auf Pauls Smoke) und dieser. `CHANGELOG.md` und `shared-capabilities.md` gibt es auf
+  beiden in verschiedener Fassung — beim zweiten Squashkonflikt ist die neuere Seite richtig.
+- #198 ist analysiert und liegt als `peon-plan/issue-198-compact-truncated-args.md`; Fix-Vorschlag kommt,
+  nachdem beide Smokes durch sind. Reproduktion im Core mit Stub ist machbar und soll vor jedem Fix der
+  Beweis sein.
+
+
 ## Stand 2026-12-30 nachmittags — CI grün, Statusmarker gesetzt, Tabs warten nur noch auf Pauls Squash
 
 - Branch `fix/chat-tabs-agent-memory-restore`, PR #200 (gegen main). Letzter Stand: `1057ddf0`
