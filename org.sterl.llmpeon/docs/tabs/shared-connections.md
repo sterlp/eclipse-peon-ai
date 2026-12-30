@@ -7,9 +7,9 @@ Technical home: `org.sterl.llmpeon` — `parts/ai/PeonAiService.java` (wiring of
 `parts/tab/` (the host that owns the window-scoped objects). The mechanism behind the MCP half is
 owned by core: [lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md) R-LANE-4.
 
-Status: ❌ specified, parked (Paul 2026-12-29). Only the cheap half is built now — a further tab
-opens no extra codegraph connection, and what a tab shows is the window's state. The shared stack
-itself stays unpicked-up until the tab feature is accepted or the cost of N processes becomes a topic.
+Status: ❌ specified. R-SC-1 is picked up in the current repair cycle (Paul 2026-12-29: "eine
+Codegraph-Verbindung pro Fenster und Verzeichnis"), R-SC-2 stays parked until the tab feature is
+accepted or the cost of N processes becomes a topic.
 
 ## Goal
 
@@ -30,10 +30,14 @@ further tab on that directory opens none, and the state a tab displays is the wi
 **WEIL** several connections on one directory contend with each other during the handshake, and the
 user reads one connection per tab while the window has one project.
 
-Until the shared access is built, this is met the cheap way: a tab that is not the first in its window
-opens no connection of its own and shows what the window reports. The code that does this names this
-rule as interim, so nobody mistakes it for the design (Paul 2026-12-29: show that it is a workaround,
-stabilize first).
+This is not a new rule for us, it is an existing one carried to the window: core states "exactly one
+live `serve --mcp` per workDir" as an invariant
+([codegraph.md](../../../org.sterl.llmpeon.core/docs/codegraph.md) R-CG-4, ✅). N tabs of one project
+are still one project, so the tabs of a window broke it by being built.
+
+A closing tab gives up only its share — its agents stop seeing the group, the connection keeps running
+for the remaining tabs. The window closes the connection when it is released; no `serve` process may
+outlive the window, and that teardown is covered by [chat-tabs.md](chat-tabs.md) UC-TABS-12.
 
 #### UC-SC-1: Two tabs on one project open one connection
 
@@ -65,10 +69,10 @@ is reported once per window instead of once per tab — that dedupe is
 
 ## Open
 
-- ❓ **Who owns the window-scoped objects** — the guideline store, the codegraph connection and (once
-  built) the MCP set all want the same answer: one object per window, held by the view host. The
-  project-binding half of that question is open in
-  [chat-tabs-architektur.md](chat-tabs-architektur.md) and is answered before this is planned
-  (owner: Jon).
+- 🔒 **Who owns the window-scoped objects — decided 2026-12-30 (Jon, no new argument against the
+  ADR-0087 pattern):** the view host holds one object per window and hands it to every tab; a tab never
+  builds its own. Written down in
+  [chat-tabs-architektur.md](chat-tabs-architektur.md) ("Ownership of the window-scoped objects"); the
+  *project binding* half stays open there and is answered before R-SC-2 is planned.
 - ❓ **Restart with a parked connection** — an MCP server that was disabled while no tab was open must
   still not be started by the first tab. Decided together with R-LANE-4.

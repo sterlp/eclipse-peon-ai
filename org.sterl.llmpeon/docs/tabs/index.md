@@ -8,6 +8,6 @@ and stay there: [lanes.md](../../../org.sterl.llmpeon.core/docs/lanes.md).
 |---|---|---|
 | [chat-tabs.md](chat-tabs.md) | Several tabs in one window, each its own conversation, the workspace context shared | 🚧 in design/verification — on `main` since PR #195, Paul's smoke test of 2026-12-29 failed with eight findings, repair running |
 | [chat-tabs-architektur.md](chat-tabs-architektur.md) | Who owns what: tab lifecycle, the active-tab answer, the shared guideline store | 🚧 — ownership of the project binding still undecided |
-| [shared-connections.md](shared-connections.md) | One codegraph connection and one MCP set per window instead of one per tab | ❌ specified, parked — the interim (no extra connection per tab) is built, the real shared stack is not |
+| [shared-connections.md](shared-connections.md) | One codegraph connection and one MCP set per window instead of one per tab | ❌ specified — R-SC-1 (codegraph) is picked up in this repair cycle, R-SC-2 (MCP) is parked |
 
 Work lists and evidence stay out of docs: `peon-plan/chat-tabs-smoke-defects.md`.
