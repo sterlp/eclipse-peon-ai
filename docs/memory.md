@@ -27,6 +27,17 @@
   Nachfolger stehen in [open-points.md](open-points.md): Seam fürs Chat-Widget (elf Methoden) und
   die Produktregel „keine Browser-Engine → lesbare Meldung statt kaputter View".
 
+## Tickets zum Tab-Thema (GitHub, 30.12. — Paul hat sie angelegt, Jon aus den Docs ergänzt)
+
+- Eltern-Feature #190 (In review, vier Sub-Issues): #205 UserContext pro Tab (= die 🔒-Entscheidung
+  im Doc, noch nicht gebaut), #204 Pin mit dem Tab speichern, #202 Codegraph pro Tab-Projekt,
+  #203 geteilter MCP-Satz (= R-SC-2, geparkt). Bau-Reihenfolge-Vorschlag von Jon: 205 → dann 202 und
+  204 darauf, 203 unabhängig.
+- README hat einen Abschnitt „Chat tabs are beta" mit den bekannten Grenzen und den Ticket-Links;
+  Tabs gelten erst mit `3.0.0` als fertig. Sprache: Skills und Code englisch, docs deutsch
+  (Paul 30.12., memory-Regel) — die Projekt-Skills enthalten noch deutsche Passagen, Übersetzung ist
+  ein eigener kleiner Auftrag.
+
 ## Nächste Schritte
 
 1. Paul: Squash auf main + Tag `2.21.1`, Branch danach lokal und remote löschen (#80/#82).
