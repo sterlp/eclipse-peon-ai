@@ -31,10 +31,15 @@ Restore, Ctrl+T/W, Mikrofon, TurnClaim). Arbeitsliste mit Nahtstellen:
   Toolbar-Eintrag öffnet den Tab, aber der Cursor steht nicht im Input des neuen Tabs. Für
   „neue Conversation starten" wäre das der erwartete Ablauf, entschieden ist es nirgends. Eine Zeile
   im Host, Abnahme durch Pauls Smoke. owner: Paul.
-- ❓ **Hintergrund der Token-Anzeige: jetzt messen oder parken** (Fund 1 aus Pauls Smoke):
-  die Token-Zeile sitzt auf einer anderen Fläche als ihr Header. Ursache ist nicht gemessen —
-  Vorschlag liegt in `peon-plan/` (Messlauf mit Skill `peon-swt-measure-probe`, eine Launch).
-  Parken kostet eine Zeile, Messen einen Launch. owner: Paul.
+- ❓ **Fund 1 der Token-Anzeige: ist der 5-px-Rand gemeint?** (gemessen 30.12.,
+  `peon-plan/token-header-background.md`): Kopf, Token-Widget und Label haben in beiden Themes
+  dieselbe Fläche (hell `#ffffff`, dunkel `#1e1e1e`) — sie kommt aus unserer eigenen CSS-Class
+  `…parts-widget-header-bar-widget`, nicht aus `INHERIT_DEFAULT`. Die einzige Abweichung ist der Rand:
+  der Tab-Composite (`ChatTabbedPane.createTab`) trägt keine CSS-Class und malt sein Default
+  (`#ececec` hell, `#48484c` dunkel), der Kopf sitzt mit 5 px Margin darin — im dunklen Theme ist der
+  Kontrast mit 39 Kanälen stärker als im hellen mit 22. Zwei Fixformen: Margins auf 0 (nur der Rand
+  weg) oder CSS-Class am Tab-Composite (dann wird die ganze Chat-Fläche kopffarben).
+  SOLL-Vorschlag von Jon: Rand auf 0, Fläche lassen. owner: Paul.
 - ❓ **Renamed ein leerer Tab, geht der Name verloren** (gemessen 29.12., nicht angefasst):
   `LaneStore.writeLabel` öffnet den Stream ohne Verzeichnisanlage; das Lane-Dir entsteht heute erst
   durch den History-Write. Ein Tab ohne Conversation hat also kein Verzeichnis — sein Label scheitert

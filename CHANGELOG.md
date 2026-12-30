@@ -11,9 +11,26 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
 
 - **Multi chat tabs** — every tab is its own conversation with its own model and its own history,
   while the workspace context stays shared. ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
+- **New tab from the view toolbar** — the action sits next to the Agent Memory button, so the tab bar
+  is the first row of the chat again; a new tab opens with the cursor in its input field, from the
+  toolbar and from the tab context menu.
+  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 
 ### Fixed
 
+- **A tab title keeps its number** — the title reads `#2 debug startup` instead of losing `#2` on a
+  rename, and renaming starts from the stored label so numbers no longer stack up.
+  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
+- **One codegraph connection per window** — opening a fifth tab no longer starts a fifth
+  `codegraph serve` on the same directory; the connection belongs to the window, a closing tab lets go
+  of its share and nothing else loses its connection.
+  ([docs](org.sterl.llmpeon/docs/tabs/shared-connections.md))
+- **One message per failing MCP server** — however many tabs are open, a server that cannot connect is
+  reported once per window, naming the server and the reason.
+  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
+- **Closing the chat view leaves the error log empty** — the workbench disposes the tab folder before
+  our own teardown runs, which used to surface as `Widget is disposed`.
+  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 - **Agent memory is shared by all chat tabs of a window** — forgetting a guideline now forgets it
   everywhere. Before this every tab kept its own copy of the list, so the next thing a tab stored
   wrote its stale copy back and brought the forgotten guideline to life again.
