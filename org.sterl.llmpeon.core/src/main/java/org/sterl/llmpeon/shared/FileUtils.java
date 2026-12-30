@@ -2,11 +2,18 @@ package org.sterl.llmpeon.shared;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -205,6 +212,65 @@ public class FileUtils {
             throw new RuntimeException("Failed to write " + f, e);
         }
     }
+
+    /**
+     * Deletes {@code root} and everything under it, best effort over the whole walk, and names what
+     * blocked the run: the entries that could not be deleted — an empty list means everything is gone.
+     * Ancestors of a reported entry are never reported again, they only stand there because of it;
+     * that is what makes "empty" really mean "everything gone".
+     *
+     * <p>Never passes {@code FileVisitOption.FOLLOW_LINKS}: a symbolic link is deleted as a link.
+     * Following it would delete files outside the named tree, and a link back into that tree would
+     * turn the walk into a loop. The walk handle is always closed — the entries are collected before
+     * the first delete, so deleting never races its own walk. An I/O failure of the walk itself is
+     * thrown: the tree could not be enumerated, so nothing is claimed about its remainder.
+     *
+     * <p>{@code null} and a missing path are a no-op — the caller often cannot know whether the
+     * directory ever existed. On a store with a read-only bit, that bit is lowered once on the blocked
+     * entry and the delete retried once; the permissions of a parent directory are never touched.
+     * Never logs: the caller decides how a remainder is reported.
+     * See {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
+     */
+    public static List<Path> deleteRecursively(@Nullable Path root) {
+        // NOFOLLOW_LINKS: a symbolic link belongs to the tree it sits in, not to the one it points at
+        if (root == null || !Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        List<Path> entries;
+        try (var walk = Files.walk(root)) {
+            entries = walk.sorted(Comparator.reverseOrder()).toList(); // deepest first: children before their directory
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to walk " + root, e);
+        }
+        var remaining = new ArrayList<Path>();
+        for (var entry : entries) {
+            if (deleteEntry(entry)) continue;
+            // the deepest blocker is the finding; the directory holding it only stays because of it
+            if (remaining.stream().noneMatch(kept -> kept.startsWith(entry))) remaining.add(entry);
+        }
+        return List.copyOf(remaining);
+    }
+
+    /** Deletes one entry, retrying once after lowering its own read-only bit — only where that bit exists. */
+    private static boolean deleteEntry(Path entry) {
+        if (tryDelete(entry)) return true;
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("dos")) return false;
+        try {
+            Files.setAttribute(entry, "dos:readonly", false, LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException | UnsupportedOperationException | IllegalArgumentException noReadOnlyBit) {
+            return false; // this store has no read-only bit to lower - the entry stays as it is
+        }
+        return tryDelete(entry);
+    }
+
+    /** {@link Files#delete(Path)} as a yes/no answer: a blocked entry is a finding, not an exception. */
+    private static boolean tryDelete(Path entry) {
+        try {
+            Files.delete(entry); // not deleteIfExists: an entry gone during the walk is worth reporting
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     
     private static String ending(String v) {
         if (v == "\n") return "'n'";

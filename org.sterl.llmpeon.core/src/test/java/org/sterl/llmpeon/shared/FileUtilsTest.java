@@ -3,11 +3,16 @@ package org.sterl.llmpeon.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -185,4 +190,111 @@ class FileUtilsTest {
         assertThat(result.content()).isEqualTo("xyz mid xyz");
         assertThat(result.count()).isEqualTo(2);
     }
+
+    // --- deleteRecursively (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2) ---
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyDeletesNestedTreeAndReportsNothing() throws IOException {
+        // GIVEN
+        Path root = tempDir.resolve("tree");
+        Path deep = root.resolve("a").resolve("b").resolve("c");
+        Files.createDirectories(deep);
+        Files.writeString(deep.resolve("leaf.txt"), "leaf");
+        Files.writeString(root.resolve("top.txt"), "top");
+        // WHEN
+        var remaining = FileUtils.deleteRecursively(root);
+        // THEN
+        assertThat(remaining).isEmpty();
+        assertThat(Files.exists(root)).isFalse();
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyReportsTheUndeletableEntry() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a delete");
+        Path dir = tempDir.resolve("d");
+        Path lockedDir = dir.resolve("locked");
+        Path free = dir.resolve("free.txt");
+        Path locked = lockedDir.resolve("locked.txt");
+        Files.createDirectories(lockedDir);
+        Files.writeString(free, "free");
+        Files.writeString(locked, "locked");
+        readOnlyDir(lockedDir);
+        try {
+            // GIVEN check, not decoration: if the delete is not blocked here the assertion below
+            // would hold under every mutation (e.g. a run with permissions that enforce nothing)
+            try {
+                Files.delete(locked);
+                fail("fixture does not block the delete of " + locked + " — permissions are not enforced");
+            } catch (IOException expected) {
+                // the entry is really not deletable
+            }
+            // WHEN
+            var remaining = FileUtils.deleteRecursively(dir);
+            // THEN only the deepest blocker is named; dir and lockedDir stand there because of it
+            assertThat(remaining).containsExactly(locked);
+            assertThat(Files.exists(free)).isFalse();
+        } finally {
+            restore(lockedDir);
+        }
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyMissingPathAndNullAreANoOp() {
+        assertThat(FileUtils.deleteRecursively(null)).isEmpty();
+        assertThat(FileUtils.deleteRecursively(tempDir.resolve("never-existed"))).isEmpty();
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyNeverFollowsASymlink() throws IOException {
+        Path root = tempDir.resolve("root");
+        Path target = tempDir.resolve("ziel");
+        Path targetFile = target.resolve("content.txt");
+        Files.createDirectories(root);
+        Files.createDirectories(target);
+        Files.writeString(targetFile, "keep me");
+        Path link = root.resolve("link");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (IOException | UnsupportedOperationException | SecurityException notSupported) {
+            // no assumeNoException in the pinned junit-jupiter — mirrors DiskFileReadToolsTest:66
+            Assumptions.assumeTrue(false, "Symbolic links unavailable: " + notSupported);
+        }
+        // WHEN
+        var remaining = FileUtils.deleteRecursively(root);
+        // THEN the link is deleted as a link, its target outside the tree stays untouched
+        assertThat(remaining).isEmpty();
+        assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
+        assertThat(Files.exists(target)).isTrue();
+        assertThat(Files.exists(targetFile)).isTrue(); // named before reading it: a mutant that followed
+        assertThat(Files.readString(targetFile)).isEqualTo("keep me"); // the link reports the missing file
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyHandlesSingleFileAndEmptyDir() throws IOException {
+        Path file = tempDir.resolve("single.txt");
+        Files.writeString(file, "x");
+        assertThat(FileUtils.deleteRecursively(file)).isEmpty();
+        assertThat(Files.exists(file)).isFalse();
+
+        Path empty = Files.createDirectory(tempDir.resolve("empty"));
+        assertThat(FileUtils.deleteRecursively(empty)).isEmpty();
+        assertThat(Files.exists(empty)).isFalse();
+    }
+
+    /** r-xr-xr-x: still listable, but nothing inside it can be removed. */
+    private static void readOnlyDir(Path dir) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-xr-xr-x"));
+    }
+
+    /** Otherwise JUnit's own cleanup of the temp dir would fail on the blocked directory. */
+    private static void restore(Path dir) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
+
 }
