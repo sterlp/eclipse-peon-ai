@@ -39,11 +39,12 @@ geblieben ist: der Rückgabewert sind die Einträge, die nicht gelöscht werden 
 weg). Der Walk-Handle wird immer geschlossen. `null` und ein fehlender Pfad sind ein No-op, kein
 Fehler — der Aufrufer weiß oft nicht, ob es das Verzeichnis je gab.
 
-Drei heutige Kopien, drei verschiedene Bedeutungen, und das ist der eigentliche Schaden:
+Kopien gibt es mehrere, Bedeutungen drei — und das ist der eigentliche Schaden:
 * `ChatTabbedPane.deleteRecursively()` (Plugin) — meldet jeden Rest einzeln ins Platform-Log.
 * `diskDeleteFile` (Core-Werkzeug) — verschluckt den Einzelfehler kommentarlos und meldet danach
   trotzdem „Deleted: <pfad>".
-* Test-Helfer (`CodegraphTestDoubles`, `LaneStoreTest`, `AiScaffoldAgentTest`) — werfen.
+* Test-Helfer — mehrere Kopien desselben Reverse-Order-Walks (`CodegraphTestDoubles`,
+  `NestedProjectFixture`, `LaneStoreTest`, `SkillServiceTest`), die werfen.
 
 Der Verbraucher entscheidet über die Meldung, nicht die Fähigkeit: das Werkzeug nennt die Reste in
 seiner Ausgabe, ein View-Teardown meldet einmal Zahl und Pfad ins Log, ein Test verlangt „leer".
@@ -64,28 +65,45 @@ Verzeichnisses). Ist er im Harness nicht herstellbar, wird die Klausel nicht in 
 der unter jeder Mutation grün bleibt — dann meldet der Bau die Grenze.
 
 Nicht gemeinsam, und das ist Absicht: `eclipseDeleteResource` löscht über `IResource` (Workspace,
-Local History, Fortschritts-Monitor — andere API, anderer Besitz) und
-`FileAgentHistoryStore.deleteIfExists` löscht eine Einzeldatei, ohne Walk.
+Local History, Fortschritts-Monitor — andere API, anderer Besitz). Kein Walk, aber derselbe
+schluckende Aufsatz: er wiederholt sich an mehreren Einzeldatei-Löschungen
+(`FileAgentHistoryStore`, `PlanFiles`, `FileLlmConfigStore`, `LaneStore`) — für sie gilt die
+No-op-Klausel oben, eine zweite Implementierung brauchen sie nicht.
 
 ## Die Liste (Anfang, wächst beim Bedarf)
 
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
-| Rekursiv löschen mit Restmeldung | `shared.FileUtils` (geplant, R-SH-2) | ❌ — heute drei Kopien, siehe R-SH-2 |
-| Pfad auflösen, normalisieren, kopieren | `shared.FileUtils` | ✅ gebaut, neu: als Verbraucher |
+| Rekursiv löschen mit Restmeldung | `shared.FileUtils` (geplant, R-SH-2) | ❌ — siehe R-SH-2 |
+| Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut, enthält heute einen Existenztest — Vergleichbarkeit ist eine eigene Fähigkeit |
+| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf |
+| Datei kopieren | `shared.FileUtils` | ✅ gebaut |
+| Ganzen Datei-Text lesen oder schreiben | `shared.FileUtils.readString` / `writeString` | ✅ gebaut, wird umgangen: mehrere Stellen entscheiden selbst über Encoding und fehlende Datei |
+| Datei-Text über die Workspace-API (Ressource, Monitor, Team-Provider) | Plugin `parts/shared/IoUtils` | ✅ gebaut — eigene Fähigkeit, nicht mit der Disk-Fähigkeit verwechseln |
+| Inhalt atomar ersetzen (temp + Move) | `shared.FileUtils` (geplant) | ❌ — drei Kopien mit drei Fallback-Semantiken; Dateirechte bleiben beim Aufrufer |
 | Zeilen lesen und formatieren | `shared.FileLines` | ✅ gebaut |
+| Zeilentrenner einer Datei bestimmen und halten | `shared.LineSeparatorUtil` | ✅ gebaut, wird daneben als `lineSeparator()` wiederholt |
 | Suche (regex wörtlich, Cap Disclosure) | `shared.SearchQuery` | ✅ gebaut |
+| Namen-Matching (Wildcard) — eine Regel für Suchen und Erlauben | `shared.StringMatcher` und `shared.RegexUtils` | ❌ zwei Regeln im selben Package: `?` wirkt nur in der Suche, `*` über `/` nur in der Allowlist |
 | Dateitypen-Whitelist | `shared.TextFileTypes` | ✅ gebaut |
 | Log-Auszug | `shared.LogExcerpt` | ✅ gebaut |
-| Größenangabe | `shared.FileUtils.sizeLabel` | ✅ gebaut |
+| Größenangabe | `shared.FileUtils.sizeLabel` | ✅ gebaut, MB-Zweig fehlt — `PictureFile` baut ihn daneben |
 | RAM-Cache mit Cap | `shared.BoundedLruCache` | ✅ gebaut, [bounded-caches.md](bounded-caches.md) R-BC-1 |
+| Dauer lesbar formatieren (mit Stunden) | `shared.StringUtil.humanElapsed` | ❌ — drei Formate; ohne Stunden-Zweig existiert die Kopie in `LiveStatus` |
 | Dauer-/Zeit-Suffix am Tool-Output | `shared.CallStats` | ✅ gebaut, [tool-time-disclosure.md](tool-time-disclosure.md) R-TD-6 |
 
-Die letzten sechs Zeilen sind der Beleg, dass das Muster trägt — es fehlt nicht das Verfahren, es fehlt
+Die ✅-Zeilen sind der Beleg, dass das Muster trägt — es fehlt nicht das Verfahren, es fehlt
 der Eintrag.
+
+Nachweis bei „RAM-Cache mit Cap": Ausnahme ist nur, was nachweislich einen endlichen Schlüsselraum
+hat und das in der Javadoc sagt. Vier Maps arbeiten als Cache; eine erfüllt die Ausnahme und sagt es,
+drei wachsen ungecappt. Beim nächsten Kontakt an einer dieser Klassen wird gecapt.
 
 ## Offene Punkte
 
 - ❓ Ziehen wir die Test-Cleanup-Helfer in dasselbe `FileUtils` oder in einen Test-Support? Jons
   Empfehlung: Produktion und Test nutzen dieselbe Fähigkeit, der Test behält nur seine
   `assertTrue(remaining.isEmpty())`-Form. owner: Jon.
+- ❓ Welche Wildcard-Regel gilt am Ende für Suchen und Erlauben gemeinsam? Die Suche darf mehr
+  finden (`?`, Muster ohne Wildcard als „enthält"), die Allowlist darf nie weiter greifen als heute —
+  eine gemeinsame Regel braucht deshalb zwei klar benannte Modi, keinen Durchschnitt. owner: Jon.

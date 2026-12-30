@@ -31,7 +31,17 @@
   das Eingabefeld war tot (Selektor mit `-styled-text`-Suffix, den kein Widget trägt) — fixed ist die
   helle Regel, beide Sheets haben jetzt dieselbe Selektor-Menge.
 - Doubletten-Sweep (read-only, Paul-Auftrag): `peon-plan/shared-functions-sweep.md` (untracked).
-  Commons-io kommt nicht rein — Begründung bei Jon, Randfälle dürfen aus dem Bericht übernommen werden.
+  Die Liste in [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) ist
+  nachgezogen: vier neue Fähigkeiten (Ganzen Datei-Text lesen/schreiben · Workspace-API als eigene
+  Fähigkeit · atomar ersetzen · Namen-Matching) plus „Pfad vergleichbar machen" und „Zeilentrenner
+  halten", MB-Zweig und Nachweis-Satz beim RAM-Cache. Commons-io kommt nicht rein —
+  `FileUtils.deleteDirectory` verschluckt den ersten Fehler statt die Reste zu nennen (Auftrag von
+  R-SH-2) und eine Fremd-Bundle im p2-Repo ist genau der Issue-#142-Pfad; die Randfälle aus
+  Abschnitt 10 des Berichts übernimmt unsere eigene Implementierung.
+- Linter-Nebenbefund, noch nicht repariert: `write-path-validator.md` meldet `UC_OHNE_REGEL` für
+  UC-WPV-1..4, weil die Regeln dort `R1…R8` heißen und nicht `R-WPV-n`. Regel-IDs sind nicht gelistet
+  (der Linter kennt nur UC-IDs), aber das Schema passt nicht zur Konvention — Umbenennung gehört in
+  den nächsten Zyklus, der die Datei anfasst, inklusive der Querverweise auf `R6`/`R8`.
 - Wartet auf Pauls Smoke auf dem neuen Zweig: Kopf-Fläche hell und dunkel, Clear- und
   Mikrofon-Icon im dunklen Theme. Danach UC-TABS-15-Marker, Flip R-TABS-13, CHANGELOG-Fassung.
 
@@ -53,10 +63,11 @@
    raus, weil sie das überholte Verhalten bewirbt.
 2. Nach dem Release, als Nächstes gebaut (Docs schon geschrieben):
    [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) R-SH-1/R-SH-2 — eine
-   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane:373`,
-   `diskDeleteFile`, drei Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
+   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane`,
+   `diskDeleteFile`, mehrere Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
    den `Files.walk`-Handle nie, und das Werkzeug meldet „Deleted" obwohl Einträge geblieben sind.
-   Eigener Branch von main.
+   Eigener Branch von main. Die andern gelisteten ❌-Fähigkeiten sind Nacharbeit bei Gelegenheit, nicht
+   Teil dieses Slices.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
    neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
    `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.
