@@ -14,7 +14,6 @@ import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Event;
-import org.eclipse.swt.widgets.Label;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService.Kind;
@@ -23,6 +22,7 @@ import org.sterl.llmpeon.parts.ai.PeonAiService.ToolStatus;
 import org.sterl.llmpeon.parts.widget.AiAgentStatusWidget;
 import org.sterl.llmpeon.parts.widget.HeaderBarWidget;
 import org.sterl.llmpeon.parts.widget.TokenHeaderWidget;
+import org.sterl.llmpeon.parts.widget.SurfaceLabel;
 
 /**
  * Workbench-display test for the codegraph indicator in the {@link HeaderBarWidget} (R-CG-8,
@@ -43,7 +43,7 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
         var children = ui(() -> bar.getChildren());
         assertEquals(6, children.length);
         assertTrue("tokens readout expected first", children[0] instanceof TokenHeaderWidget);
-        assertTrue("divider expected second", children[1] instanceof Label);
+        assertTrue("divider expected second, painting its own surface", children[1] instanceof SurfaceLabel);
         assertTrue("roster expected third", children[2] instanceof AiAgentStatusWidget);
         assertTrue("scroll lock toggle expected fourth", children[3] instanceof Button b && b.getSelection() == false
                 && b.getImage() != null);

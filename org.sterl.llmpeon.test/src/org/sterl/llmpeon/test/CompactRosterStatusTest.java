@@ -9,13 +9,13 @@ import java.util.List;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.agent.model.UserInput;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.parts.widget.AiAgentStatusWidget;
+import org.sterl.llmpeon.parts.widget.SurfaceLabel;
 import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 
@@ -86,8 +86,8 @@ public class CompactRosterStatusTest extends AbstractSwtUiTest {
     /** The roster label texts in row order — boss first, then the slaves. */
     private static List<String> texts(Control[] children) {
         return Arrays.stream(children)
-                .filter(Label.class::isInstance).map(Label.class::cast)
-                .map(Label::getText).toList();
+                .filter(SurfaceLabel.class::isInstance).map(SurfaceLabel.class::cast)
+                .map(SurfaceLabel::getText).toList();
     }
 
     private static AiAgent stub(String name, boolean working, boolean compacting) {

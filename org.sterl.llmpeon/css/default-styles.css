@@ -1,14 +1,10 @@
 .org-sterl-llmpeon-parts-widget-header-bar-widget {
     background-color: #FFFFFF;
+    color: #1A1A1A;
 }
 
 Button.org-sterl-llmpeon-parts-widget-header-bar-widget {
     background-color: #FFFFFF;
-}
-
-Label.org-sterl-llmpeon-parts-widget-header-bar-widget {
-    background-color: #FFFFFF;
-    color: #1A1A1A;
 }
 
 .org-sterl-llmpeon-parts-widget-user-question-response-widget {

@@ -11,7 +11,6 @@ import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 import org.sterl.llmpeon.agent.AiAgentStatusModel;
 import org.sterl.llmpeon.agent.AiAgentStatusModel.Entry;
 import org.sterl.llmpeon.agent.AiAgent;
@@ -32,7 +31,10 @@ import org.sterl.llmpeon.parts.shared.SwtUtil;
  * Flat structure: label and button are DIRECT children of this composite — no per-member
  * wrapper. A wrapper composite rendered as a gray box (2026-09-14, Befund 1); a direct child
  * inherits the header background, so the button's paint fill equals the header color, exactly
- * like the hammer in {@link HeaderBarWidget}.
+ * like the hammer in {@link HeaderBarWidget}. The member text is a {@link SurfaceLabel} for the
+ * same reason (R-TABS-13, org.sterl.llmpeon/docs/tabs/chat-tabs.md): a {@code Label} holds the
+ * header's colour but paints platform grey over it, so only a self-painting control reads as part
+ * of the head.
  * <p>
  * Rows are structural: rebuilt only when the team size changes (agent switch PO ↔ non-PO),
  * otherwise each {@link #refresh()} updates label text and button enablement in place — the
@@ -49,7 +51,7 @@ public class AiAgentStatusWidget extends Composite {
 
     /** One rendered team member: its label and (slaves only) compact button + icon — all direct
      *  children of this composite (flat structure, see class javadoc). */
-    private record Row(AiAgent member, Image icon, Label label, Button button) {}
+    private record Row(AiAgent member, Image icon, SurfaceLabel label, Button button) {}
 
     private final Supplier<List<AiAgent>> team;
     private final Consumer<AiAgent> onSlaveCompactClick;
@@ -103,7 +105,7 @@ public class AiAgentStatusWidget extends Composite {
         requestReflow();
     }
 
-    /** Label text for row {@code i}: the "·" prefix separates it from the row before it, then the
+    /** Text of row {@code i}: the "·" prefix separates it from the row before it, then the
      *  dot — 🟡 while the row compacts (R-CT-4, wins over 🟢), 🟢 while it works, none when idle. */
     private static String text(int i, Entry e) {
         var sb = new StringBuilder();
@@ -126,7 +128,7 @@ public class AiAgentStatusWidget extends Composite {
             var member = members.get(i);
             var entry = entries.get(i);
 
-            var label = new Label(this, SWT.NONE);
+            var label = new SurfaceLabel(this, SWT.NONE);
             WidgetCss.applyCssClass(label, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
             Image icon = null;

@@ -1,21 +1,20 @@
 package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.agent.model.UserInput;
 import org.sterl.llmpeon.model.CompactResult;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.parts.widget.AiAgentStatusWidget;
+import org.sterl.llmpeon.parts.widget.SurfaceLabel;
 import org.sterl.llmpeon.shared.AiMonitor;
 import org.sterl.llmpeon.tool.component.SmartToolExecutor;
 
@@ -23,16 +22,19 @@ import dev.langchain4j.data.message.ChatMessage;
 
 /**
  * Regression guard for the FLAT roster (2026-09-14, Befund 1): each team member renders as a
- * Label plus (slaves only) a flat compact Button that are DIRECT children of the roster
+ * SurfaceLabel plus (slaves only) a flat compact Button that are DIRECT children of the roster
  * composite — no per-member wrapper composite, which rendered as a gray box. A direct child
  * inherits the header background, so the button's paint fill equals the header color, like
  * the hammer.
  * <p>
  * Honesty: {@link #rosterIsFlat()} is the falsifiable regression guard (re-introducing a
- * wrapper composite turns it red) — structure only, no theme dependency, always runs. Appearance
- * is deliberately not pinned here: an assertion on {@code getBackground()} reports what a widget
- * holds, never what is painted, so the former white/CSS assertions stayed green over a grey head
- * (R-TABS-13, org.sterl.llmpeon/docs/tabs/chat-tabs.md; Paul 2026-12-31).
+ * wrapper composite turns it red) — structure only, no theme dependency, always runs. The row is
+ * itself a Composite now — it paints its own surface (R-TABS-13,
+ * org.sterl.llmpeon/docs/tabs/chat-tabs.md) — so the guard names the two flat kinds instead of
+ * forbidding composites, and demands that a row holds no child: the wrapper hid its text exactly
+ * that way. Appearance is deliberately not pinned here: an assertion on {@code getBackground()}
+ * reports what a widget holds, never what is painted, so the former white/CSS assertions stayed
+ * green over a grey head (Paul 2026-12-31).
  */
 public class HeaderRosterStructureTest extends AbstractSwtUiTest {
 
@@ -44,17 +46,23 @@ public class HeaderRosterStructureTest extends AbstractSwtUiTest {
             try {
                 roster.layout(true, true);
                 var children = roster.getChildren();
-                // 2 members (boss + slave) → boss label, slave label, slave button — nothing else
+                // 2 members (boss + slave) → boss row, slave row, slave button — nothing else
                 assertEquals(3, children.length);
-                var labels = 0;
+                var rows = 0;
                 var buttons = 0;
                 for (var c : children) {
-                    assertFalse("per-member wrapper composite re-introduced: " + c.getClass().getSimpleName(),
-                            c instanceof Composite);
-                    if (c instanceof Label) ++labels;
+                    // the flat kinds are a member's own surface and its button; anything else — a plain
+                    // Composite in particular — is the wrapper box that rendered as a grey block
+                    assertTrue("per-member wrapper composite re-introduced: " + c.getClass().getSimpleName(),
+                            c instanceof SurfaceLabel || c instanceof Button);
+                    if (c instanceof SurfaceLabel row) {
+                        // the row paints itself, so it holds no child — a wrapper hid its text exactly here
+                        assertEquals("row must not wrap a child control: " + row, 0, row.getChildren().length);
+                        ++rows;
+                    }
                     if (c instanceof Button) ++buttons;
                 }
-                assertEquals(2, labels);
+                assertEquals(2, rows);
                 assertEquals(1, buttons);
                 var button = firstButton(children);
                 // the one button is the slave's compact button, direct child of the roster

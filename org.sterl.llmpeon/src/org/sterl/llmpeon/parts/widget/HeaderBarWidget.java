@@ -11,7 +11,6 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.sterl.llmpeon.agent.AiAgent;
@@ -59,8 +58,8 @@ public class HeaderBarWidget extends Composite {
         layout.marginHeight = 0;
         layout.marginWidth = 4;
         setLayout(layout);
-        // a Label's surface comes only through inherited painting, never through its CSS class —
-        // so this must FORCE it, otherwise the labels stay on the platform grey
+        // every child of the head takes its surface from this composite: the flat buttons and the
+        // SurfaceLabels paint exactly this colour, so the FORCE is what keeps the strip one surface
         setBackgroundMode(SWT.INHERIT_FORCE);
         WidgetCss.applyCssClass(this, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
@@ -70,7 +69,7 @@ public class HeaderBarWidget extends Composite {
         WidgetCss.applyCssClass(tokens, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
 
         // A "·" divider so the cumulative token readout reads as separate from the agent roster.
-        Label divider = new Label(this, SWT.NONE);
+        SurfaceLabel divider = new SurfaceLabel(this, SWT.NONE);
         divider.setText("·");
         divider.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
         WidgetCss.applyCssClass(divider, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
