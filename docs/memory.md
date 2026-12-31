@@ -16,10 +16,14 @@
   `Label.…`-Regel aus beiden Sheets raus, `color:` jetzt genau einmal pro Sheet in der generischen
   Regel. Kein Farbenwert in Java, Farb-Literale auch aus dem Javadoc verbannt. Suite 688/0/0,
   Mutationen AC1 und AC4 rot bewiesen.
-- **Steht aus: Pauls Smoke hell UND dunkel (AC7).** R1 ist damit der einzige offene Beweis: wirkt
-  `color:` auf einem Composite? Sieht Paul dunkle Schrift auf dunklem Grund, gibt Jon N1 frei
-  (Schrift über `EclipseUiUtil.resolveTheme()`, CSS-`color` raus) — sonst nicht. Erst danach
-  R-TABS-13 🚧 → ✅ und `planImplemented`.
+- **Smoke angenommen (Paul 31.12., hell und dunkel) → R-TABS-13 ✅.** R1 ist damit beantwortet:
+  `color:` erreicht den Composite, N1 (Schrift über `EclipseUiUtil`) wird nicht gebaut. Nebenbefund
+  von Paul, jetzt in der Regel stehen: die Schrift war in der nativen Label-Zelle zu klein und ist
+  jetzt der Workbench-Font. Suite 688/0/0, Lint ohne Befund für UC-TABS.
+- Meldungen des Dev gegen den Code prüfen, auch bei grüner Suite — drei falsche Angaben in einem
+  Lauf: „`AiAgentStatusWidget` behält Label" (Code: `SurfaceLabel`, Zeile 131), „Push `890c45e3`"
+  (existiert nicht, Kopf ist `d4ad33c2`) und „`shared-capabilities.md` liegt unter
+  `org.sterl.llmpeon/docs/`" (liegt, wie die Docs sagen, in `org.sterl.llmpeon.core/docs/`).
 - Neues Projekt-Skill `swt-surface-components` (Fläche gehört dem, der sie malt; tote Wege mit
   Tickets; Upstream `microsoft/copilot-for-eclipse` `UiUtils`/`swt/DropdownButton.java`).
   AGENTS.md-Punkt ist nur noch der Auslöser.
@@ -171,7 +175,10 @@
 - [open-points.md](open-points.md) · [resolved-points.md](resolved-points.md) · [open-to-discuss.md](open-to-discuss.md)
 - Modul-Indexen: [Core](../org.sterl.llmpeon.core/docs/index.md), [Plugin](../org.sterl.llmpeon/docs/index.md),
   Theme [tabs/index.md](../org.sterl.llmpeon/docs/tabs/index.md)
-- Arbeitsdateien (untracked): `peon-plan/archive/`, `peon-plan/chat-tabs-smoke-defects.md`,
-  `peon-plan/token-header-background.md`, `peon-plan/dependency-gate-analysis.md`,
-  `peon-plan/browser-engine-skip-task.md`, `peon-plan/old-design-multiple-tabs-paul-and-jon.md`,
-  `peon-plan/pr-195-multi-chat-tabs.md`, `peon-plan/pr-196-agent-memory.md`, `peon-plan/mcp-review.md`
+- Arbeitsdateien (untracked, nach dem Aufräumen am 31.12.): `peon-plan/shared-functions-sweep.md`
+  (Doppeltaten-Jagd, R-SH-1 ist offen) und `peon-plan/archive/` — erledigte Pläne, Notizen und
+  Research, zuletzt `2026-12-31-header-surface-research.md` mit den SWT-Quellen und den abgelehnten
+  Wegen. Frühere Namen dieser Liste sind weg: `chat-tabs-smoke-defects`, `token-header-background`,
+  `browser-engine-skip-task`, `old-design-multiple-tabs-paul-and-jon` (am 31.12. gelöscht oder nach
+  `archive/`), `pr-195-multi-chat-tabs`, `pr-196-agent-memory`, `mcp-review`,
+  `dependency-gate-analysis` (vorher schon nicht mehr im Verzeichnis).

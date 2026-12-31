@@ -59,6 +59,14 @@ Non-negotiables, all of them earned:
 4. Dispose what you create. Widget colours belong to the widget — do not dispose those.
 5. `Composite` is the extension point SWT offers (`Widget.checkSubclass`); subclassing a native
    control is not — the upstream comment says it outright: "Button is NOT intended to be subclassed".
+   Without an empty `checkSubclass()` override a widget outside `org.eclipse.swt.widgets` fails to
+   construct at all (`ERROR_INVALID_SUBCLASS`).
+6. **Own paint changes metrics.** A native label cell measures and draws on its own terms; our own
+   measurement is `GC.textExtent` in `getFont()`, which is the workbench font. After a
+   Label → own-paint swap the text reads one size larger than it did in the cell — verified
+   2026-12-31 on the chat head, where the readouts had been drawing smaller than the rest of the
+   window for as long as anyone remembers. Let the user judge the size; do not compensate with
+   pixel tuning afterwards.
 
 ## Dead ends — do not re-invent these
 

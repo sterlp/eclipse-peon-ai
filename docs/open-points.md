@@ -5,15 +5,24 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2026-12-31 — Kopf-Grau: Ursache benannt, Scope auf ein Control begrenzt (Jon)
 
-- 🔒 Das Grau am Codegraph-Icon ist die Fläche eines `Label`: CSS setzt die Farbe am Widget (der
-  weiße Test war grün), gemalt wird auf cocoa trotzdem die Plattform-Grau. `INHERIT_FORCE` konnte
-  nichts richten, weil die Farbe dort nicht fehlt, sondern das Malen. Regel und Begründung:
-  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13. Pauls Beobachtung „das Grau
-  gibt es erst seit den Tabs" passt: vor den Tabs war die Kopffläche nicht geweißt, die grauen Labels
-  fielen gegen ihre Umgebung nicht auf.
-- ❓ Token-Anzeige und Roster sind dieselben `Label`s und bleiben grau — Paul 31.12.: nur das
-  Codegraph-Icon. Offen, ob wir die Fläche für den ganzen Kopf wollen; dann braucht jedes dieser
-  Elemente denselben Mechanismus, nicht noch eine CSS-Regel.
+- 🔒 Ursache des Kopf-Graus: ein `Label` malt auf cocoa seinen Hintergrund nie — ob die Farbe aus CSS
+  oder vom Widget kommt, ist gleich, sie wird gehalten, nicht gemalt (upstream führt `setBackground`
+  als Hint, die Tickets sind offen). Die Zeile, die das vorher richtete, fiel im August mit
+  `47dde5d7` (#118) — dort ersetzte die CSS-Klasse die explizite Widget-Farbe. Sichtbar wurde der
+  Fehler mit den Tabs, weil deren eigene Composites die Vererbungskette bis zum Part abschneiden.
+  `INHERIT_FORCE` (30.12.) konnte deshalb nichts richten. Regel:
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13; Quellen und abgelehnte Wege:
+  `peon-plan/archive/2026-12-31-header-surface-research.md`.
+- 🔒 Gelöst für den ganzen Kopf, nicht nur für das Icon: `SurfaceLabel` malt Fläche und Text selbst,
+  Verbraucher sind Token-Anzeige, Roster-Namen und Divider; die `Label.…`-Regel ist aus beiden Sheets
+  raus, `color:` steht jetzt genau einmal pro Sheet. Smoke hell und dunkel angenommen (Paul 31.12.).
+  Nebenbefund von Paul: die Schrift war in der nativen Label-Zelle kleiner und ist jetzt der
+  Workbench-Font — passend.
+- ❓ Verwaiste Use-Case-IDs im Test: `UC-WP-154` (`SharedHttpClientModelsTest`,
+  `AiModelParserFailureTest`), `UC-WP-173` (`ThreadSafeMemoryTest`), `UC-MCS-2`
+  (`McpServiceClosedTest`), `UC-TG-4b` (`EclipseGrepToolTest`) — der Linter findet zu keiner der vier
+  eine UC-Überschrift in den Docs. Zu klären im nächsten Zyklus, der diese Dateien anfasst: ID
+  berichtigen oder Marker löschen. Nicht dieses Slices, kein Bau jetzt.
 - ❓ `compactSession` und die 100-Zeichen-Grenze — Paul 31.12., noch ungeprüft, nur notiert: im Log
   läuft ein Handover-Auftrag mit einem kurzen `diskEditFile`-Fragment direkt vor der Zeile
   „🗜 Jon compacted: 210 → 1 messages" durch. Paul dazu wörtlich: „das sind mehr als 100 zeichen,
