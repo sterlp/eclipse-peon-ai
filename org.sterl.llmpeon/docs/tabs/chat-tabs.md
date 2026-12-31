@@ -299,16 +299,24 @@ Then the user reads one message about "github"
 
 ### R-TABS-13 — A tab is one surface, the head does not sit on a grey card 🚧
 
-The composite a tab fills carries the same style class as the head above the chat, and the head's own
-composites pass their surface down to their children (`SWT.INHERIT_FORCE`) — in both themes.
+The composite a tab fills carries the same style class as the head above the chat — in both themes.
 **WEIL** the head paints its own colour while an unstyled container paints the SWT default, and the
-user reads that step as "grey behind the header". A style class is not a surface: on macOS a `Label`
-keeps the platform background however many classes it carries — only a `Button` honours the rule — so
-what paints a label (the codegraph icon, the token readout, the roster) is inheritance from the owning
-composite, never the class. Layout margins stay as they are: removing them would fix one border at the
+user reads that step as "grey behind the header".
+
+A style class is not a surface, and a `Label` has none at all: the engine does reach a label — the
+widget holds the colour, a test on `getBackground()` proved it — and the label still paints the
+platform widget grey over it, while a `Button` with the same rule is correct. Inheriting from the
+owning composite fixes nothing, because the colour is not missing there, only the painting. So an
+indicator that must sit on the head's surface takes the surface its neighbours already use: the
+codegraph icon is a flat button that paints its own rectangle, like scroll lock and hammer beside it
+(Paul 2026-12-31: exactly this one control, nothing else). What the token readout and the roster do is
+not part of this rule. Layout margins stay as they are: removing them would fix one border at the
 cost of the breathing room of the chat and the input block.
+
 Appearance is not held by a test (Paul 2026-12-30): a test that pins "the class is set" stays green
-while the pixels stay wrong, so here the eye of the user and the PO is the check. The surviving half
+while the pixels stay wrong, so here the eye of the user and the PO is the check. Tests that pinned the
+white colour are deleted too (Paul 2026-12-31): `getBackground()` answers what the widget holds, not
+what is painted, so they stayed green over a grey head. The surviving half
 of the removed test — every own icon has a dark sibling — lives on as `IconThemePairTest`
 ([icons.md](../icons.md)).
 

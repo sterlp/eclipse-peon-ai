@@ -60,10 +60,12 @@ Module guides (read when working in one):
 - **Report, don't route around.** If a tool gives a surprising result, report query, scope and the
   expected file — never silently switch from `eclipse*` to `disk*`. That switch hides exactly the
   bug worth finding.
-- **A style class is not a surface.** On cocoa a CSS `background-color` paints a `Button` and never a
-  `Label` — a label takes the surface of its owning composite (`SWT.INHERIT_FORCE`). On an appearance
-  report: name the mechanism from the code, change that one thing, the user looks — no measurement
-  cycle (skill `peon-swt-measure-probe`).
+- **A style class is not a surface.** On cocoa a CSS `background-color` paints a `Button`, never a
+  `Label`: the label *holds* the colour (`getBackground()` reads white — green bait) and paints
+  platform grey over it; `SWT.INHERIT_FORCE` changes nothing, because the colour is not missing there,
+  the painting is. An indicator that must sit on a coloured bar is a flat button painting its own
+  rectangle (`SwtUtil`). On an appearance report: name the mechanism from the code, change that one
+  thing, the user looks — no measurement cycle (skill `peon-swt-measure-probe`).
 - **Docs that describe uncommitted WIP are still committed** with the docs cycle they belong to —
   only the code stays WIP. Likewise the skill-impact ledger (`.agents/skills/wiki/skill-impact.md`)
   rides with its cycle. (Hit 2026-10-16, symbol-rollout close.)

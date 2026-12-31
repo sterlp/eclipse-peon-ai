@@ -23,9 +23,8 @@
   der Fehlschlag (Type.AI statt Type.PROBLEM). Fix-Optionen (1) Salvage und (2) ehrliche
   Fehlermeldung bleiben ❓ offen, (3) Handover-Formgrenze hat Paul selbst gesetzt. Details:
   [open-points.md](open-points.md) im #198-Punkt.
-- Kopf-Grau: Ursache ist `Label` gegen `Button` — die Kopf-CSS malt bei Labels nichts, also vererben
-  die drei Kopf-Composites jetzt die Fläche (`SWT.INHERIT_FORCE`, Commit `95f2c27d`); der
-  Klassen-Test ist gelöscht, Optik prüft Paul direkt. Nach seinem Blick: R-TABS-13 🚧 → ✅.
+- Kopf-Grau, Irrtum von 30.12. (von Paul am 31.12. korrigiert): `INHERIT_FORCE` an den drei
+  Kopf-Composites (`95f2c27d`) hat nichts gerichtet — siehe Stand 2026-12-31.
 
 ## Stand 2026-12-30 nachmittags — Tabs sind auf main, neuer Zweig: Kopf-Fläche und Icon-Themen
 

@@ -3,6 +3,25 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2026-12-31 — Kopf-Grau: Ursache benannt, Scope auf ein Control begrenzt (Jon)
+
+- 🔒 Das Grau am Codegraph-Icon ist die Fläche eines `Label`: CSS setzt die Farbe am Widget (der
+  weiße Test war grün), gemalt wird auf cocoa trotzdem die Plattform-Grau. `INHERIT_FORCE` konnte
+  nichts richten, weil die Farbe dort nicht fehlt, sondern das Malen. Regel und Begründung:
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13. Pauls Beobachtung „das Grau
+  gibt es erst seit den Tabs" passt: vor den Tabs war die Kopffläche nicht geweißt, die grauen Labels
+  fielen gegen ihre Umgebung nicht auf.
+- ❓ Token-Anzeige und Roster sind dieselben `Label`s und bleiben grau — Paul 31.12.: nur das
+  Codegraph-Icon. Offen, ob wir die Fläche für den ganzen Kopf wollen; dann braucht jedes dieser
+  Elemente denselben Mechanismus, nicht noch eine CSS-Regel.
+- ❓ `compactSession` und die 100-Zeichen-Grenze — Paul 31.12., noch ungeprüft, nur notiert: im Log
+  läuft ein Handover-Auftrag mit einem kurzen `diskEditFile`-Fragment direkt vor der Zeile
+  „🗜 Jon compacted: 210 → 1 messages" durch. Paul dazu wörtlich: „das sind mehr als 100 zeichen,
+  deswegen ist das sauber durchgelaufen und du hattest kein compact". Zu klären: erklärt
+  `AgentCompaction.HANDOVER_MIN_CHARS` diese Beobachtung, oder kam die Meldung aus einem anderen
+  Grund — vor jeder Entscheidung zu #198 Option (2).
+
+
 ## 2026-12-30 (nachmittags) — Pauls Smoke bestanden, aber PR-CI rot: kein WebKit auf dem Runner (Jon)
 
 Pauls zweiter Smoke auf `fix/chat-tabs-agent-memory-restore` ist bestanden — bis auf den
