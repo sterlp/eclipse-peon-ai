@@ -182,8 +182,8 @@ public class HandleToolLoopCompactComponent {
         // changes to this prompt only together with the compact tool description!
         req.addMessage(new UserMessage(ToolService.COMPACT_HINT + used + """
                 Save durable facts to docs, memory or skills first, then call 'compactSession'.
-                Write a terse 'handover' (no preamble, max 5 one-line bullets per section, skip empty sections) in this order:
-                STANDING-RULES (no limit): still-valid user rules, verbatim, newest first
+                Write a terse 'handover' (no preamble, max 12 one-line bullets per section, skip empty sections) in this order:
+                STANDING-RULES: still-valid user rules, verbatim, newest first
                 WHAT: goal, decisions with rationale, plan/spec/task paths
                 HOW: only design and changes not yet in files/git
                 NEXT: next concrete step, open questions, blockers
