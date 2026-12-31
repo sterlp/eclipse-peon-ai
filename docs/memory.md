@@ -3,6 +3,28 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
+## Stand 2026-12-31 — Kopf-Fläche: eigenes Component statt CSS-Hoffnung
+
+- Ursache benannt und belegt (Details und Quellen: `peon-plan/header-surface-research.md`): ein
+  `Label` malt auf cocoa seinen Hintergrund nie, egal ob die Farbe aus CSS oder vom Widget kommt —
+  `setBackground` ist laut Javadoc ein Hint, upstream swt#618 und platform.ui#2829 sind offen.
+  `INHERIT_FORCE` (`95f2c27d`) konnte deshalb nichts richten; meine Skill-Bulletn von 30.12. waren
+  zurückzunehmen (Paul) und sind es auch. Die eigentliche Zeilen-Streichung war übrigens August,
+  Commit `47dde5d7` (#118) — zwei Features älter als der Tab-Zyklus, in dem ich sie gesucht habe.
+- Gebaut auf `feature/shared-delete-capability`: Codegraph-Icon als malender Button (`b3179950`),
+  dann `SurfaceLabel` (`05ef0478`, `181e5573`) — Consumenten Token-Anzeige, Roster-Namen, Divider;
+  `Label.…`-Regel aus beiden Sheets raus, `color:` jetzt genau einmal pro Sheet in der generischen
+  Regel. Kein Farbenwert in Java, Farb-Literale auch aus dem Javadoc verbannt. Suite 688/0/0,
+  Mutationen AC1 und AC4 rot bewiesen.
+- **Steht aus: Pauls Smoke hell UND dunkel (AC7).** R1 ist damit der einzige offene Beweis: wirkt
+  `color:` auf einem Composite? Sieht Paul dunkle Schrift auf dunklem Grund, gibt Jon N1 frei
+  (Schrift über `EclipseUiUtil.resolveTheme()`, CSS-`color` raus) — sonst nicht. Erst danach
+  R-TABS-13 🚧 → ✅ und `planImplemented`.
+- Neues Projekt-Skill `swt-surface-components` (Fläche gehört dem, der sie malt; tote Wege mit
+  Tickets; Upstream `microsoft/copilot-for-eclipse` `UiUtils`/`swt/DropdownButton.java`).
+  AGENTS.md-Punkt ist nur noch der Auslöser.
+
+
 ## Stand 2026-12-30 abends — ein Zweig für alles: Löschen + Kopf-Fläche + Icons
 
 - Paul will einen Zweig pro Smoke, kein Branch-Durcheinander: `feature/shared-delete-capability` ist der

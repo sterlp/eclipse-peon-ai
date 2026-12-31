@@ -308,9 +308,13 @@ widget holds the colour, a test on `getBackground()` proved it — and the label
 platform widget grey over it, while a `Button` with the same rule is correct. Inheriting from the
 owning composite fixes nothing, because the colour is not missing there, only the painting. So an
 indicator that must sit on the head's surface takes the surface its neighbours already use: the
-codegraph icon is a flat button that paints its own rectangle, like scroll lock and hammer beside it
-(Paul 2026-12-31: exactly this one control, nothing else). What the token readout and the roster do is
-not part of this rule. Layout margins stay as they are: removing them would fix one border at the
+codegraph icon is a flat button that paints its own rectangle, like scroll lock and hammer beside it.
+Text on the head does the same, in one component: the token readout, the roster names and the divider
+are `SurfaceLabel`s — a component that fills its own rectangle and draws the text on it (Paul
+2026-12-31). Its colours are not its own: it paints what its style class resolves to and falls back to
+the theme pair only where no sheet has been applied, so no colour value lives twice. The `Label` rules
+in both sheets leave the code — a rule that can never paint is a wrong statement, not a safety net.
+Layout margins stay as they are: removing them would fix one border at the
 cost of the breathing room of the chat and the input block.
 
 Appearance is not held by a test (Paul 2026-12-30): a test that pins "the class is set" stays green
