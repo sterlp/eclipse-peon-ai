@@ -24,7 +24,7 @@ import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Control;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
@@ -711,25 +711,28 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
 
     /** The codegraph tooltip of every tab header, in tab order — one UI read, so no torn sample. */
     private List<String> headerTips(List<ChatTab> tabs) {
-        return ui(() -> tabs.stream().map(tab -> codegraphLabel(tab.composite).getToolTipText()).toList());
+        return ui(() -> tabs.stream().map(tab -> codegraphIndicator(tab.composite).getToolTipText()).toList());
     }
 
-    /** The tab header's codegraph label — it carries no text, so the only honest lookup is its
-     *  tooltip prefix (State.tooltip()); found by walking the tab's own widget tree. */
-    private static Label codegraphLabel(Composite root) {
-        var found = findCodegraphLabel(root);
-        if (found == null) throw new AssertionError("no codegraph label found under " + root);
+    /** The tab header's codegraph indicator — it carries no text, so the only honest lookup is its
+     *  tooltip prefix ({@code State.tooltip()}); found by walking the tab's own widget tree. The
+     *  widget TYPE is deliberately not part of the lookup: R-TABS-13 (org.sterl.llmpeon/docs/tabs/
+     *  chat-tabs.md) turned the label into a self-painting button, and a type predicate would fall
+     *  over silently at the next surface change. */
+    private static Control codegraphIndicator(Composite root) {
+        var found = findCodegraphIndicator(root);
+        if (found == null) throw new AssertionError("no codegraph indicator found under " + root);
         return found;
     }
 
-    private static Label findCodegraphLabel(Composite root) {
+    private static Control findCodegraphIndicator(Composite root) {
         for (var child : root.getChildren()) {
-            if (child instanceof Label label && label.getToolTipText() != null
-                    && label.getToolTipText().startsWith("Codegraph")) {
-                return label;
+            var tip = child.getToolTipText();
+            if (tip != null && tip.startsWith("Codegraph")) {
+                return child;
             }
             if (child instanceof Composite composite) {
-                var nested = findCodegraphLabel(composite);
+                var nested = findCodegraphIndicator(composite);
                 if (nested != null) return nested;
             }
         }

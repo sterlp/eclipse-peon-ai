@@ -39,7 +39,7 @@ public class HeaderBarWidget extends Composite {
     private final Supplier<List<ToolStatus>> toolStatus;
     private final TokenHeaderWidget tokens;
     private final AiAgentStatusWidget roster;
-    private final Label codegraph;
+    private final Button codegraph;
     private final Image codegraphOn;    // ON, theme variant of codegraph.svg — preloaded, no leak on state change
     private final Image codegraphOff;   // OFF, dimmed color variant (R-CG-8) — setEnabled(false) does not dim images
     private final Image codegraphError; // platform STOP icon (R-CG-8, Q2=(a))
@@ -94,7 +94,9 @@ public class HeaderBarWidget extends Composite {
 
         // Codegraph indicator (R-CG-8): non-clickable in v1, sits between the scroll lock and the
         // hammer. All state images are preloaded here — setCodegraphState only swaps references.
-        codegraph = new Label(this, SWT.NONE);
+        // A self-painting flat button, not a Label (R-TABS-13): a Label holds the head's colour but
+        // paints the platform grey over it, so only the button reads as part of the head surface.
+        codegraph = SwtUtil.createIndicatorButton(this, null, null);
         codegraph.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
         WidgetCss.applyCssClass(codegraph, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         codegraphOn = ImageUtil.loadImage(this, codegraphIcon(CodegraphConnectionService.Kind.CONNECTED, dark));

@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.MouseTrackAdapter;
+import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Rectangle;
@@ -35,24 +36,47 @@ public class SwtUtil {
         if (icon != null) btn.setImage(icon);
         if (tooltip != null) btn.setToolTipText(tooltip);
 
-        btn.addPaintListener(e -> {
-            Rectangle b = btn.getBounds();
-            e.gc.fillRectangle(0, 0, b.width, b.height);
-            Image img = btn.getImage();
-            if (img != null) {
-                Rectangle ib = img.getBounds();
-                int x = (b.width  - ib.width)  / 2;
-                int y = (b.height - ib.height) / 2;
-                int oldAlpha = e.gc.getAlpha();
-                if (!btn.isEnabled()) e.gc.setAlpha(oldAlpha / 2);
-                e.gc.drawImage(img, x, y);
-                e.gc.setAlpha(oldAlpha);
-            }
-        });
+        btn.addPaintListener(e -> paintIconSurface(btn, e));
 
         addHoverBackground(btn);
 
         return btn;
+    }
+
+    /**
+     * Creates a non-interactive icon indicator that still owns a surface. On cocoa a {@code Label}
+     * never paints its CSS background — it holds the colour and paints the platform widget grey over
+     * it — so an indicator that must sit on a coloured bar is a flat button painting its own
+     * rectangle, exactly like its clickable neighbours. No hover highlight, no selection listener.
+     */
+    public static Button createIndicatorButton(Composite parent, Image icon, String tooltip) {
+        final Button btn = new Button(parent, SWT.PUSH | SWT.NATIVE);
+        if (icon != null) btn.setImage(icon);
+        if (tooltip != null) btn.setToolTipText(tooltip);
+
+        btn.addPaintListener(e -> paintIconSurface(btn, e));
+
+        return btn;
+    }
+
+    /**
+     * The chrome-less paint of an icon button: fill the button's own rectangle with its background —
+     * that fill is what makes the control carry the parent's surface — then draw the image centered,
+     * at half alpha while disabled.
+     */
+    private static void paintIconSurface(Button btn, PaintEvent e) {
+        Rectangle b = btn.getBounds();
+        e.gc.fillRectangle(0, 0, b.width, b.height);
+        Image img = btn.getImage();
+        if (img != null) {
+            Rectangle ib = img.getBounds();
+            int x = (b.width  - ib.width)  / 2;
+            int y = (b.height - ib.height) / 2;
+            int oldAlpha = e.gc.getAlpha();
+            if (!btn.isEnabled()) e.gc.setAlpha(oldAlpha / 2);
+            e.gc.drawImage(img, x, y);
+            e.gc.setAlpha(oldAlpha);
+        }
     }
 
     /**
