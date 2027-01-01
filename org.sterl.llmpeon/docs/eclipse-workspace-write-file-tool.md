@@ -20,9 +20,10 @@ Pfad, sonst aus `currentProject`.
 
 Ergebnis-Meldung für die ganze Familie: ein schreibendes Werkzeug nennt den aufgelösten Eclipse-Pfad nur,
 wenn die Auflösung von der Eingabe abweicht (R-WN-6), sonst das kurze Erfolgswort — eine Konstante, denn
-eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Nachzuziehen ❌: `eclipseWriteFile` und
-`eclipseReplaceLines` geben heute nichts zurück, das Modell liest das wörtliche `Success` ohne jeden
-Hinweis, und `eclipseRefreshProject` tippt das Wort handgeschrieben.
+eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Nachzuziehen ❌: `eclipseWriteFile`, `eclipseReplaceLines` und
+`eclipseInsertLines` geben heute nichts zurück, das Modell liest das wörtliche `Success` ohne jeden
+Hinweis, und `eclipseRefreshProject` tippt das Wort handgeschrieben. Eine Absage wirft jedes
+Schreib-Werkzeug der Familie — auch `eclipseDeleteResource`, das einen Text zurückgibt.
 
 ### `eclipseDeleteResource(filePath)`
 
