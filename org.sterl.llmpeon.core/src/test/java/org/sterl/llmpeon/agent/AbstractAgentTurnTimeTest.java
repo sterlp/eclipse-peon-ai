@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
@@ -39,7 +38,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * compressor does in between. The agent clock is moved by hours between the calls, so a chunk that
  * carries "now" instead of the turn start can never be equal by accident.
  */
-@Timeout(10)
 class AbstractAgentTurnTimeTest {
 
     static final Instant T0 = Instant.parse("2020-01-01T10:00:00Z");

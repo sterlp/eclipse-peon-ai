@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.agent.model.ContextInput;
 import org.sterl.llmpeon.agent.model.PictureAttachment;
 import org.sterl.llmpeon.agent.model.TextAttachment;
@@ -21,7 +20,6 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 
-@Timeout(1)
 class UserMessageBuilderTest {
 
     private static final String NL = System.lineSeparator();

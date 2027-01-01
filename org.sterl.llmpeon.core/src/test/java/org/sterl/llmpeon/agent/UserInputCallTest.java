@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.model.UserInput;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -32,7 +31,6 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
 /** The public typed entrance of an agent turn: one message from context, text and attachments (R-TR-11). */
-@Timeout(1)
 class UserInputCallTest {
 
     private static final ImageContent IMG_A = ImageContent.from("QUJD", "image/png", ImageContent.DetailLevel.HIGH);

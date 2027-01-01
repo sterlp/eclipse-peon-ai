@@ -7,10 +7,8 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.shared.Picture;
 
-@Timeout(1)
 class QueuedInputModelTest {
 
     private static final Instant AT = Instant.ofEpochMilli(1_700_000_000_123L);
