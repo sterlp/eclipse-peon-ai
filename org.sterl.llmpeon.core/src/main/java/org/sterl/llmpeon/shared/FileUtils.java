@@ -240,15 +240,17 @@ public class FileUtils {
      * {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
      */
     public static DeleteResult deleteRecursively(@Nullable Path root) {
-        return deleteRecursively(root, FileUtils::deleteOne);
+        return deleteRecursively(root, FileUtils::deleteEntry);
     }
 
     /**
      * Seam for the delete of a single entry, so a test can play a process that was faster on one entry
      * ({@code docs/architecture.md}, „Testbarkeit — Nähte für echte Abhängigkeiten"): only the effect comes
      * from outside — the enumeration, the order and the abort stay real. {@code delete} answers
-     * {@code null} for a deleted entry, the failure that stopped it otherwise. Package-private on purpose:
-     * production has one path through the capability.
+     * {@code null} for a deleted entry, the failure that stopped it otherwise, and it stands for the whole
+     * step of {@link #deleteEntry}: a cause played here must not be healed afterwards by the real file
+     * system, or the same test answers differently per platform. Package-private on purpose: production has
+     * one path through the capability.
      */
     static DeleteResult deleteRecursively(@Nullable Path root, EntryDelete delete) {
         // NOFOLLOW_LINKS: a symbolic link belongs to the tree it sits in, not to the one it points at
@@ -270,17 +272,26 @@ public class FileUtils {
                 deleted++; // one that vanished during the run is gone, which is all the caller wanted
                 continue;
             }
-            failure = retryWithoutReadOnlyBit(entry, failure);
-            if (failure == null) {
-                deleted++;
-                continue;
-            }
             return DeleteResult.blocked(deleted, entries.size(), entry, failure);
         }
         return DeleteResult.complete(deleted, entries.size());
     }
 
-    /** The delete of one entry, as {@link #deleteRecursively(Path, EntryDelete)} takes it from a test. */
+    /**
+     * Production's delete of one entry: plain delete, then one more attempt with the entry's own read-only
+     * bit lowered. The retry belongs to this step and not to the loop above — it reaches into the real file
+     * system, so it may never run over a cause a test answered through the seam.
+     */
+    private static @Nullable IOException deleteEntry(Path entry) {
+        var failure = deleteOne(entry);
+        if (failure == null || failure instanceof NoSuchFileException) return failure;
+        return retryWithoutReadOnlyBit(entry, failure);
+    }
+
+    /**
+     * The delete of one entry: what {@link #deleteEntry} does in production, and what
+     * {@link #deleteRecursively(Path, EntryDelete)} takes from a test instead.
+     */
     @FunctionalInterface
     interface EntryDelete {
         /** {@code null} when the entry is gone, the reason it is not otherwise. */
