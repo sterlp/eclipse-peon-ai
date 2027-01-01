@@ -4,6 +4,37 @@
 > main nicht an (memory-Regel vom 28.12.).
 
 
+## Stand 2027-01-01 (abends) — zweiter Slice: Lösch-Untergrenze, Link-Ehrlichkeit, Auflösungs-Hinweis
+
+- Pauls KI-Smoke an `diskDeleteFile`/`eclipseDeleteResource` fand einen echten Bug und drei Risiken.
+  Decide: Symlink-Fix ja, Erfolgs-Pfad nur bei Abweichung plus Erfolgswort-Konstante, Scope- und
+  Groß/Kleinschreibung angenommen, Untergrenze **Variante B** („wenn die basis drin ist erlauben wir
+  die auch nicht … wichtig ist nur das wir alles andere erlauben").
+- SOLL geschrieben und im Repo (`415c0bdc`, `0292f5b2`): `shared-capabilities.md` R-SH-3/UC-SH-2
+  (Ein Link ins Leere ist ein Eintrag) und R-SH-4/UC-SH-3 (nie, was die Basis enthält);
+  `workspace-nesting.md` R-WN-6/UC-WN-6 (vierstufige Auflösungsordnung + Abweichung im Schreib-Ergebnis)
+  und R-WN-7/UC-WN-7 (projekt-relative Absage nennt ihr Scope-Projekt; die R-WN-5-Begründung ist
+  entfallen); `disk-file-write-tool.md` E5 **neu gefasst** (ersetzt „immer absoluter Pfad", ✅ 2026-09-06)
+  plus Absage mit Basis; `eclipse-workspace-write-file-tool.md` Ergebnis-Meldung und „eine Absage wirft".
+  Zwei 🔒-Zeilen in `resolved-points.md` (Agentur-Scope inkl. Shell-Lücke, Case-Insensitivity),
+  vier Punkte in `open-points.md` (u. a. ❓ `eclipseDeleteResource("/projekt")` bleibt unentschieden).
+- Plan `peon-plan/active-plan.md` (A = core/Disk, B = plugin/Eclipse) ist von Jon abgenommen;
+  Jons fünf Antworten aus §10: D4 ja (voller Erfolg = `Success`, Abweichung = `Deleted: <pfad>`),
+  E5 auf alle drei void-Schreibwerkzeuge der Disk-Familie, Satzbau-Vorschläge übernommen,
+  `unresolvedHint(path, Optional<IProject>)` ohne 1-Arg-Überladung, lesende Familie bleibt beim
+  alten Hinweis-Text. **Inkrement A ist freigegeben, noch nicht gebaut.**
+- Gemessen statt geraten: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit `Success`
+  (`DefaultToolExecutor.java:346-347`; `null` → `"null"`, Zeile 350) — im Bestand already bewiesen durch
+  `DynamicRootsWriteValidatorTest:114/118`. Basis der `disk*`-Familie ist der Workspace-Root
+  (`SharedToolsComponent.java:80`), nie ein Projekt. Der Existenztest in `FileUtils.resolve:108` ist
+  ein toter Guard. Review-Filter lässt die Shell durch (`AiReviewAgent.java:77`), und die
+  Shell-Bestätigung ist ungesetzt per Default (`ShellApprovalService.java:43-58`).
+- Nicht committet und nicht Jon gehören: `org.sterl.llmpeon.test/ai-e2e-test/file-delete-tool-test.md`
+  (Rest aus Pauls Smoke, gemeldet) und `org.sterl.llmpeon/Bildschirmfoto*.heic`.
+  Lint-Baseline unverändert vier Altfindings `UC_OHNE_REGEL UC-WPV-1..4`, 329/329 UC-Definitionen.
+
+
+
 ## Stand 2027-01-01 — Löschen meldet seinen Blocker, Zeitgrenzen mit Grund
 
 - Branch `feature/shared-delete-capability` (Base main `1c35772a`), Head `f446f898`. Inhalt:
