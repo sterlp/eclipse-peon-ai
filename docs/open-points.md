@@ -11,8 +11,8 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   `47dde5d7` (#118) — dort ersetzte die CSS-Klasse die explizite Widget-Farbe. Sichtbar wurde der
   Fehler mit den Tabs, weil deren eigene Composites die Vererbungskette bis zum Part abschneiden.
   `INHERIT_FORCE` (30.12.) konnte deshalb nichts richten. Regel:
-  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13; Quellen und abgelehnte Wege:
-  `peon-plan/archive/2026-12-31-header-surface-research.md`.
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13; tote Wege mit ihren Upstream-
+  Tickets stehen in skill `swt-surface-components`.
 - 🔒 Gelöst für den ganzen Kopf, nicht nur für das Icon: `SurfaceLabel` malt Fläche und Text selbst,
   Verbraucher sind Token-Anzeige, Roster-Namen und Divider; die `Label.…`-Regel ist aus beiden Sheets
   raus, `color:` steht jetzt genau einmal pro Sheet. Smoke hell und dunkel angenommen (Paul 31.12.).

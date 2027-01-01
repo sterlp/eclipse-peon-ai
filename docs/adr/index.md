@@ -96,3 +96,5 @@ isn't clear from a rule/BDD.
 
 
 
+| [0088](0088-loeschen-bricht-ab-und-commons-io-bleibt-draussen.md) | Rekursives Löschen bricht beim ersten Blocker ab und liefert Ergebnis statt Wurf; `commons-io` bleibt draußen (verschluckte erste Exception, Rechte des Eltern-Verzeichnisses, Fremd-Bundle im p2-Repo = Issue #142) — Paul: ein benannter Pfad ist eine Behebung, eine Liste von Blockern nicht | Accepted (2027-01-01, Paul + Jon) |
+
