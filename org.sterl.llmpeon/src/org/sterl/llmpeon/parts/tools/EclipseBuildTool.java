@@ -234,7 +234,7 @@ public class EclipseBuildTool extends AbstractEclipseTool {
         try {
             onTool("Refresh " + projectName);
             projectRef.refreshLocal(IResource.DEPTH_INFINITE, getProgressMonitor());
-            return "Success";
+            return SUCCESS;
         } catch (CoreException e) {
             throw new RuntimeException("Filed to build " + projectRef.getName(), e);
         }

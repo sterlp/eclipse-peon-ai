@@ -86,7 +86,7 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
     }
 
     @Tool("Replace a single line in a workspace file by 1-based line number. newContent may span multiple lines.")
-    public void eclipseReplaceLines(
+    public String eclipseReplaceLines(
             @P(description = "workspace-relative path", name = "filePath") String filePath,
             @P(description = "line to replace (1-based)", name = "line") Integer line,
             @P(description = "replacement text", name ="newContent") String newContent) {
@@ -96,16 +96,18 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         ArgsUtil.requireNonNull(newContent, "newContent");
         validateWrite(filePath);
 
-        var inFile = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var inFile = EclipseUtil.resolveInEclipse(filePath, scope);
         if (inFile.isEmpty() || !(inFile.get() instanceof IFile eclipseFile)) {
             throw new IllegalArgumentException("Cannot write unknown file in eclipse " + filePath
-                    + EclipseUtil.unresolvedHint(filePath));
+                    + EclipseUtil.unresolvedHint(filePath, scope));
         }
         String content = readFile(eclipseFile);
         String newFullContent = FileLines.replaceLines(content, line, line, newContent);
 
         IoUtils.writeFile(eclipseFile, newFullContent, getProgressMonitor());
         monitor.onFileUpdate(new AiFileUpdate(JdtUtil.pathOf(eclipseFile), content, newFullContent));
+        return resultNote(filePath, eclipseFile);
     }
 
     private String readFile(IFile eclipseFile) {
@@ -125,10 +127,11 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         validateWrite(filePath);
         if (newString == null) newString = "";
 
-        var inFile = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var inFile = EclipseUtil.resolveInEclipse(filePath, scope);
         if (inFile.isEmpty() || !(inFile.get() instanceof IFile eclipseFile)) {
             throw new IllegalArgumentException("Cannot write unknown file in eclipse " + filePath
-                    + EclipseUtil.unresolvedHint(filePath));
+                    + EclipseUtil.unresolvedHint(filePath, scope));
         } else {
             String content = readFile(eclipseFile);
             var edit = FileUtils.applyEdit(filePath, content, oldString, newString);
@@ -142,7 +145,7 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
     }
 
     @Tool("Write file to workspace. Creates parent dirs and overwrites if exists.")
-    public void eclipseWriteFile(
+    public String eclipseWriteFile(
             @P(description = "workspace-relative path", name = "filePath") 
             String filePath,
             @P(name = "content") 
@@ -158,7 +161,7 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
             IoUtils.writeFile(eclipseFile, content, getProgressMonitor());
             monitor.onFileUpdate(new AiFileUpdate(JdtUtil.pathOf(eclipseFile), old, content));
             onTool("Overwrite file " + JdtUtil.pathOf(eclipseFile));
-            return;
+            return resultNote(filePath, eclipseFile);
         }
 
         var targetProject = EclipseUtil.findOpenProject(filePath);
@@ -185,10 +188,11 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         IFile file = writeFileToProject(targetProject.get(), projectRelativePath, content);
         monitor.onFileUpdate(new AiFileUpdate(JdtUtil.pathOf(file), "", content));
         onTool("Created file " + JdtUtil.pathOf(file));
+        return resultNote(filePath, file);
     }
 
     @Tool("precise, line-targeted updates/insert into a file at a specific position. Omit afterLine to append at end. 0 inserts before the first line (prepend). 1..n inserts after that line.")
-    public void eclipseInsertLines(
+    public String eclipseInsertLines(
             @P(description = "workspace-relative path", name = "filePath") String filePath,
             @P(description = "1-based line to insert after; omit to append, 0 to prepend",
                name = "afterLine", required = false) Integer afterLine,
@@ -198,16 +202,18 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         ArgsUtil.requireNonNull(newContent, "newContent");
         validateWrite(filePath);
 
-        var inFile = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var inFile = EclipseUtil.resolveInEclipse(filePath, scope);
         if (inFile.isEmpty() || !(inFile.get() instanceof IFile eclipseFile)) {
             throw new IllegalArgumentException("Cannot write unknown file in eclipse " + filePath
-                    + EclipseUtil.unresolvedHint(filePath));
+                    + EclipseUtil.unresolvedHint(filePath, scope));
         }
         String content = readFile(eclipseFile);
         String newFullContent = FileLines.insertLines(content, afterLine, newContent);
         
         IoUtils.writeFile(eclipseFile, newFullContent, getProgressMonitor());
         monitor.onFileUpdate(new AiFileUpdate(JdtUtil.pathOf(eclipseFile), content, newFullContent));
+        return resultNote(filePath, eclipseFile);
     }
     @Tool("Rename or move a workspace file or directory. Creates target parent folders. Paths must be workspace-qualified: /project/path.")
     public String eclipseRenameResource(
@@ -222,7 +228,9 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         validateWrite(targetPath);
 
         var source = EclipseUtil.resolveInEclipse(sourcePath, Optional.ofNullable(currentProject));
-        if (source.isEmpty()) throw new IllegalArgumentException("Not found: " + sourcePath + EclipseUtil.unresolvedHint(sourcePath));
+        if (source.isEmpty())
+            throw new IllegalArgumentException("Not found: " + sourcePath
+                    + EclipseUtil.unresolvedHint(sourcePath, Optional.ofNullable(currentProject)));
 
         var resource = source.get();
         if (EclipseUtil.resolveInEclipse(targetPath, Optional.ofNullable(currentProject)).isPresent()) {
@@ -255,7 +263,9 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         validateWrite(targetPath);
 
         var source = EclipseUtil.resolveInEclipse(sourcePath, Optional.ofNullable(currentProject));
-        if (source.isEmpty()) throw new IllegalArgumentException("Not found: " + sourcePath + EclipseUtil.unresolvedHint(sourcePath));
+        if (source.isEmpty())
+            throw new IllegalArgumentException("Not found: " + sourcePath
+                    + EclipseUtil.unresolvedHint(sourcePath, Optional.ofNullable(currentProject)));
 
         var resource = source.get();
         if (!(resource instanceof IFile)) throw new IllegalArgumentException("Not a file: " + sourcePath);
@@ -296,8 +306,15 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
         ArgsUtil.requireNonBlank(filePath, "filePath");
         validateWrite(filePath);
 
-        var file = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
-        if (file.isEmpty()) return "Not found: " + filePath + EclipseUtil.unresolvedHint(filePath);
+        var scope = Optional.ofNullable(currentProject);
+        var file = EclipseUtil.resolveInEclipse(filePath, scope);
+        if (file.isEmpty()) {
+            // a refusal of this family throws, like every writing tool of it
+            // (org.sterl.llmpeon/docs/eclipse-workspace-write-file-tool.md) — a returned text would read
+            // like a result the model can act on
+            throw new IllegalArgumentException("Cannot delete unknown resource in eclipse " + filePath
+                    + EclipseUtil.unresolvedHint(filePath, scope));
+        }
 
         try {
             try {
@@ -306,10 +323,26 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
                 file.get().delete(IResource.FORCE, getProgressMonitor());
             }
             onTool("Deleting " + JdtUtil.pathOf(file.get()));
-            return "Deleted";
+            return resultNote(filePath, file.get());
         } catch (CoreException e) {
             throw new RuntimeException("Failed to delete " + filePath, e);
         }
+    }
+
+    /**
+     * R-WN-6 (org.sterl.llmpeon/docs/workspace-nesting.md): what a change of this family answers — the short
+     * success word when the request already was the resolved workspace path, otherwise the path the
+     * resolution chose. A project switch of an absolute path is named in the words of
+     * {@link EclipseUtil#resolvedViaNote}, so both families say it identically; everything else that
+     * deviated — a relative request, another root — gets the short form. The chat line names the path
+     * either way, so this is the model's copy, not the user's.
+     */
+    private String resultNote(String requestedPath, IResource resolved) {
+        var via = EclipseUtil.resolvedViaNote(requestedPath, resolved);
+        if (!via.isEmpty())
+            return via;
+        var actual = JdtUtil.pathOf(resolved);
+        return actual.equals(requestedPath) ? SUCCESS : "resolved via " + actual;
     }
 
     private IFile writeFileToProject(IProject targetProject, String projectRelativePath, String content) {

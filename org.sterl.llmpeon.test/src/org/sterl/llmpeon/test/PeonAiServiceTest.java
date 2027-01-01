@@ -335,8 +335,9 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
         // AND
         aiService.getActiveAgent().getMemory().clear();
         // AND no plan in the workspace — setProject re-establishes the reference of an active plan
-        // agent (R-PT-5), so the delete has to precede the binding for this GIVEN to hold
-        aiService.getToolService().getTool(EclipseWorkspaceWriteFileTool.class).get().eclipseDeleteResource("peon-plan");
+        // agent (R-PT-5), so the delete has to precede the binding for this GIVEN to hold. The base
+        // helper, because a fresh fixture has no plan folder at all and R-WN-6 makes the tool refuse one.
+        eclipseDeleteResource("peon-plan");
         aiService.setProject(project);
 
         // WHEN

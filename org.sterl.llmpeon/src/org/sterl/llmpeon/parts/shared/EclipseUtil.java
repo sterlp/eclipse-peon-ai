@@ -336,18 +336,20 @@ public class EclipseUtil {
     }
 
     /**
-     * R-WN-5: why a path could not be resolved, as a sentence to append to the tool's own "not found"
-     * line. Never throws, and never empty for a real path — a diagnosis must not turn an error into a
-     * crash, and a bare "not found" is a lie when the file does exist.
+     * R-WN-5 (org.sterl.llmpeon/docs/workspace-nesting.md): why a path could not be resolved, as a sentence
+     * to append to the tool's own "not found" line. Never throws, and never empty for a real path — a
+     * diagnosis must not turn an error into a crash, and a bare "not found" is a lie when the file does exist.
      * <p>
-     * Only a workspace-absolute path is read as naming a project in segment 1 — a project-relative path
-     * starts inside a folder of the scope's project, which the resolver cannot know.
+     * Only a workspace-absolute path is read as naming a project in segment 1. For a path without that
+     * leading slash the scope of the call is the only project that can be named (R-WN-7): pass the project
+     * the tool resolved against — every tool has one to hand — and without it the diagnosis stays generic,
+     * because an invented project name is worse than no diagnosis at all.
      */
-    public static String unresolvedHint(String path) {
+    public static String unresolvedHint(String path, Optional<IProject> scopeProject) {
         if (StringUtil.hasNoValue(path))
             return "";
         try {
-            return diagnoseUnresolved(path);
+            return diagnoseUnresolved(path, scopeProject);
         } catch (Exception e) {
             return GENERIC_UNRESOLVED;
         }
@@ -373,6 +375,10 @@ public class EclipseUtil {
      * R-WN-4 (org.sterl.llmpeon/docs/workspace-nesting.md): resolving a workspace path into another project's
      * view of the same file has to be named — R-WN-1 forbids a silent re-translation. Empty for an exact hit
      * and for project-relative requests, where another root is the normal case.
+     * <p>
+     * Empty here does not mean nothing worth saying to every caller: the writing family names a deviation of
+     * its own too, the short {@code resolved via <path>} of a request that landed under another root
+     * (R-WN-6), which this note has never carried.
      */
     public static String resolvedViaNote(String requestedPath, IResource resolved) {
         if (StringUtil.hasNoValue(requestedPath) || !requestedPath.startsWith("/"))
@@ -392,11 +398,14 @@ public class EclipseUtil {
     private static final String GENERIC_UNRESOLVED =
             " No resource at that path in the workspace tree — check the path or search for the file name with eclipseSearchFiles.";
 
-    private static String diagnoseUnresolved(String path) {
+    private static String diagnoseUnresolved(String path, Optional<IProject> scopeProject) {
         if (!path.startsWith("/"))
-            // project-relative scope: segment 1 is a folder of the scope's project, and naming it as a
-            // project would be a reason the caller cannot check — the same rule resolvedViaNote applies
-            return GENERIC_UNRESOLVED;
+            // R-WN-7: the first segment is a folder of the project this call searched in, not a project
+            // name — so the scope is named (it is a fact the caller can check), and only where there was no
+            // scope at all does the diagnosis stay with the generic help
+            return scopeProject
+                    .map(scope -> " Searched in project '" + scope.getName() + "' —" + GENERIC_UNRESOLVED)
+                    .orElse(GENERIC_UNRESOLVED);
         var name = projectNameOf(path);
         if (StringUtil.hasNoValue(name))
             return GENERIC_UNRESOLVED;

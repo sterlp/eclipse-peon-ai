@@ -598,4 +598,88 @@ public class EclipseWorkspaceWriteFileToolTest extends AbstractIntegrationTest {
         assertEquals("the previous content", update.oldContent());
         assertEquals("the new content", update.newContent());
     }
+
+    // UC-WN-6
+    @Test
+    public void writeRelativePathDisclosesResolvedPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN a file that is only resolvable by its bare name through the "src/" step of the order (R-WN-6)
+        var name = "UcWn6SrcProbe.txt";
+        var underSrc = "/test_project/src/" + name;
+        tool.setCurrentProject(project);
+        eclipseWriteFile(underSrc, "stand 1");
+
+        try {
+            // WHEN the model writes it the way its executor calls the tool - by that bare name
+            var answer = modelAnswer(tool, "eclipseWriteFile",
+                    "{\"filePath\": \"" + name + "\", \"content\": \"stand 2\"}");
+
+            // THEN the answer names the path the resolution landed on; the project the write really
+            // happened in is no longer something the model has to guess
+            assertTrue("expected the resolved path in:\n" + answer, answer.contains("resolved via " + underSrc));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(underSrc, 0, 0));
+        } finally {
+            eclipseDeleteResource(underSrc);
+        }
+    }
+
+    /**
+     * Contract pin without a UC marker: a void tool answered this request with the same short word, so
+     * nothing here could have been red before the change — it pins only that an exact request is never
+     * padded with a path (skill test-honesty). The red counterpart of UC-WN-6 is the delete tool.
+     */
+    @Test
+    public void writeExactPathAnswersSuccessWordWithoutPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN the model already asked with the exact workspace path
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/writeExact_" + System.nanoTime() + ".txt";
+
+        // WHEN the write goes through
+        var answer = tool.eclipseWriteFile(fileName, "x");
+
+        // THEN one word, no path - the file itself is named in the chat line
+        assertEquals("Success", answer);
+        assertEquals("   1: x\n", readTool.eclipseReadFile(fileName, 0, 0));
+        eclipseDeleteResource(fileName);
+    }
+
+    // UC-WN-6
+    @Test
+    public void deleteExactPathAnswersSuccessWord() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN the model already hands over the exact path the tool will use
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/deleteExact_" + System.nanoTime() + ".txt";
+        eclipseWriteFile(fileName, "x");
+
+        // WHEN the delete goes through
+        var answer = tool.eclipseDeleteResource(fileName);
+
+        // THEN one short word, no path — the path is in the chat line. Literal on purpose: it pins the word
+        // the model reads, not the constant that answers a void tool.
+        assertEquals("Success", answer);
+        assertFalse("the path does not belong in the answer:\n" + answer, answer.contains(fileName));
+    }
+
+    /**
+     * A refusal of this family throws instead of answering a text
+     * (org.sterl.llmpeon/docs/eclipse-workspace-write-file-tool.md, „Eine Absage wirft jedes
+     * Schreib-Werkzeug"). No UC marker: no UC heading fixes the throw.
+     */
+    @Test
+    public void deleteMissingResourceThrows() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        tool.setCurrentProject(project);
+        var missing = "/test_project/deleteMissing_" + System.nanoTime() + ".txt";
+
+        // WHEN nothing stands at the asked path
+        var failure = assertThrows(IllegalArgumentException.class, () -> tool.eclipseDeleteResource(missing));
+
+        // THEN the refusal says what it could not delete, and why nothing was found
+        assertTrue("expected the path in:\n" + failure.getMessage(),
+                failure.getMessage().contains("Cannot delete unknown resource in eclipse " + missing));
+        assertTrue("expected the generic diagnosis in:\n" + failure.getMessage(),
+                failure.getMessage().contains("No resource at that path"));
+    }
 }

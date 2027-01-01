@@ -64,7 +64,8 @@ public class EclipseGrepTool extends AbstractEclipseTool {
         } else {
             var resource = EclipseUtil.resolveInEclipse(path, Optional.ofNullable(currentProject));
             if (resource.isEmpty()) {
-                throw new IllegalArgumentException("Path not found: " + path + EclipseUtil.unresolvedHint(path)
+                throw new IllegalArgumentException("Path not found: " + path
+                        + EclipseUtil.unresolvedHint(path, Optional.ofNullable(currentProject))
                         + " Check your query or leave the path empty.");
             }
             if (resource.get() instanceof IContainer c) {

@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.core.resources.IProject;
@@ -287,14 +288,14 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
 
         var sep = System.lineSeparator();
         var neighborPath = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/lines-120.txt";
-        var neighborMiss = "No eclipse file found for '" + neighborPath + "'." + EclipseUtil.unresolvedHint(neighborPath);
+        var neighborMiss = "No eclipse file found for '" + neighborPath + "'." + EclipseUtil.unresolvedHint(neighborPath, Optional.of(project));
         assertEquals(neighborMiss + sep + "Did you mean:" + sep
                 + "/" + PeonTestFixture.PROJECT_NAME + "/data/lines-120.txt",
                 tool.eclipseReadFile(neighborPath, null, null));
         assertEquals("No refresh for positive match", 0, refreshCalls[0]);
 
         var missingPath = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/RtSuggestionMissing_20261116.txt";
-        var missingMiss = "No eclipse file found for '" + missingPath + "'." + EclipseUtil.unresolvedHint(missingPath);
+        var missingMiss = "No eclipse file found for '" + missingPath + "'." + EclipseUtil.unresolvedHint(missingPath, Optional.of(project));
         assertEquals("Expected exact old miss without suggestions",
                 missingMiss, tool.eclipseReadFile(missingPath, null, null));
         assertEquals("One refresh for empty search", 1, refreshCalls[0]);
@@ -317,7 +318,7 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
 
         var sep = System.lineSeparator();
         var neighborPath = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/lines-120.txt";
-        var neighborMiss = "No eclipse file found for '" + neighborPath + "'." + EclipseUtil.unresolvedHint(neighborPath);
+        var neighborMiss = "No eclipse file found for '" + neighborPath + "'." + EclipseUtil.unresolvedHint(neighborPath, Optional.of(project));
         assertEquals(neighborMiss + sep + "Did you mean:" + sep
                 + "/" + PeonTestFixture.PROJECT_NAME + "/data/lines-120.txt",
                 tool.eclipseReadFile(neighborPath, null, null));
@@ -328,13 +329,13 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
         searchQueries.clear();
 
         var blankSlash = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/";
-        var blankMiss = "No eclipse file found for '" + blankSlash + "'." + EclipseUtil.unresolvedHint(blankSlash);
+        var blankMiss = "No eclipse file found for '" + blankSlash + "'." + EclipseUtil.unresolvedHint(blankSlash, Optional.of(project));
         assertEquals("Blank segment returns exact old miss", blankMiss,
                 tool.eclipseReadFile(blankSlash, null, null));
         assertEquals("No search for blank segment", 0, searchCalls[0]);
 
         var blankSpaces = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/   ";
-        var blankSpacesMiss = "No eclipse file found for '" + blankSpaces + "'." + EclipseUtil.unresolvedHint(blankSpaces);
+        var blankSpacesMiss = "No eclipse file found for '" + blankSpaces + "'." + EclipseUtil.unresolvedHint(blankSpaces, Optional.of(project));
         assertEquals("Blank-with-spaces segment returns exact old miss", blankSpacesMiss,
                 tool.eclipseReadFile(blankSpaces, null, null));
         assertEquals("No search for blank-with-spaces segment", 0, searchCalls[0]);
@@ -372,7 +373,7 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
 
         var sep = System.lineSeparator();
         var missPath = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/RtSuggestionCap_*.txt";
-        var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath);
+        var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath, Optional.of(project));
         String result = tool.eclipseReadFile(missPath, null, null);
 
         assertEquals("Exactly one search call", 1, searchCallCount[0]);
@@ -408,7 +409,7 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
 
         var sep = System.lineSeparator();
         var missPath = "/" + PeonTestFixture.PROJECT_NAME + "/rt-nope/AnyFile.txt";
-        var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath);
+        var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath, Optional.of(project));
         assertEquals(expectedMiss + sep + "Did you mean: suggestion search failed: suggestion search blocked",
                 tool.eclipseReadFile(missPath, null, null));
     }
@@ -500,7 +501,7 @@ public class EclipseWorkspaceReadFileToolTest extends AbstractIntegrationTest {
 
             var sep = System.lineSeparator();
             var missPath = "/" + PeonTestFixture.PROJECT_NAME + "/" + name;
-            var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath);
+            var expectedMiss = "No eclipse file found for '" + missPath + "'." + EclipseUtil.unresolvedHint(missPath, Optional.of(project));
             String result = tool.eclipseReadFile(missPath, null, null);
 
             assertTrue("Expected miss prefix with disk hint: " + result, result.startsWith(expectedMiss));

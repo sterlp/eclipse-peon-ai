@@ -72,7 +72,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
         var resource = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
         if (resource.isEmpty()) {
             onProblem("No eclipse file found for " + filePath);
-            return "Cannot open: no file found at '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+            return "Cannot open: no file found at '" + filePath + "'."
+                    + EclipseUtil.unresolvedHint(filePath, Optional.ofNullable(currentProject));
         }
         var r = resource.get();
         if (!(r instanceof IFile file)) {
@@ -135,7 +136,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
             return result;
         }
         onProblem("No eclipse file found for " + filePath);
-        var missText = "No eclipse file found for '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+        var missText = "No eclipse file found for '" + filePath + "'."
+                + EclipseUtil.unresolvedHint(filePath, Optional.ofNullable(currentProject));
         var suggestion = AiReponseBuilder.readMissSuggestion(
                 filePath, "eclipseSearchFiles",
                 (segment, limit) -> searchFiles(segment, null, limit).paths(),
@@ -160,7 +162,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
             return attachPicture(location.toFile().toPath(), JdtUtil.pathOf(f));
         }
         onProblem("No eclipse file found for " + filePath);
-        return "No eclipse file found for '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+        return "No eclipse file found for '" + filePath + "'."
+                + EclipseUtil.unresolvedHint(filePath, Optional.ofNullable(currentProject));
     }
 
     protected record SearchResult(List<String> paths, String emptySuffix) {}
@@ -276,7 +279,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
 
         var resource = EclipseUtil.resolveInEclipse(path, Optional.ofNullable(currentProject));
         if (resource.isEmpty()) {
-            throw new IllegalArgumentException("Directory not found: " + path + EclipseUtil.unresolvedHint(path));
+            throw new IllegalArgumentException("Directory not found: " + path
+                    + EclipseUtil.unresolvedHint(path, Optional.ofNullable(currentProject)));
         }
 
         var res = resource.get();
