@@ -152,7 +152,7 @@ class ApiRetryTest {
     }
 
     @Test
-    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
+    // guards the order inside waitOrCancel: cancel is checked before the first sleep — after it, this waits out the backoff
     @Timeout(5)
     void cancel_before_wait_wraps_root_and_stops() {
         // GIVEN — credit 1; the failing call also sets cancel, so cancel is true when the wait starts
