@@ -24,6 +24,7 @@ import dev.langchain4j.web.search.WebSearchResults;
  * error classes that must never degrade into "0 results". Served by a local HttpServer — never the
  * real endpoint.
  */
+// real HTTP client against a local HttpServer — a handler that never replies would leave the client waiting
 @Timeout(30)
 class DuckDuckGoWebSearchEngineTest {
 

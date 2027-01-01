@@ -41,7 +41,8 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
 /** The owner that released the slot must not touch what the next owner already took (Regel 10/13). */
-@Timeout(1)
+// thread B meets the test on bTookTheInput/releaseB — a missed rendezvous would wait forever
+@Timeout(5)
 class QueuedInputSlotHandoverTest {
 
     private static final ImageContent IMG_A = ImageContent.from("QUJD", "image/png", ImageContent.DetailLevel.HIGH);

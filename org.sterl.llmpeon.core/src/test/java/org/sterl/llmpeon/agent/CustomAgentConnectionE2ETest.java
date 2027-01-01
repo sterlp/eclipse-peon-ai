@@ -58,6 +58,7 @@ class CustomAgentConnectionE2ETest {
 
     // UC-THINK-6
     @Test
+    // the request travels real HTTP to a MockLlmServer — an unanswered stub would leave the client waiting
     @Timeout(10)
     void frontmatterAgent_reachesOwnStub_withFullPayloadOnTheWire() throws IOException {
         // GIVEN — base points at baseStub; the AGENT.md frontmatter carries its own
@@ -100,6 +101,7 @@ class CustomAgentConnectionE2ETest {
     // UC-THINK-6
     // UC-THINK-11
     @Test
+    // the request travels real HTTP to a MockLlmServer — an unanswered stub would leave the client waiting
     @Timeout(10)
     void legacyThinkSupportedFalse_reachesOwnStub_withLiteralFalseEffort() throws IOException {
         // GIVEN — the AGENT.md frontmatter carries only the legacy think_supported: false

@@ -43,6 +43,7 @@ class AbstractAgentQueueReleaseRaceTest {
      * its own, exactly as the queue contract for an input that arrives while the agent works.
      */
     @Test
+    // turn thread and test meet on two latches — a missed handover would wait forever
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
     void inputArrivingWhileTheTurnReleasesItsSlotIsAnsweredByThatTurn() throws Exception {
         var queueRanEmpty = new CountDownLatch(1);

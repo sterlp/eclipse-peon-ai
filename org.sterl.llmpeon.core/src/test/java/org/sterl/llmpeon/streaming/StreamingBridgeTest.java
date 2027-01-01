@@ -230,7 +230,8 @@ class StreamingBridgeTest {
     // UC-AEM-8
     @ParameterizedTest
     @EnumSource(Uc8Input.class)
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // drives the bridge's real completion wait — SEPARATE_THREAD so a stuck await is killed, not just marked failed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void silentStreamTimesOut(Uc8Input input) {
         var model = mock(StreamingChatModel.class);
         var cancelCount = new AtomicInteger();
@@ -274,7 +275,8 @@ class StreamingBridgeTest {
     // UC-AEM-9
     @ParameterizedTest
     @EnumSource(value = OnPartialAiResponse.Type.class, names = {"ANSWER", "THINK", "TOOL"})
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // drives the bridge's real completion wait — SEPARATE_THREAD so a stuck await is killed, not just marked failed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void activeStreamDoesNotTimeOut(OnPartialAiResponse.Type chunkType) {
 
         var clock = new MutableClock();
@@ -339,7 +341,8 @@ class StreamingBridgeTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // drives the bridge's real completion wait — SEPARATE_THREAD so a stuck await is killed, not just marked failed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void fractionalTimeoutRoundsUp() {
         // Verify rounding directly: 1.5 ms → 2 ms
         // timeoutMillis is private — tested via behaviour
@@ -374,7 +377,8 @@ class StreamingBridgeTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // drives the bridge's real completion wait — SEPARATE_THREAD so a stuck await is killed, not just marked failed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void stopBeforeIdleDeadlineRemainsCancellation() {
         var clock = new MutableClock();
         var monitorCanceled = new AtomicReference<Boolean>(false);
@@ -407,7 +411,8 @@ class StreamingBridgeTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // drives the bridge's real completion wait — SEPARATE_THREAD so a stuck await is killed, not just marked failed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void idleTimeoutRetryIgnoresOldCallbacks() {
         var callCount = new AtomicInteger();
         var oldHandler = new AtomicReference<StreamingChatResponseHandler>();

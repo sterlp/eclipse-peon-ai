@@ -43,6 +43,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void precharge_then_retry_succeeds() {
         // GIVEN — one prior success earns credit 1; the next call fails once then recovers
@@ -103,6 +104,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void first_error_bubbles_without_retry() {
         // GIVEN — fresh, credit 0
@@ -119,6 +121,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void patience_exhausted_rethrows_last_error() {
         // GIVEN — credit 1 from one prior success, then a permanently failing call
@@ -136,6 +139,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void cancellation_is_never_retried() {
         // GIVEN — credit 1 available, but the failure is a CancellationException (a RuntimeException)
@@ -152,6 +156,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void cancel_before_wait_wraps_root_and_stops() {
         // GIVEN — credit 1; the failing call also sets cancel, so cancel is true when the wait starts
@@ -173,6 +178,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void cancel_during_wait_lands_within_a_poll_chunk() throws InterruptedException {
         // GIVEN — credit 1 and a long backoff; cancel flips from another thread mid-wait
@@ -197,6 +203,7 @@ class ApiRetryTest {
     }
 
     @Test
+    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
     @Timeout(5)
     void credit_is_capped_at_ten() {
         // GIVEN — many successes
