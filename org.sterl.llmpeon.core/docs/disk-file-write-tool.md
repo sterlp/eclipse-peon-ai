@@ -134,7 +134,7 @@ THEN Datei = "a\nb\nx\n"
 |---------|----------|
 | **Path resolution** | `FileUtils.resolve(workingDir, path)` — resolves relative to workingDir |
 | **File I/O** | Java NIO `Files.*` API — no Eclipse dependencies |
-| **Delete** | Shared capability `FileUtils.deleteRecursively` — collect then delete, children before parents, returns what blocked the run |
+| **Delete** | Shared capability `FileUtils.deleteRecursively` — enumerate first, then delete deepest-first and by path, stop at the first blocker and report path, cause and both counts (R-SH-2) |
 | **Monitoring** | `monitor.onFileUpdate(AiFileUpdate)` for tracking changes |
 | **WorkingDir** | Set via constructor or `setWorkingDir()` — can change at runtime (scaffold agent reads from config on each call) |
 
