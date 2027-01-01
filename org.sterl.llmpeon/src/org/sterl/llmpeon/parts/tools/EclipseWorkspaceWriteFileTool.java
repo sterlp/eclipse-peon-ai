@@ -332,32 +332,19 @@ public class EclipseWorkspaceWriteFileTool extends AbstractEclipseTool {
     /**
      * R-WN-6 (org.sterl.llmpeon/docs/workspace-nesting.md): what a change of this family answers — the short
      * success word when the request already was the resolved workspace path, otherwise the path the
-     * resolution chose. The reason „the same file seen from another project" is only answered where the
-     * request really names a project other than the one the resource was resolved in — a request that
-     * merely needed normalizing gets the short form, because naming a cause that did not happen is a false
-     * answer. Everything else that deviated — a relative request, another root — gets the short form too.
-     * The chat line names the path either way, so this is the model's copy, not the user's.
+     * resolution chose. The reason „the same file seen from another project" therefore only answers a
+     * request that names another project, and that is held by the path comparison inside
+     * {@link EclipseUtil#resolvedViaNote}: {@code IPath.fromPortableString} collapses {@code ./}, {@code //}
+     * and {@code ..} before it, so a request of the same project cannot reach the long form and no second
+     * check belongs here (AGENTS.md: a guard that never fires is worse than none). The chat line names the
+     * path either way, so this is the model's copy, not the user's.
      */
     private String resultNote(String requestedPath, IResource resolved) {
-        if (namesAnotherProject(requestedPath, resolved)) {
-            var via = EclipseUtil.resolvedViaNote(requestedPath, resolved);
-            if (!via.isEmpty())
-                return via;
-        }
+        var via = EclipseUtil.resolvedViaNote(requestedPath, resolved);
+        if (!via.isEmpty())
+            return via;
         var actual = JdtUtil.pathOf(resolved);
         return actual.equals(requestedPath) ? SUCCESS : "resolved via " + actual;
-    }
-
-    /**
-     * Whether the first segment of the request names a project other than the one {@code resolved} stands
-     * in. Segment 1 is a project name only for a workspace-absolute path; a relative request has no project
-     * to name and is therefore never a project switch.
-     */
-    private static boolean namesAnotherProject(String requestedPath, IResource resolved) {
-        if (StringUtil.hasNoValue(requestedPath) || !requestedPath.startsWith("/"))
-            return false;
-        var named = IPath.fromPortableString(requestedPath).segment(0);
-        return named != null && !named.equals(resolved.getProject().getName());
     }
 
     private IFile writeFileToProject(IProject targetProject, String projectRelativePath, String content) {

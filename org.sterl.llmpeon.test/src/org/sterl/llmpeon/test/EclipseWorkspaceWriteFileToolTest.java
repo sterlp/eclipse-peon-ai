@@ -651,6 +651,41 @@ public class EclipseWorkspaceWriteFileToolTest extends AbstractIntegrationTest {
     }
 
     /**
+     * Contract pin without a UC marker: a request of the same project that differs only by normalization
+     * answers the short {@code resolved via <path>} and never the long „the same file seen from another
+     * project" reason. Measured, not assumed: {@code IPath} parses {@code ./}, {@code //}, {@code a/../b} and a
+     * trailing slash back to the workspace path, so {@code EclipseUtil.resolvedViaNote} answers empty for
+     * all of them before the family words its answer. What this fixes is that wording: it goes red the
+     * moment {@code resolvedViaNote} fires for a request of the same project, and nothing before this test
+     * said it out loud — no UC marker, because it proves no UC scenario (skill test-honesty).
+     */
+    @Test
+    public void writePathNeedingOnlyNormalizationIsDisclosedWithoutAProjectReason() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN an existing file of the fixture project
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/wNormal_" + System.nanoTime() + ".txt";
+        eclipseWriteFile(fileName, "stand 1");
+        var unnormalized = "/test_project/./" + fileName.substring("/test_project/".length());
+
+        try {
+            // WHEN the family changes it through a request that only deviates by normalization
+            var answer = modelAnswer(tool, "eclipseWriteFile",
+                    "{\"filePath\": \"" + unnormalized + "\", \"content\": \"stand 2\"}");
+
+            // THEN the short form alone: the path it moved to, and no reason that did not happen
+            assertEquals("resolved via " + fileName, answer);
+            assertFalse("a request of the same project is no project switch:\n" + answer,
+                    answer.contains("another project"));
+            assertFalse("the answer names the resolved path, not the asked one:\n" + answer,
+                    answer.contains("resolved via " + unnormalized));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(fileName, 0, 0));
+        } finally {
+            eclipseDeleteResource(fileName);
+        }
+    }
+
+    /**
      * Contract pin without a UC marker: a void tool answered this request with the same short word, so
      * nothing here could have been red before the change — it pins only that an exact request is never
      * padded with a path (skill test-honesty). The red counterpart of UC-WN-6 is the delete tool.
