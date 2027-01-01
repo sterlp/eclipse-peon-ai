@@ -105,8 +105,37 @@ public class FileUtils {
     public static Path resolve(Path base, String path) {
         if (path == null) return null;
         Path p = Path.of(path);
-        if (Files.exists(p) && p.isAbsolute()) return p.normalize();
+        if (p.isAbsolute()) return p.normalize();
         return base.resolve(p).normalize();
+    }
+
+    /**
+     * Why a delete of {@code resolved} is refused before its first step, empty when it may run: a file
+     * system root, or the tool's {@code base} itself and every ancestor containing it. Pure path decision,
+     * no I/O — so no state of the tree can bring the answer about or take it away. Everything outside the
+     * base is allowed on purpose: the disk tools reach further than the workspace and a call at a neighbour
+     * is a decision, not an accident. {@code .} and {@code ..} are resolved by the caller before this is
+     * asked, never passed on. Root is checked first because a root contains every base and must be named as
+     * a root, and it compares the root part of the path and not its text — {@code c:} without a slash is no
+     * root, {@code c:\} and {@code d:\} are.
+     * Contract: {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-4.
+     */
+    public static Optional<String> deleteRefusal(Path resolved, Path base) {
+        if (resolved.equals(resolved.getRoot())) return Optional.of("delete root not allowed");
+        if (base.startsWith(resolved)) return Optional.of("cannot delete base");
+        return Optional.empty();
+    }
+
+    /**
+     * Whether {@code resolved} tells the model something its own {@code request} did not say: a relative
+     * request always does, an absolute one only where the base or the normalization moved it. Paths are
+     * compared, never their text. Contract:
+     * {@code org.sterl.llmpeon.core/docs/disk-file-write-tool.md}, „Erfolgsmeldung: der Pfad nur, wo er
+     * abweicht" (E5).
+     */
+    public static boolean deviatesFromRequest(String request, Path resolved) {
+        Path asked = Path.of(request);
+        return !asked.isAbsolute() || !asked.normalize().equals(resolved);
     }
 
     /**

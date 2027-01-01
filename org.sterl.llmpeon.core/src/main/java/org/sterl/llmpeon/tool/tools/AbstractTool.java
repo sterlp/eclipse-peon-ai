@@ -11,6 +11,15 @@ import org.sterl.llmpeon.tool.ToolLoopRequest;
 
 public class AbstractTool implements SmartTool {
 
+    /**
+     * The short success word for a change that needs no words of its own. It is a constant because
+     * langchain4j's {@code DefaultToolExecutor} answers the model with exactly this text for a {@code void}
+     * {@code @Tool} method (a {@code null} return becomes text too) — so the word a tool chooses is not a
+     * guess, and a method with a real message cannot be switched to {@code void} without noticing.
+     * See {@code org.sterl.llmpeon.core/docs/disk-file-write-tool.md}, „Erfolgsmeldung".
+     */
+    public static final String SUCCESS = "Success";
+
     protected AiMonitor monitor = AiMonitor.NULL_MONITOR;
     private static final UserMessageBuilder MESSAGES = new UserMessageBuilder();
 

@@ -66,6 +66,50 @@ class FileUtilsTest {
         assertThat(FileUtils.normalizeSegments(value)).isEqualTo(expected);
     }
 
+    /**
+     * Characterization of what {@code resolve} answers before its existence test is removed: an absolute
+     * argument comes back normalized whether it exists or not — resolving a base against an absolute path
+     * yields that path, so the branch could never answer differently. Green before and after the branch
+     * goes; it is the proof that the branch carried nothing
+     * (org.sterl.llmpeon.core/docs/shared-capabilities.md, list row "Relativen Pfad auflösen").
+     */
+    @Test
+    void resolveHandlesAbsoluteAndRelative() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        Path existing = Files.createFile(base.resolve("a.txt"));
+        Path missing = base.resolve("sub/b.txt");
+
+        assertEquals(existing, FileUtils.resolve(base, existing.toString()));
+        assertEquals(missing, FileUtils.resolve(base, missing.toString()));
+        assertEquals(base.resolve("x.txt"), FileUtils.resolve(base, "x.txt"));
+        assertEquals(base.resolve("other"), FileUtils.resolve(base, "sub/../other"));
+    }
+
+    /**
+     * The floor of R-SH-4, proven against the decision itself and never through a tool: a root contains
+     * every base, so it has to be named as a root even where "cannot delete base" would also hold.
+     */
+    // UC-SH-3
+    @Test
+    void deleteRefusalRejectsThePlatformRoot() {
+        Path base = tempDir.resolve("projekt");
+        Path root = tempDir.getRoot(); // the root of this store, whichever platform runs the test
+
+        assertThat(FileUtils.deleteRefusal(root, base)).contains("delete root not allowed");
+        // order is the statement: with the root as base, the root is still the reason
+        assertThat(FileUtils.deleteRefusal(root, root)).contains("delete root not allowed");
+    }
+
+    /** Everything outside the base is allowed on purpose (R-SH-4) - a neighbour is a decision, not an accident. */
+    // UC-SH-3
+    @Test
+    void deleteRefusalAllowsNeighbourOutsideBase() {
+        Path base = tempDir.resolve("projekt");
+
+        assertThat(FileUtils.deleteRefusal(base.resolve("unterordner"), base)).isEmpty();
+        assertThat(FileUtils.deleteRefusal(tempDir.resolve("bar"), base)).isEmpty();
+    }
+
     /** Bug 3: second write must fully replace the file content, not leave stale bytes. */
     @Test
     void writeString_overwritesShorterContent() throws IOException {

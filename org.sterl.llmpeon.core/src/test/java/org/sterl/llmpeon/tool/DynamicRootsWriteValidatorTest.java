@@ -110,13 +110,21 @@ class DynamicRootsWriteValidatorTest {
         };
         var request = buildRequest(rootLink, monitor);
 
+        // E5 (org.sterl.llmpeon.core/docs/disk-file-write-tool.md): a relative request names where it
+        // landed - here through the symlinked folder, onto the resolved path of this tool's base
         var r1 = execute(executor, request, "kurz/a.txt", "inhalt-a");
-        assertThat(r1).isEqualTo("Success");
+        assertThat(r1).isEqualTo(rootLink.resolve("kurz/a.txt").toString());
         assertThat(readString(src.resolve("a.txt"))).isEqualTo("inhalt-a");
 
         var r2 = execute(executor, request, "kurz/new/deep/b.txt", "inhalt-b");
-        assertThat(r2).isEqualTo("Success");
+        assertThat(r2).isEqualTo(rootLink.resolve("kurz/new/deep/b.txt").toString());
         assertThat(readString(src.resolve("new/deep/b.txt"))).isEqualTo("inhalt-b");
+
+        // the exact absolute request gets the short success word - literal on purpose, it pins the value of
+        // AbstractTool.SUCCESS the way the real executor hands it to the model
+        var r3 = execute(executor, request, src.resolve("exact.txt").toString(), "inhalt-c");
+        assertThat(r3).isEqualTo("Success");
+        assertThat(readString(src.resolve("exact.txt"))).isEqualTo("inhalt-c");
 
         assertThat(problems).isEmpty();
     }
