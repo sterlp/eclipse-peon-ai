@@ -3,6 +3,35 @@
 > Aktueller Stand, kein Protokoll. Merge, Squash, Tag und Release sind Pauls Schritte — Jon rührt
 > main nicht an (memory-Regel vom 28.12.).
 
+
+## Stand 2027-01-01 — Löschen meldet seinen Blocker, Zeitgrenzen mit Grund
+
+- Branch `feature/shared-delete-capability`. Commits: `b01fae6f` (Löschen), `17b52b4c` (Docs: Nähte in
+  `docs/architecture.md`, Werkzeug-Doc, AGENTS-Auslöser), `a56ccef1` `889e26bc` `e7e7a153` `7675b152`
+  `9572cf44` `3d87af15` (Zeitgrenzen). Review und Merge übernimmt Paul — R-SH-2 und UC-SH-1 bleiben bis
+  dahin ❌.
+- Löschfähigkeit: `DeleteResult(deleted, found, blocked, cause)`, Abbruch beim ersten Blocker, wirft nie,
+  `NoSuchFileException` zählt als gelöscht, Reihenfolge tiefst-zuerst dann Pfad, Read-only-Wiederholung
+  vor dem Abbruch. Meldung: `Blocked: <pfad> — AccessDeniedException (deleted 2 of 5 entries under …)`.
+  Zwei Mutationen rot bewiesen. Core 2004/0 Fehler/19 skipped, Plugin 688/0/0.
+- Zeitgrenzen: 44 Klassen ohne jede Wartezeit verlieren `@Timeout` und Import, 12 Klassen behalten 22
+  Grenzen mit Grund-Kommentar im Code. Grund der Regel: der Default-Threadmode ruft nur
+  `Thread.interrupt()` und wartet — nicht-unterbrechbarer Code endet nie, die Suite hängt trotzdem
+  (`junit-framework#2087`, won't-fix). Echte Wächter bleiben: Latches, Worker, Backoff-Sleep, Kindprozess,
+  lokaler HTTP-Server.
+- Neues globales Skill `~/.peon/skills/test-seams-and-timeouts` (Zeitgrenzen + Nähte inkl. Jimfs-Grenzen
+  und `@TempDir(factory = …)`). Devs zwei Kritikpunkte sind eingearbeitet.
+- `docs/architecture.md` hält jetzt die Naht-Regel: ein Helfer mit Seiteneffekten bekommt ein Objekt oder
+  einen Wurzel-`Path`; eine Pfad-Zeichenkette überquert die Naht nicht, `base.resolve(Path.of(text))` wirft
+  `ProviderMismatchException`.
+- Fehlmessung von mir, nicht wiederholen: „19 Klassen, 13 mit 1 s" kam aus einem Grep-Muster `new Thread`,
+  das auch `new ThreadSafeMemory()` trifft. Richtig: 58 Klassen mit Grenze, 50 ohne Warten, 24 bei 1 s.
+  Inventare brauchen ein Muster mit Klammer und die Entscheidung pro Klasse.
+- Dev-Meldung erneut geprüft: seine Aussage „keine `swap-*.xml` entstanden" war falsch — vier Läufe, vier
+  Dateien, alle 2004/0/19. Die swap-Datei des laufenden Laufs ist sofort lesbar; erst die benannte
+  `history-<uuid>.xml` kommt mit dem nächsten Launch.
+
+
 ## Stand 2026-12-31 — Kopf-Fläche: eigenes Component statt CSS-Hoffnung
 
 - Ursache benannt und belegt (Details und Quellen: `peon-plan/header-surface-research.md`): ein

@@ -804,3 +804,18 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   „File not found" abgelehnt, obwohl die Fähigkeit ihn als Link löschen würde. Entscheidung: Vorprüfung
   auf `NOFOLLOW_LINKS` ziehen (konsistent) oder absichtlich ablehnen (kein Löschen von Links).
   owner: Jon.
+## 2027-01-01 — Löschfähigkeit und Zeitgrenzen (Jon)
+
+- ❓ `RollingSearchContextTest` lässt Nicht-Daemon-Worker zurück: ein Worker, dessen Start-Latch nie
+  freigegeben wird, überlebt den Test und kann den JVM-Exit blockieren — derselbe Mechanismus, weswegen
+  JUnit-eigene Timeout-Threads (keine Daemon-Threads) ein Problem sind. Remedy läge in der Fixture
+  (Daemon-Threads), nicht in einer Zeitgrenze. Angefasst wird das, wenn die Datei wieder drankommt.
+- ⏳ `ApiRetryTest`, Grenze beim Fall „Cancel vor dem Warten": behalten, obwohl der Test nie schlafend
+  wartet. Grund: geschützt wird die Reihenfolge „Cancel-Prüfung vor dem ersten Sleep" — kippt sie, wartet
+  der Test für immer. Wäre nach der engeren Lesart („nur was wirklich blockiert") zu entfernen; Annahme
+  steht zur Bestätigung durch Paul.
+- ❓ In-Memory-Dateisystem als Standard für `@TempDir` (Plan-Inkrement C) ist nicht gebaut. Mechanik und
+  Grenze stehen im Skill `test-seams-and-timeouts` und im Plan: eine `TempDirFactory` plus
+  `junit.jupiter.tempdir.factory.default`, die rote Suite ist das Inventar. Freigabe und Zeitpunkt bei
+  Paul — nach dem Merge oder im selben Zweig.
+
