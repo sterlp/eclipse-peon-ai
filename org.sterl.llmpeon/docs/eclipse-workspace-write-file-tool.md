@@ -18,9 +18,12 @@ Provide file write/edit operations within the Eclipse virtual file system, bound
 Schreibt oder überschreibt eine Datei und legt fehlende Elternordner an. Das Zielprojekt kommt aus dem
 Pfad, sonst aus `currentProject`.
 
-Ergebnis-Meldung für die ganze Familie: ein schreibendes Werkzeug nennt den aufgelösten Eclipse-Pfad nur,
-wenn die Auflösung von der Eingabe abweicht (R-WN-6), sonst das kurze Erfolgswort — eine Konstante, denn
-eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Nachzuziehen ❌: `eclipseWriteFile`, `eclipseReplaceLines` und
+Ergebnis-Meldung für die ganze Familie: ein schreibendes Werkzeug, dessen Meldung sonst nichts sagt, nennt
+den aufgelösten Eclipse-Pfad nur, wenn die Auflösung von der Eingabe abweicht (R-WN-6), sonst das kurze
+Erfolgswort — eine Konstante, denn eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Wem die
+Meldung eine Änderung nennt — `eclipseEditFile` mit seinem Zähler, `eclipseCopyFile` und
+`eclipseRenameResource` mit `src -> dst` — behält sie; der Pfad kommt dort nur hinzu, wenn die Auflösung
+abwich (Paul 01.01., nach dem Review beschlossen). Nachzuziehen ❌: `eclipseWriteFile`, `eclipseReplaceLines` und
 `eclipseInsertLines` geben heute nichts zurück, das Modell liest das wörtliche `Success` ohne jeden
 Hinweis, und `eclipseRefreshProject` tippt das Wort handgeschrieben. Eine Absage wirft jedes
 Schreib-Werkzeug der Familie — auch `eclipseDeleteResource`, das einen Text zurückgibt.

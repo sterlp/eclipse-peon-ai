@@ -26,9 +26,9 @@
   `eclipseReplaceLines` ergänzt. Bewusst nicht nachgearbeitet: zwei Punkte stehen als ⏳ in
   [open-points.md](open-points.md).
 - Docs nachgezogen: Liste in `shared-capabilities.md` (wirkungsloser Existenztest weg, zwei Zeilen für
-  `deviatesFromRequest` und `deleteRefusal`). Offen bei Paul: ❓ Reichweite von E5 — wörtlich gelesen
-  verdrängt der Satz die Änderungsmeldung von `diskEditFile`, `diskCopyFile`, `diskRenameResource`;
-  Jons Vorschlag und die Begründung stehen in [open-points.md](open-points.md).
+  `deviatesFromRequest` und `deleteRefusal`). E5 ist geschärft und damit die letzte offene Regel-Kante
+  des Slices: Regel gilt für Werkzeuge, deren Meldung sonst nichts sagt; Änderungsmeldungen
+  (`eclipseEditFile`-Zähler, `src -> dst`) bleiben — Paul 01.01., in beiden Tool-Docs stehen.
 - Gemessen und gültig: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit `Success`
   (`DefaultToolExecutor.java:346-347`, `null` → `"null"`, Zeile 350); Basis der `disk*`-Familie ist der
   Workspace-Root (`SharedToolsComponent.java:80`), nie ein Projekt; Review-Filter lässt die Shell
@@ -199,8 +199,8 @@
 2. Paul: Smoke der neuen Werkzeug-Antworten auf dem Branch (ein Link ins Leere löscht, die Basis wird
    verweigert, eine relative Eingabe antwortet `resolved via …`) und Squash beider Slices auf main.
    Danach setzt Jon die Marker des Zyklus auf ✅ — R-SH-2/UC-SH-1, R-SH-3/UC-SH-2, R-SH-4/UC-SH-3,
-   E5 und `diskDeleteFile`, R-WN-6/UC-WN-6, R-WN-7/UC-WN-7 — Lint-Gate vorher. Vorher entscheidet Paul
-   die ❓ Reichweite von E5 in [open-points.md](open-points.md). C ist gemessen verworfen (`ADR-0089`),
+   E5 und `diskDeleteFile`, R-WN-6/UC-WN-6, R-WN-7/UC-WN-7 — Lint-Gate vorher. C ist gemessen verworfen
+   (`ADR-0089`),
    R-SH-1 bleibt ❌ — die Liste wird Fähigkeit für Fähigkeit gezogen. Offen auf Paul:
    `timeout-minutes` am CI-Job und der ⏳-Punkt zur ApiRetry-Zeitgrenze.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines

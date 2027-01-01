@@ -18,13 +18,17 @@ Write or overwrite a file. Creates parent directories. Returns "Created" or "Upd
 
 ### Erfolgsmeldung: der Pfad nur, wo er abweicht ❌ (E5, neu gefasst 01.01.)
 
-Ein schreibendes disk*-Werkzeug nennt den aufgelösten absoluten Pfad genau dann, wenn die Auflösung von
-der Eingabe des Modells abweicht. Sonst bleibt es beim kurzen Erfolgswort. (Vorher: jede Erfolgsmeldung
-mit absolutem Pfad, E5 ✅ 2026-09-06 — ersetzt, nicht ergänzt.)
+Ein schreibendes disk*-Werkzeug, dessen Meldung sonst nichts sagt, nennt den aufgelösten absoluten Pfad
+genau dann, wenn die Auflösung von der Eingabe des Modells abweicht; sonst bleibt es beim kurzen
+Erfolgswort. Wem die Meldung eine Änderung nennt — `diskEditFile` mit seinem Zähler, `diskCopyFile` und
+`diskRenameResource` mit `src -> dst` — behält sie; der Pfad kommt dort nur hinzu, wenn die Auflösung
+abwich. (Vorher: jede Erfolgsmeldung mit absolutem Pfad, E5 ✅ 2026-09-06 — ersetzt, nicht ergänzt.)
 
 WEIL (Paul 01.01.): „ja aber nur wenn diese != der eingabe vom model ist". Der Pfad ist ein Signal, kein
 Protokoll: wer ohnehin absolut aufruft, lernt aus seiner eigenen Zeile nichts; wer relativ aufruft, sieht
-in einem Wort, wo er gelandet ist.
+in einem Wort, wo er gelandet ist. Die Änderungsmeldung ist kein Pfad-Protokoll, sondern die Antwort auf
+die Frage, was die Änderung getan hat — sie zu streichen wäre ein Verlust, den der Satz nie wollte
+(Paul 01.01., nach dem Review beschlossen).
 
 Das kurze Erfolgswort ist eine Konstante. Ein Werkzeug ohne eigenen Rückgabewert antwortet dem Modell
 genau mit diesem einen Wort (langchain4j `DefaultToolExecutor` bei einer `void`-Methode; ein `null` in der
