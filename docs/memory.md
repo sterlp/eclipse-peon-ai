@@ -30,6 +30,15 @@
 - Dev-Meldung erneut geprüft: seine Aussage „keine `swap-*.xml` entstanden" war falsch — vier Läufe, vier
   Dateien, alle 2004/0/19. Die swap-Datei des laufenden Laufs ist sofort lesbar; erst die benannte
   `history-<uuid>.xml` kommt mit dem nächsten Launch.
+- CI-rot aus Inkrement A war ein echtes Konstruktionsproblem, kein CI-Grusel: die Read-only-Wiederholung
+  saß in der Schleife und hat eine gespielte Cause der Test-Naht nachträglich geheilt — gemessen: macOS
+  kennt die `dos`-Attribut-View nicht (`UnsupportedOperationException`, lokal grün), Linux schon (Datei
+  wirklich gelöscht, rot). `576b3cb6` zieht die Wiederholung in den Produktions-Schritt hinein, die Naht
+  vertritt jetzt den ganzen Schritt.
+- Inkrement C (Jimfs als `@TempDir`-Standard) ist gemessen und verworfen: 26 s gegen 26 s, 0 Gewinn,
+  117 rote Tests in 14 Klassen — `ADR-0089`. Behalten: `MemoryPathSeamTest` (Provider-Grenze). Nebenbefund,
+  der zählt: eine Given-Schranke auf die `posix`-View hat zwei Rechte-Tests lautlos übersprungen, Suite
+  grün, Abdeckung weg. Jeder Ersatz-Default braucht einen Zählvergleich der Skips.
 
 
 ## Stand 2026-12-31 — Kopf-Fläche: eigenes Component statt CSS-Hoffnung
@@ -146,13 +155,11 @@
 1. Paul: Squash auf main + Tag `2.21.1`, Branch danach lokal und remote löschen (#80/#82).
    `CHANGELOG.md` 2.21.1 ist englisch und gegenlesen; die Zeile „workspace context stays shared" ist
    raus, weil sie das überholte Verhalten bewirbt.
-2. Nach dem Release, als Nächstes gebaut (Docs schon geschrieben):
-   [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) R-SH-1/R-SH-2 — eine
-   Löschfähigkeit im `shared`-Package, die ihre Reste nennt; Verbraucher: `ChatTabbedPane`,
-   `diskDeleteFile`, mehrere Test-Helfer. Zwei echte Fehler stecken darin: `DiskFileWriteTool:97` schließt
-   den `Files.walk`-Handle nie, und das Werkzeug meldet „Deleted" obwohl Einträge geblieben sind.
-   Eigener Branch von main. Die andern gelisteten ❌-Fähigkeiten sind Nacharbeit bei Gelegenheit, nicht
-   Teil dieses Slices.
+2. Pauls Review und Merge abwarten; danach R-SH-2 und UC-SH-1 in
+   [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) auf ✅ (nur der PO,
+   Lint-Gate vorher). C ist gemessen verworfen (`ADR-0089`), R-SH-1 bleibt ❌ — die Liste wird Fähigkeit
+   für Fähigkeit gezogen. Offen auf Paul: `timeout-minutes` am CI-Job, `scripts/plugin-compile.sh`
+   (`--release 21` gegen Class-File 69), und der ⏳-Punkt zur ApiRetry-Zeitgrenze.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
    neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
    `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.

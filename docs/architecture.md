@@ -139,7 +139,10 @@ ToolService-Teilung im Core (M–L), updateConfig-Refresh parallelisieren (S–M
   Ersatz-Dateisystem braucht den Typ `Path` bis in das Werkzeug hinein — eine Pfad-Zeichenkette als
   Signatur ist die Naht, die sich nicht schließen lässt.
 - Bestehende statische Helfer werden nicht per Großputz umgebaut (unten: only clean what we touch),
-  sondern an dem Tag, an dem ein Test sie substituieren muss.
+  sondern an dem Tag, an dem ein Test sie substituieren muss. Wie groß diese Naht bei uns ist, ist
+  Inventar und nicht Regel: sechs Stellen übergeben den Pfad als Text und parsen ihn intern neu — genau
+  die Werkzeug-Verträge, weil das Modell Pfade als Text liefert. Ein Ersatz-Dateisystem deckt die
+  Werkzeug-Familie damit nie ab; gemessen und verworfen in [ADR-0089](adr/0089-kein-in-memory-standard-fuer-tempdir.md).
 - Für die Testseite selbst (Zeitgrenzen, Ersatz-Dateisystem, Ersatz-Datenbank) gilt skill
   `test-seams-and-timeouts` — hier steht nur, was der Code erfüllen muss, damit jene Regeln überhaupt
   anwendbar sind.

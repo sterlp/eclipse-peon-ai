@@ -814,8 +814,10 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   wartet. Grund: geschützt wird die Reihenfolge „Cancel-Prüfung vor dem ersten Sleep" — kippt sie, wartet
   der Test für immer. Wäre nach der engeren Lesart („nur was wirklich blockiert") zu entfernen; Annahme
   steht zur Bestätigung durch Paul.
-- ❓ In-Memory-Dateisystem als Standard für `@TempDir` (Plan-Inkrement C) ist nicht gebaut. Mechanik und
-  Grenze stehen im Skill `test-seams-and-timeouts` und im Plan: eine `TempDirFactory` plus
-  `junit.jupiter.tempdir.factory.default`, die rote Suite ist das Inventar. Freigabe und Zeitpunkt bei
-  Paul — nach dem Merge oder im selben Zweig.
+- 🔒 In-Memory-Dateisystem als Standard für `@TempDir` ist geprüft und verworfen: 26 s Suite mit echter
+  Platte gegen 26 s mit Jimfs-Standard, 0 Gewinn, dafür 117 rote Tests in 14 Klassen. Nachzulesen in
+  [ADR-0089](adr/0089-kein-in-memory-standard-fuer-tempdir.md); Inventar der sechs Stellen, an denen der
+  Pfad als Text übergeben und intern geparst wird (`FileUtils.resolve:109`, `DiskFileWriteTool.setWorkingDir:38-41`,
+  `DocsLinterTool.resolveRoot:274`, `DefaultCodegraphProbe:21/54`, `ShellTool:127`, `WebGetTool:52`) —
+  Stand 01.01., Zeilennummer darf driften. Wiederaufnehmen nur mit gemessenem Gewinn.
 
