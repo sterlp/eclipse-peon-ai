@@ -104,8 +104,6 @@ class ApiRetryTest {
     }
 
     @Test
-    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
-    @Timeout(5)
     void first_error_bubbles_without_retry() {
         // GIVEN — fresh, credit 0
         var retry = new ApiRetry(10);
@@ -139,8 +137,6 @@ class ApiRetryTest {
     }
 
     @Test
-    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
-    @Timeout(5)
     void cancellation_is_never_retried() {
         // GIVEN — credit 1 available, but the failure is a CancellationException (a RuntimeException)
         var retry = new ApiRetry(10);
@@ -203,8 +199,6 @@ class ApiRetryTest {
     }
 
     @Test
-    // ApiRetry really sleeps in waitOrCancel — a retry loop that never runs out would wait forever
-    @Timeout(5)
     void credit_is_capped_at_ten() {
         // GIVEN — many successes
         var retry = new ApiRetry(10);

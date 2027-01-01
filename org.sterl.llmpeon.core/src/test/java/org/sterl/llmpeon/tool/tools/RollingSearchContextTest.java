@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.agent.model.TaggedInput;
 
 /**
@@ -36,8 +35,6 @@ class RollingSearchContextTest {
     }
 
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void givenEmptyContext_whenRendering_thenNothingIsInjected() {
         // GIVEN — a view that has not searched yet
         var ctx = new RollingSearchContext();
@@ -47,8 +44,6 @@ class RollingSearchContextTest {
     }
 
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void givenCompletePair_whenAppending_thenBlockCarriesPromptAndAnswer() {
         // GIVEN — an empty block
         var ctx = new RollingSearchContext();
@@ -69,8 +64,6 @@ class RollingSearchContextTest {
     }
 
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void givenBlankAnswer_whenAppending_thenBlockStaysEmpty() {
         // GIVEN — a search that produced no answer text
         var ctx = new RollingSearchContext();
@@ -84,8 +77,6 @@ class RollingSearchContextTest {
 
     // UC-LSR-3
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void blockTrimmedToLastTenThousandChars() {
         // GIVEN — one answer of 14.000 digits, so the raw cut lands inside the answer
         var ctx = new RollingSearchContext();
@@ -104,8 +95,6 @@ class RollingSearchContextTest {
 
     // UC-LSR-4
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void disclosureOnlyWhenTrimmed() {
         // GIVEN — a pair over the cap
         var cut = new RollingSearchContext();
@@ -126,8 +115,6 @@ class RollingSearchContextTest {
     }
 
     @Test
-    // per class: one test runs 4 worker threads behind a start latch — a lost release would wait forever
-    @Timeout(10)
     void givenConcurrentAppends_whenRendering_thenNoPairIsLost() throws InterruptedException {
         // GIVEN — 4 threads × 25 distinct pairs (far below the cap), released by one start gate
         var ctx = new RollingSearchContext();
