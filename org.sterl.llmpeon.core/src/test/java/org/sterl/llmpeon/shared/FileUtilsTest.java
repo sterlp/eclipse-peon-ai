@@ -6,11 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -203,10 +207,41 @@ class FileUtilsTest {
         Files.writeString(deep.resolve("leaf.txt"), "leaf");
         Files.writeString(root.resolve("top.txt"), "top");
         // WHEN
-        var remaining = FileUtils.deleteRecursively(root);
-        // THEN
-        assertThat(remaining).isEmpty();
+        var run = FileUtils.deleteRecursively(root);
+        // THEN every entry the walk listed is gone - the only run that may be read as "deleted"
+        assertThat(run.fullyDeleted()).isTrue();
+        assertThat(run.deleted()).isEqualTo(6);
+        assertThat(run.found()).isEqualTo(6);
         assertThat(Files.exists(root)).isFalse();
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyNamesBlockerAndCounts() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a delete");
+        assertChildDeleteIsBlocked();
+        // GIVEN the UC-SH-1 tree: two subfolders with a file each, under a root that refuses to lose an entry
+        Path root = Files.createDirectories(tempDir.resolve("root"));
+        Files.createDirectories(root.resolve("a"));
+        Files.createDirectories(root.resolve("b"));
+        Files.writeString(root.resolve("a/f.txt"), "fa");
+        Files.writeString(root.resolve("b/f.txt"), "fb");
+        readOnlyDir(root);
+        try {
+            // WHEN
+            var run = FileUtils.deleteRecursively(root);
+            // THEN the run stopped at the first entry that stayed and says what it cost
+            assertThat(run.blocked()).isEqualTo(root.resolve("a"));
+            assertThat(run.cause()).isNotNull();
+            assertThat(run.deleted()).isEqualTo(2);
+            assertThat(run.found()).isEqualTo(5);
+            // both leaves went first: deepest entry before any directory, not one subtree after the other
+            assertThat(Files.exists(root.resolve("a/f.txt"))).isFalse();
+            assertThat(Files.exists(root.resolve("b/f.txt"))).isFalse();
+        } finally {
+            restore(root);
+        }
     }
 
     // UC-SH-1
@@ -223,7 +258,7 @@ class FileUtilsTest {
         Files.writeString(locked, "locked");
         readOnlyDir(lockedDir);
         try {
-            // GIVEN check, not decoration: if the delete is not blocked here the assertion below
+            // GIVEN check, not decoration: if the delete is not blocked here the assertions below
             // would hold under every mutation (e.g. a run with permissions that enforce nothing)
             try {
                 Files.delete(locked);
@@ -232,10 +267,15 @@ class FileUtilsTest {
                 // the entry is really not deletable
             }
             // WHEN
-            var remaining = FileUtils.deleteRecursively(dir);
-            // THEN only the deepest blocker is named; dir and lockedDir stand there because of it
-            assertThat(remaining).containsExactly(locked);
-            assertThat(Files.exists(free)).isFalse();
+            var run = FileUtils.deleteRecursively(dir);
+            // THEN the blocker is named with its reason and the counts of the run
+            assertThat(run.blocked()).isEqualTo(locked);
+            assertThat(run.cause()).isNotNull();
+            assertThat(run.deleted()).isZero();
+            assertThat(run.found()).isEqualTo(4);
+            // the run ends at the blocker instead of clearing what it can: the sibling it never reached
+            // stays - abort, not best effort (R-SH-2)
+            assertThat(Files.exists(free)).isTrue();
         } finally {
             restore(lockedDir);
         }
@@ -244,8 +284,58 @@ class FileUtilsTest {
     // UC-SH-1
     @Test
     void deleteRecursivelyMissingPathAndNullAreANoOp() {
-        assertThat(FileUtils.deleteRecursively(null)).isEmpty();
-        assertThat(FileUtils.deleteRecursively(tempDir.resolve("never-existed"))).isEmpty();
+        // GIVEN a path the caller cannot know ever existed WHEN deleting THEN nothing happened, nothing failed
+        assertNoOp(FileUtils.deleteRecursively(null));
+        assertNoOp(FileUtils.deleteRecursively(tempDir.resolve("never-existed")));
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyCountsAVanishedEntryAsDeleted() throws IOException {
+        // GIVEN the entry-delete seam plays a process that was faster on one entry - a second actor under
+        // the real walk cannot be produced legally in one test (docs/architecture.md, "Testbarkeit")
+        Path root = Files.createDirectories(tempDir.resolve("vanishing"));
+        Path vanished = root.resolve("gone.txt");
+        Files.writeString(vanished, "x");
+        var attempted = new ArrayList<Path>();
+        // WHEN
+        var run = FileUtils.deleteRecursively(root, entry -> {
+            attempted.add(entry);
+            return entry.equals(vanished) ? new NoSuchFileException(entry.toString()) : null;
+        });
+        // THEN the vanished entry counts as deleted and the run does not stop there
+        assertThat(run.blocked()).isNull();
+        assertThat(run.fullyDeleted()).isTrue();
+        assertThat(run.deleted()).isEqualTo(2);
+        assertThat(run.found()).isEqualTo(2);
+        assertThat(attempted).containsExactly(vanished, root); // deepest first, and no abort after it
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteRecursivelyStopsAtTheFirstUndeletableEntry() throws IOException {
+        // GIVEN three entries where only the deepest one resists - the seam names the failure, the real
+        // walk, order and abort stay the subject. On disk this cannot be told apart: under a locked parent
+        // every sibling fails too, so "stopped" and "kept going" would leave the same tree.
+        Path root = Files.createDirectories(tempDir.resolve("stopping"));
+        Path sub = root.resolve("sub");
+        Files.createDirectories(sub);
+        Files.writeString(sub.resolve("stuck.txt"), "x");
+        var attempted = new ArrayList<Path>();
+        // WHEN
+        var run = FileUtils.deleteRecursively(root, entry -> {
+            attempted.add(entry);
+            return entry.getFileName().toString().equals("stuck.txt")
+                    ? new AccessDeniedException(entry.toString())
+                    : null;
+        });
+        // THEN that entry is the blocker, nothing after it was deleted, and the run never asked for the
+        // next entry - the abort itself, which a locked parent on disk cannot show
+        assertThat(run.blocked()).isEqualTo(sub.resolve("stuck.txt"));
+        assertThat(run.cause()).isInstanceOf(AccessDeniedException.class);
+        assertThat(run.deleted()).isZero();
+        assertThat(run.found()).isEqualTo(3);
+        assertThat(attempted).containsExactly(sub.resolve("stuck.txt"));
     }
 
     // UC-SH-1
@@ -265,9 +355,9 @@ class FileUtilsTest {
             Assumptions.assumeTrue(false, "Symbolic links unavailable: " + notSupported);
         }
         // WHEN
-        var remaining = FileUtils.deleteRecursively(root);
+        var run = FileUtils.deleteRecursively(root);
         // THEN the link is deleted as a link, its target outside the tree stays untouched
-        assertThat(remaining).isEmpty();
+        assertThat(run.fullyDeleted()).isTrue();
         assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
         assertThat(Files.exists(target)).isTrue();
         assertThat(Files.exists(targetFile)).isTrue(); // named before reading it: a mutant that followed
@@ -279,38 +369,46 @@ class FileUtilsTest {
     void deleteRecursivelyHandlesSingleFileAndEmptyDir() throws IOException {
         Path file = tempDir.resolve("single.txt");
         Files.writeString(file, "x");
-        assertThat(FileUtils.deleteRecursively(file)).isEmpty();
+        var fileRun = FileUtils.deleteRecursively(file);
+        assertThat(fileRun.deleted()).isEqualTo(1);
+        assertThat(fileRun.found()).isEqualTo(1);
         assertThat(Files.exists(file)).isFalse();
 
         Path empty = Files.createDirectory(tempDir.resolve("empty"));
-        assertThat(FileUtils.deleteRecursively(empty)).isEmpty();
+        var dirRun = FileUtils.deleteRecursively(empty);
+        assertThat(dirRun.deleted()).isEqualTo(1);
+        assertThat(dirRun.found()).isEqualTo(1);
         assertThat(Files.exists(empty)).isFalse();
     }
 
     // UC-SH-1
     @Test
-    void deleteRecursivelyThrowsWhenTheRootCannotBeRead() throws IOException {
+    void deleteRecursivelyReportsAnUnreadableRootWithoutClaimingACount() throws IOException {
         Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
                 "the fixture needs POSIX permissions to block a read");
         Path root = Files.createDirectory(tempDir.resolve("unreadable-root"));
         Files.writeString(root.resolve("inside.txt"), "inside");
         unreadable(root);
-        RuntimeException failure;
+        DeleteResult run;
         try {
             assertReadingThrows(root);
             // WHEN the tree cannot be enumerated
-            failure = assertThrows(RuntimeException.class, () -> FileUtils.deleteRecursively(root));
+            run = FileUtils.deleteRecursively(root);
         } finally {
             restore(root);
         }
-        // THEN it is thrown and never invented as a remainder, naming the root
-        assertThat(failure).hasMessage("Failed to walk " + root);
+        // THEN the cause is named and no total is claimed - what was not listed is not counted (R-SH-2)
+        assertThat(run.cause()).isNotNull();
+        assertThat(run.enumerated()).isFalse();
+        assertThat(run.found()).isNull();
+        assertThat(run.deleted()).isZero();
+        assertThat(run.blocked()).isNull();
         assertThat(Files.exists(root.resolve("inside.txt"))).isTrue();
     }
 
     // UC-SH-1
     @Test
-    void deleteRecursivelyThrowsTheSameWayWhenOnlyASubdirectoryCannotBeRead() throws IOException {
+    void deleteRecursivelyReportsAnUnreadableSubdirectoryTheSameWay() throws IOException {
         Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
                 "the fixture needs POSIX permissions to block a read");
         Path root = Files.createDirectory(tempDir.resolve("partly-readable"));
@@ -318,17 +416,19 @@ class FileUtilsTest {
         Path sub = Files.createDirectory(root.resolve("closed"));
         Files.writeString(sub.resolve("deep.txt"), "deep");
         unreadable(sub);
-        RuntimeException failure;
+        DeleteResult run;
         try {
             assertReadingThrows(sub);
             // WHEN only a subdirectory resists: Files.walk is lazy, so the JDK raises this at toList()
-            // and as UncheckedIOException - a second catch, or the named failure is bypassed
-            failure = assertThrows(RuntimeException.class, () -> FileUtils.deleteRecursively(root));
+            // and as UncheckedIOException - a second catch, or the cause is reported raw and unlabelled
+            run = FileUtils.deleteRecursively(root);
         } finally {
             restore(sub);
         }
-        // THEN one named failure for both directions, and nothing deleted from the readable part
-        assertThat(failure).hasMessage("Failed to walk " + root);
+        // THEN one cause for both directions, no count, and nothing deleted from the readable part
+        assertThat(run.cause()).isNotNull().isNotInstanceOf(UncheckedIOException.class);
+        assertThat(run.enumerated()).isFalse();
+        assertThat(run.deleted()).isZero();
         assertThat(Files.exists(root.resolve("top.txt"))).isTrue();
         assertThat(Files.exists(sub.resolve("deep.txt"))).isTrue();
     }
@@ -347,9 +447,10 @@ class FileUtilsTest {
         var permissionsBefore = Files.getPosixFilePermissions(lockedDir);
         try {
             // WHEN
-            var remaining = FileUtils.deleteRecursively(dir);
-            // THEN the blocked entry stays the finding ...
-            assertThat(remaining).containsExactly(locked);
+            var run = FileUtils.deleteRecursively(dir);
+            // THEN the blocked entry stays the named finding, nothing deleted before it ...
+            assertThat(run.blocked()).isEqualTo(locked);
+            assertThat(run.deleted()).isZero();
             // ... and the directory that only stands because of it kept every bit: the read-only
             // recovery lowers a bit on the entry itself, never on a directory above it (R-SH-2)
             assertEquals(permissionsBefore, Files.getPosixFilePermissions(lockedDir),
@@ -357,6 +458,36 @@ class FileUtilsTest {
         } finally {
             restore(lockedDir);
         }
+    }
+
+    /** The no-op answer of the capability: nothing deleted, nothing found, nothing failed (R-SH-2). */
+    private static void assertNoOp(DeleteResult run) {
+        assertThat(run.deleted()).isZero();
+        assertThat(run.found()).isZero();
+        assertThat(run.blocked()).isNull();
+        assertThat(run.cause()).isNull();
+    }
+
+    /**
+     * Given check, not decoration: this store has to refuse removing an entry of a r-x directory, otherwise
+     * a blocked delete says nothing. Proven on a throwaway tree, so the delete fixture below stays exactly
+     * the UC-SH-1 shape and its counts stay what the doc names.
+     */
+    private void assertChildDeleteIsBlocked() throws IOException {
+        Path probe = Files.createDirectories(tempDir.resolve("enforce-check"));
+        Path child = probe.resolve("child.txt");
+        Files.writeString(child, "x");
+        readOnlyDir(probe);
+        IOException blocked = null;
+        try {
+            Files.delete(child);
+        } catch (IOException expected) {
+            blocked = expected;
+        } finally {
+            restore(probe);
+        }
+        Assumptions.assumeTrue(blocked != null,
+                "deleting inside " + probe + " is not blocked here — permissions enforce nothing");
     }
 
     /** ----------: nothing inside it can be listed, read or removed. */

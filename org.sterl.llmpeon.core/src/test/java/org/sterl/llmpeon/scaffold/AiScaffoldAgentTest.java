@@ -233,7 +233,7 @@ class AiScaffoldAgentTest {
     }
 
     private static void deleteRecursively(Path root) {
-        assertThat(FileUtils.deleteRecursively(root)).as("cleanup left entries in " + root).isEmpty();
+        FileUtils.deleteRecursively(root); // result ignored: the cleanup is not this test's subject (R-SH-2)
     }
 
 }

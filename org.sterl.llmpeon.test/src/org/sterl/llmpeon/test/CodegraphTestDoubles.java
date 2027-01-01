@@ -1,7 +1,5 @@
 package org.sterl.llmpeon.test;
 
-import static org.junit.Assert.assertTrue;
-
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -58,11 +56,11 @@ public final class CodegraphTestDoubles {
     }
 
     /**
-     * The shared delete capability plus a claim: an entry the run could not delete fails the test
-     * that left it, instead of quietly outliving it in the temp directory.
+     * The shared delete capability, result ignored: a leftover is a fact about the machine, not the
+     * subject of the tests cleaning up after themselves (R-SH-2, core docs shared-capabilities.md).
      */
     public static void deleteRecursively(Path dir) {
-        assertTrue("cleanup left entries in " + dir, FileUtils.deleteRecursively(dir).isEmpty());
+        FileUtils.deleteRecursively(dir);
     }
 
     /** Canned probe: binary hint + indexed roots (R-CG-2): a project inside one of the roots

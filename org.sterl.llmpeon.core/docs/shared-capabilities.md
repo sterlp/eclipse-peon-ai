@@ -6,9 +6,10 @@ idPrefix: SH
 Technical home: `org.sterl.llmpeon.core` — Package `org.sterl.llmpeon.shared` (die Klassen), dieses Doc
 (die Liste der Fähigkeiten).
 
-> Status: teilweise gebaut (30.12.). R-SH-2 ✅ — die erste Fähigkeit ist gebaut und hat ihre
-> Verbraucher. R-SH-1 ❌ — die Liste existiert, wird aber weiter umgangen; sie wird nicht per
-> Großputz ✅, sondern Fähigkeit für Fähigkeit.
+> Status: teilweise gebaut (01.01.). R-SH-2 ❌ — die Fähigkeit steht im Code, ihr Vertrag ist aber
+> überholt: best effort über den gesamten Walk mit Restliste war die erste Fassung, beschlossen ist
+> jetzt Abbruch beim ersten Blocker mit Grund. R-SH-1 ❌ — die Liste existiert, wird aber weiter
+> umgangen; sie wird nicht per Großputz ✅, sondern Fähigkeit für Fähigkeit.
 > Anlass: `ChatTabbedPane.deleteRecursively()` fiel beim Review der Tabs auf — dieselbe Fähigkeit
 > existierte bereits im Core-Werkzeug, mit anderer Semantik.
 
@@ -34,52 +35,76 @@ bereits gelistete Fähigkeit ist kein Cleanup-Kandidat, sondern ein Befund, der 
 Gelistet wird die Fähigkeit (fachlich), nicht die Signatur — die Signatur steht im Code und würde
 driften. Eine Zeile ist maximal: Fähigkeit · Klasse · Stand.
 
-### R-SH-2 — Rekursives Löschen ist eine Fähigkeit mit einer Semantik ✅
+### R-SH-2 — Rekursives Löschen bricht beim ersten Blocker ab und nennt ihn ❌
 
-Eine Implementierung im Shared-Package, best effort über den gesamten Walk, und sie nennt, was übrig
-geblieben ist: der Rückgabewert sind die Einträge, die nicht gelöscht werden konnten (leer = alles
-weg). Der Walk-Handle wird immer geschlossen. `null` und ein fehlender Pfad sind ein No-op, kein
-Fehler — der Aufrufer weiß oft nicht, ob es das Verzeichnis je gab.
+Eine Implementierung im Shared-Package. Sie liefert ein Ergebnis statt zu werfen: die Zahl der
+gelöschten Einträge, die Zahl der gefundenen, den Pfad des blockierenden Eintrags und die Cause des
+Fehlers. Der Lauf endet an dem ersten Eintrag, der nicht zu löschen ist. Der Walk-Handle wird immer
+geschlossen. `null` und ein fehlender Pfad sind ein No-op, kein Fehler — der Aufrufer weiß oft nicht, ob
+es das Verzeichnis je gab.
 
-Präzisierungen des Vertrags (30.12., Randfälle aus `peon-plan/shared-functions-sweep.md` §10):
-Vorfahren eines gemeldeten Eintrags werden nicht zusätzlich gemeldet, sie bleiben nur wegen ihm
-stehen — nur deshalb bedeutet „leer" wirklich „alles weg". Ein Symlink wird als Link gelöscht, seinem
-Ziel folgt der Lauf nie, sonst löscht die Fähigkeit Dateien außerhalb des genannten Baums und ein
-Link zurück in den Baum macht den Lauf zur Schleife. Auf Dateisystemen mit Read-only-Bit wird es an
-dem einen Eintrag gesenkt und der Versuch einmal wiederholt; Rechte eines Eltern-Verzeichnisses werden
-nie angefasst. Ist der Walk selbst nicht möglich (Wurzel nicht lesbar), war die Reihenfolge
-„sammeln, dann löschen" noch gar nicht begonnen: es wurde nichts gelöscht, also wirft die Fähigkeit,
-statt eine Teilmeldung zu erfinden — das Werkzeug zeigt diesen Fall als Fehler, nie als „Deleted".
+**WEIL** (Paul 01.01.): „warum sollten wir beim Löschen nicht abbrechen nach der ersten Exception? Das
+LLM kann ein Retry machen, wenn das Problem behoben ist." Ein benannter Pfad ist eine Behebung, eine
+Liste von Blockern ist keine.
+
+Die Gesamtzahl ist ehrlich, weil der Walk vor dem ersten Löschen läuft und deshalb vor dem Abbruch
+schon vollständig ist. Ist der Walk selbst nicht möglich, ist nichts gefunden: dann gibt es die Cause,
+aber keine behauptete Gesamtzahl — was nicht aufgezählt wurde, wird nicht beziffert.
+
+Ein Eintrag, der beim Löschen schon verschwunden ist, zählt als gelöscht und bricht den Lauf nicht ab.
+Der Aufrufer will den Baum los, und ein zweiter Prozess, der ihm zuvorkommt, ist kein Fehler.
+
+Vor dem Abbruch wird bei einer Datei ihr eigenes Read-only-Bit gesenkt und einmal versucht — nur wo es
+dieses Bit gibt und nur an der Datei selbst. Ein Verzeichnis, das nur wegen etwas unter ihm stehen
+bleibt, und die Rechte eines Eltern-Verzeichnisses werden nie angefasst. Ohne diese Wiederholung würde
+auf Windows eine einzige schreibgeschützte Datei den ganzen Baum umwerfen, obwohl wir sie selbst löschen
+könnten. Ein Symlink wird als Link gelöscht, seinem Ziel folgt der Lauf nie, sonst löscht die Fähigkeit
+Dateien außerhalb des genannten Baums und ein Link zurück in den Baum macht den Lauf zur Schleife.
+
+Der Verbraucher entscheidet über die Meldung, nicht die Fähigkeit:
+
+- Das Lösch-Werkzeug nennt Zahl, Pfad und Grund in seiner Ausgabe. Nie das Wort „Deleted", während
+  Einträge stehen — das Modell handelt nach diesem Wort. Der Grund steht dabei, weil der erneute Aufruf
+  nach einer Behebung der vorgesehene Weg ist.
+- Ein View-Teardown ignoriert das Ergebnis und meldet einmal Zahl und Pfad ins Log. Ein Schließen
+  schlägt nie fehl, weil ein Verzeichnis blockiert.
+- Test-Aufräumen ignoriert das Ergebnis. Bei einem `@TempDir` meldet JUnit seinen eigenen
+  Aufräumfehler; eine handgebautes Verzeichnis wird nicht stumm hingenommen, sondern bleibt im Log.
 
 Nicht als Fähigkeit gemeinsam, und das ist Absicht: Einzeldatei-Löschungen (`FileAgentHistoryStore`,
 `PlanFiles`, `FileLlmConfigStore`, `LaneStore`) sind kein Walk — für sie gilt nur die No-op-Klausel, eine
 zweite Implementierung brauchen sie nicht. `eclipseDeleteResource` löscht über `IResource` (Workspace,
 Local History, Fortschritts-Monitor — andere API, anderer Besitz).
 
-Der Verbraucher entscheidet über die Meldung, nicht die Fähigkeit: das Werkzeug nennt die Reste in
-seiner Ausgabe, ein View-Teardown meldet einmal Zahl und Pfad ins Log, ein Test verlangt „leer".
+Referenz für die Semantik, nicht als Abhängigkeit: `org.apache.commons.io.FileUtils.deleteDirectory`
+(Fehlerliste, Abbruch, Rechte) — commons-io kommt wegen der Ursache selbst nicht ins Bundle: es
+verschluckt die erste Exception und eine Fremd-Bundle im p2-Repo ist genau der Issue-#142-Pfad.
 
-#### UC-SH-1: Ein teilweiser Löschlauf verschweigt seine Reste nicht ✅
+#### UC-SH-1: Ein Löschlauf nennt seinen Blocker mit Grund ❌
 
 ```gherkin
-Given ein Verzeichnis mit zwei Dateien, davon eine nicht löschbar
-When die Löschfähigkeit aufgerufen wird
-Then meldet sie genau diese eine Datei als übrig geblieben
-  And die andere Datei ist gelöscht
+Given ein Verzeichnis "root" mit zwei Unterordnern "a" und "b" je einer Datei
+  And "root" ist gegen Löschen seiner Kinder gesperrt
+When die Löschfähigkeit auf "root" aufgerufen wird
+Then bricht der Lauf beim ersten Kind ab, das nicht gelöscht werden kann
+  And die Dateien in "a" und "b" sind vor dem Abbruch gelöscht
+  And das Ergebnis nennt den blockierenden Pfad und die Cause
+  And das Ergebnis nennt die Zahl der gelöschten und der gefundenen Einträge
 When das Lösch-Werkzeug denselben Fall abarbeitet
-Then nennt seine Ausgabe die übrige Datei statt "Deleted"
+Then nennt seine Ausgabe den blockierenden Pfad und den Grund statt "Deleted"
 ```
 
-Der Fixture-Fall muss legal herstellbar sein; auf POSIX sitzt das Löschverbot am Eltern-Verzeichnis,
-der Fall wird deshalb über ein gesperrtes Verzeichnis statt über zwei Nachbars-Dateien gebaut. Ist eine
-Klausel im Harness nicht herstellbar, wird sie nicht in einen Test verkleidet, der unter jeder Mutation
-grün bleibt — dann meldet der Bau die Grenze.
+Der Fixture-Fall muss legal herstellbar sein: auf POSIX entscheidet das Eltern-Verzeichnis über das
+Löschen eines Eintrags, deshalb wird die Sperre an der Wurzel gesetzt — dadurch sind die Blätter weg und
+der erste Kind-Ordner ist der Blocker. Auf einem Dateisystem ohne dieses Recht wird der Fall über einen
+andern legalen Fehlschlag gebaut oder der Bau meldet die Grenze; eine Klausel, die im Harness nicht
+herstellbar ist, wird nicht in einen Test verkleidet, der unter jeder Mutation grün bleibt.
 
 ## Die Liste (Anfang, wächst beim Bedarf)
 
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
-| Rekursiv löschen mit Restmeldung | `shared.FileUtils.deleteRecursively` | ✅ gebaut, R-SH-2 — Verbraucher: Lösch-Werkzeug, Lane-Cleanup, Test-Aufräumen |
+| Rekursiv löschen, Abbruch beim Blocker mit Grund | `shared.FileUtils.deleteRecursively` | ❌ gebaut ist die Vorläuferin (best effort, Restliste) — Verbraucher: Lösch-Werkzeug, Tab-Teardown, Test-Aufräumen |
 | Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut, enthält heute einen Existenztest — Vergleichbarkeit ist eine eigene Fähigkeit |
 | Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf |
 | Datei kopieren | `shared.FileUtils` | ✅ gebaut |
@@ -89,7 +114,7 @@ grün bleibt — dann meldet der Bau die Grenze.
 | Zeilen lesen und formatieren | `shared.FileLines` | ✅ gebaut |
 | Zeilentrenner einer Datei bestimmen und halten | `shared.LineSeparatorUtil` | ✅ gebaut, wird daneben als `lineSeparator()` wiederholt |
 | Suche (regex wörtlich, Cap Disclosure) | `shared.SearchQuery` | ✅ gebaut |
-| Namen-Matching (Wildcard) — eine Regel für Suchen und Erlauben | `shared.StringMatcher` und `shared.RegexUtils` | ❌ zwei Regeln im selben Package: `?` wirkt nur in der Suche, `*` über `/` nur in der Allowlist |
+| Namen-Matching (Wildcard) — eine Regel für Suchen und Erlauben | `shared.StringMatcher` und `shared.RegexMatcher` | ❌ zwei Regeln im selben Package: `?` wirkt nur in der Suche, `*` über `/` nur in der Allowlist |
 | Dateitypen-Whitelist | `shared.TextFileTypes` | ✅ gebaut |
 | Log-Auszug | `shared.LogExcerpt` | ✅ gebaut |
 | Größenangabe | `shared.FileUtils.sizeLabel` | ✅ gebaut, MB-Zweig fehlt — `PictureFile` baut ihn daneben |
@@ -107,9 +132,9 @@ drei wachsen ungecappt. Beim nächsten Kontakt an einer dieser Klassen wird geca
 ## Offene Punkte
 
 - 🔒 Ziehen wir die Test-Cleanup-Helfer in dasselbe `FileUtils` oder in einen Test-Support?
-  Entscheidung (Jon, 2026-12-30): Produktion und Test nutzen dieselbe Fähigkeit — der Test behält nur
-  seine `assertTrue(remaining.isEmpty())`-Form. Eine zweite Löschimplementierung im Test-Support wäre
-  genau der Fehler, den dieses Doc abschafft.
+  Entscheidung (Jon, 2026-12-30): Produktion und Test nutzen dieselbe Fähigkeit. Eine zweite
+  Löschimplementierung im Test-Support wäre genau der Fehler, den dieses Doc abschafft. Präzisiert
+  (Paul, 01.01.): der Test ignoriert das Ergebnis, er verlangt nicht mehr „leer".
 - ❓ Welche Wildcard-Regel gilt am Ende für Suchen und Erlauben gemeinsam? Die Suche darf mehr
   finden (`?`, Muster ohne Wildcard als „enthält"), die Allowlist darf nie weiter greifen als heute —
   eine gemeinsame Regel braucht deshalb zwei klar benannte Modi, keinen Durchschnitt. owner: Jon.

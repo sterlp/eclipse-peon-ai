@@ -6,10 +6,10 @@ import java.math.BigDecimal;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -215,58 +215,103 @@ public class FileUtils {
     }
 
     /**
-     * Deletes {@code root} and everything under it, best effort over the whole walk; the returned entries
-     * are what blocked the run, so an empty list is the only answer that means "everything gone". The walk
-     * never follows symbolic links — a link belongs to the tree it stands in, following it would delete
-     * files outside that tree, and a link back into it would loop. Entries are collected before the first
-     * delete: the handle is closed while deleting and the run cannot race its own walk. A tree that cannot
-     * be read is thrown, never reported as a remainder — nothing is claimed about what was not enumerated.
-     * Contract: {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
+     * Deepest entry first, so a directory is only reached once everything below it is gone; then by path,
+     * so one subtree is not worked through while the next is never attempted.
      */
-    public static List<Path> deleteRecursively(@Nullable Path root) {
-        // NOFOLLOW_LINKS: a symbolic link belongs to the tree it sits in, not to the one it points at
-        if (root == null || !Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return List.of();
-        List<Path> entries;
-        try (var walk = Files.walk(root)) {
-            entries = walk.sorted(Comparator.reverseOrder()).toList(); // deepest first: children before their directory
-        } catch (IOException | UncheckedIOException cannotWalk) {
-            // Files.walk is lazy: an unreadable SUBdirectory only surfaces at toList(), and then as
-            // UncheckedIOException - both have to end in the same named failure, not one of them raw
-            throw new RuntimeException("Failed to walk " + root, cannotWalk);
-        }
-        var remaining = new ArrayList<Path>();
-        for (var entry : entries) {
-            if (deleteEntry(entry)) continue;
-            // the deepest blocker is the finding; the directory holding it only stays because of it
-            if (remaining.stream().noneMatch(kept -> kept.startsWith(entry))) remaining.add(entry);
-        }
-        return List.copyOf(remaining);
+    private static final Comparator<Path> DEEPEST_ENTRY_FIRST = Comparator
+            .comparingInt(Path::getNameCount).reversed().thenComparing(Path::toString);
+
+    /**
+     * Deletes {@code root} and everything under it and reports the run instead of throwing: how many
+     * entries were deleted, how many were found and — where the run stopped — which entry stayed and why.
+     * The run ends at the first entry that cannot be deleted: a named blocker is something the caller can
+     * fix and call again, a list of blockers is not.
+     * <p>
+     * Everything is enumerated before the first delete, so the found count is complete even for an aborted
+     * run and the walk handle is closed while deleting. An entry that vanished during the run counts as
+     * deleted — the caller wants the tree gone, and whoever was faster is not an error. A file that only
+     * resists its own read-only bit gets one retry after that bit is lowered, on the entry itself and
+     * never on a directory above it. Symbolic links are deleted as links, never followed: a link belongs to
+     * the tree it stands in, following it would delete files outside it, and a link back into it would loop
+     * the run. {@code null} and a path that is not there are a no-op — the caller often cannot know whether
+     * the directory ever existed. A walk that cannot be read yields the cause and no found count.
+     * <p>
+     * Never throws, so no caller has to be written around a failure. Contract:
+     * {@code org.sterl.llmpeon.core/docs/shared-capabilities.md} R-SH-2.
+     */
+    public static DeleteResult deleteRecursively(@Nullable Path root) {
+        return deleteRecursively(root, FileUtils::deleteOne);
     }
 
     /**
-     * Deletes one entry, retrying once after lowering its own read-only bit — where that bit exists, and on
-     * a non-directory only: a directory that stays merely because something below it is blocked must never
-     * have its permissions touched (R-SH-2).
+     * Seam for the delete of a single entry, so a test can play a process that was faster on one entry
+     * ({@code docs/architecture.md}, „Testbarkeit — Nähte für echte Abhängigkeiten"): only the effect comes
+     * from outside — the enumeration, the order and the abort stay real. {@code delete} answers
+     * {@code null} for a deleted entry, the failure that stopped it otherwise. Package-private on purpose:
+     * production has one path through the capability.
      */
-    private static boolean deleteEntry(Path entry) {
-        if (tryDelete(entry)) return true;
-        if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) return false;
-        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("dos")) return false;
+    static DeleteResult deleteRecursively(@Nullable Path root, EntryDelete delete) {
+        // NOFOLLOW_LINKS: a symbolic link belongs to the tree it sits in, not to the one it points at
+        if (root == null || !Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return DeleteResult.noOp();
+        List<Path> entries;
+        try (var walk = Files.walk(root)) {
+            entries = walk.sorted(DEEPEST_ENTRY_FIRST).toList();
+        } catch (UncheckedIOException unreadableSubdirectory) {
+            // Files.walk is lazy: an unreadable SUBdirectory only surfaces at toList(), and then as
+            // UncheckedIOException - both have to end in the same named cause, not one of them raw
+            return DeleteResult.walkFailed(unreadableSubdirectory.getCause());
+        } catch (IOException cannotWalk) {
+            return DeleteResult.walkFailed(cannotWalk);
+        }
+        int deleted = 0;
+        for (var entry : entries) {
+            var failure = delete.apply(entry);
+            if (failure == null || failure instanceof NoSuchFileException) {
+                deleted++; // one that vanished during the run is gone, which is all the caller wanted
+                continue;
+            }
+            failure = retryWithoutReadOnlyBit(entry, failure);
+            if (failure == null) {
+                deleted++;
+                continue;
+            }
+            return DeleteResult.blocked(deleted, entries.size(), entry, failure);
+        }
+        return DeleteResult.complete(deleted, entries.size());
+    }
+
+    /** The delete of one entry, as {@link #deleteRecursively(Path, EntryDelete)} takes it from a test. */
+    @FunctionalInterface
+    interface EntryDelete {
+        /** {@code null} when the entry is gone, the reason it is not otherwise. */
+        @Nullable IOException apply(Path entry);
+    }
+
+    /**
+     * One more attempt after lowering the entry's own read-only bit — where that bit exists, and on a
+     * non-directory only: a directory that stays merely because something below it is blocked must never
+     * have its permissions touched (R-SH-2). Answers {@code null} when the entry came away; otherwise the
+     * failure that stands after the last attempt, the later one, because it describes the entry as it is
+     * now with the bit already lowered.
+     */
+    private static @Nullable IOException retryWithoutReadOnlyBit(Path entry, IOException failure) {
+        if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) return failure;
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("dos")) return failure;
         try {
             Files.setAttribute(entry, "dos:readonly", false, LinkOption.NOFOLLOW_LINKS);
         } catch (IOException | UnsupportedOperationException | IllegalArgumentException noReadOnlyBit) {
-            return false; // this store has no read-only bit to lower - the entry stays as it is
+            return failure; // this store has no read-only bit to lower - the entry stays as it is
         }
-        return tryDelete(entry);
+        return deleteOne(entry);
     }
 
-    /** {@link Files#delete(Path)} as a yes/no answer: a blocked entry is a finding, not an exception. */
-    private static boolean tryDelete(Path entry) {
+    /** {@link Files#delete(Path)} as an answer instead of an exception: {@code null} when it is gone. */
+    private static @Nullable IOException deleteOne(Path entry) {
         try {
-            Files.delete(entry); // not deleteIfExists: an entry gone during the walk is worth reporting
-            return true;
-        } catch (IOException e) {
-            return false;
+            Files.delete(entry); // not deleteIfExists: an entry gone during the walk has to be seen
+            return null;
+        } catch (IOException failure) {
+            return failure;
         }
     }
 

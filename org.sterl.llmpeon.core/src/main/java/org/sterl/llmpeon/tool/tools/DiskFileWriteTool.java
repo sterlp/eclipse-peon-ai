@@ -3,7 +3,6 @@ package org.sterl.llmpeon.tool.tools;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.sterl.llmpeon.shared.AiMonitor.AiFileUpdate;
@@ -97,13 +96,17 @@ public class DiskFileWriteTool extends AbstractTool {
             throw new IllegalArgumentException("File not found: `" + filePath + "` maybe already deleted?");
         }
 
-        var remaining = FileUtils.deleteRecursively(resolved);
-        // never the word "Deleted" while entries stand there - the model acts on this message
-        String message = remaining.isEmpty()
-                ? "Deleted: " + resolved
-                : "Partially deleted: " + resolved + " — " + remaining.size()
-                        + " could not be deleted: "
-                        + remaining.stream().map(Path::toString).collect(Collectors.joining(", "));
+        var run = FileUtils.deleteRecursively(resolved);
+        // never the word "Deleted" while entries stand there - the model acts on this message (R-SH-2)
+        String message;
+        if (!run.enumerated()) {
+            message = "Cannot delete " + resolved + " — " + run.reasonLabel(); // nothing listed, so nothing counted
+        } else if (run.fullyDeleted()) {
+            message = "Deleted: " + resolved;
+        } else {
+            message = "Blocked: " + run.blocked() + " — " + run.reasonLabel() // the fixable finding, with its reason
+                    + " (deleted " + run.deleted() + " of " + run.found() + " entries under " + resolved + ")";
+        }
         onTool(message);
         fireAfterWrite();
         return message;

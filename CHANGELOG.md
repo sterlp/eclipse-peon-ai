@@ -20,13 +20,14 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   lacks the header's style class or one of our icons has no dark sibling, instead of waiting for a
   smoke test in the other theme.
   ([docs](org.sterl.llmpeon/docs/icons.md))
-- **`diskDeleteFile` names what stayed behind** — a recursive delete no longer answers `Deleted:` when
-  some entries could not be removed: it deletes what it can and reports the count and the paths that
-  blocked it (`Partially deleted: <path> — 1 could not be deleted: <path>`).
+- **`diskDeleteFile` stops at its blocker and says why** — a recursive delete no longer answers
+  `Deleted:` while entries stand there: it stops at the first entry it cannot remove and names how many
+  entries it deleted, how many it found, which path blocked it and the reason. Fixing that path and
+  calling again is the intended way forward.
   ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
 - **A closing chat tab reports its cleanup once** — a lane directory that resists deletion leaves a
-  single warning in the error log naming the number of remaining entries and the lane directory,
-  instead of one log entry per remaining file.
+  single warning in the error log naming what was deleted and which entry blocked the run, instead of one
+  log entry per remaining file.
   ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 
 ## [2.21.1] - 29.12.2026

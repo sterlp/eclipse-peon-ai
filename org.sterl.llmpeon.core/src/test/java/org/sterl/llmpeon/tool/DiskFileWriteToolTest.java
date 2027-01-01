@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -131,22 +130,17 @@ class DiskFileWriteToolTest {
         Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
                 "the fixture needs POSIX permissions to block a delete (same case as FileUtilsTest)");
         Path root = Files.createDirectories(tempDir.resolve("d"));
-        Path lockedDir = root.resolve("locked");
-        Path free = root.resolve("free.txt");
-        Path locked = lockedDir.resolve("locked.txt");
-        Files.createDirectories(lockedDir);
-        Files.writeString(free, "free");
-        Files.writeString(locked, "locked");
-        Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("r-xr-xr-x"));
+        Path blocked = root.resolve("a");
+        Files.createDirectories(blocked);
+        Files.createDirectories(root.resolve("b"));
+        Files.writeString(blocked.resolve("f.txt"), "fa");
+        Files.writeString(root.resolve("b/f.txt"), "fb");
+        Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("r-xr-xr-x"));
+        // GIVEN check, not decoration: a store that deletes would leave every assertion below true under
+        // every mutation. It also names the reason such a delete carries here, so the assertion on the
+        // reason is the store's own text and not a message invented in the test.
+        String reason = reasonOfABlockedChildDelete();
         try {
-            // GIVEN check, not decoration: a fixture that deletes would leave every assertion below
-            // true under every mutation (e.g. a run whose permissions enforce nothing)
-            try {
-                Files.delete(locked);
-                fail("fixture does not block the delete of " + locked + " — permissions are not enforced");
-            } catch (IOException expected) {
-                // the entry is really not deletable
-            }
             var ts = new ToolService(false);
             ts.addTool(tool);
 
@@ -154,15 +148,42 @@ class DiskFileWriteToolTest {
             var result = ts.execute(ToolExecutionRequest.builder().id("1").name("diskDeleteFile")
                     .arguments("{\"filePath\":\"d\"}").build(), requestWith(new CapturingMonitor()));
 
-            // THEN the model names the blocker instead of a blanket success, and the free entry is gone
-            assertThat(result.text()).contains("Partially deleted: " + root);
-            assertThat(result.text()).contains(locked.toString()).doesNotContain("Deleted:");
-            assertFalse(Files.exists(free));
-            assertTrue(Files.exists(locked));
+            // THEN the model gets the blocker, its reason and both counts instead of a blanket success
+            assertThat(result.text()).contains("Blocked: " + blocked);
+            assertThat(result.text()).contains(reason);
+            assertThat(result.text()).contains("deleted 2 of 5 entries under " + root);
+            assertThat(result.text()).doesNotContain("Deleted:");
+            // the leaves went before the abort, the directories that stand because of it stay
+            assertFalse(Files.exists(blocked.resolve("f.txt")));
+            assertFalse(Files.exists(root.resolve("b/f.txt")));
+            assertTrue(Files.exists(blocked));
         } finally {
             // otherwise JUnit's own cleanup of the temp dir fails on the blocked directory
-            Files.setPosixFilePermissions(lockedDir, PosixFilePermissions.fromString("rwxr-xr-x"));
+            Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwxr-xr-x"));
         }
+    }
+
+    /**
+     * Proves this store refuses to remove an entry of a r-x directory and answers with the label such a
+     * failure carries. Proven on a throwaway directory: the tree above stays the UC-SH-1 shape, so its
+     * counts stay what the doc names.
+     */
+    private String reasonOfABlockedChildDelete() throws IOException {
+        Path probe = Files.createDirectories(tempDir.resolve("enforce-check"));
+        Path child = probe.resolve("child.txt");
+        Files.writeString(child, "x");
+        Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("r-xr-xr-x"));
+        IOException blocked = null;
+        try {
+            Files.delete(child);
+        } catch (IOException expected) {
+            blocked = expected;
+        } finally {
+            Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+        Assumptions.assumeTrue(blocked != null,
+                "deleting inside " + probe + " is not blocked here — permissions enforce nothing");
+        return blocked.getClass().getSimpleName();
     }
 
     @Test

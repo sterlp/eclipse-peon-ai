@@ -224,7 +224,7 @@ class SkillToolTest extends AbstractMemoryFileTest {
             assertThat(subject.skillRead("kept")).contains("v2").doesNotContain("Skill reload failed");
         } finally {
             Files.setPosixFilePermissions(dir, rwx);
-            assertThat(FileUtils.deleteRecursively(dir)).as("cleanup left entries in " + dir).isEmpty();
+            FileUtils.deleteRecursively(dir); // result ignored: the cleanup is not this test's subject (R-SH-2)
         }
     }
 

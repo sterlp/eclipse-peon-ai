@@ -27,12 +27,14 @@ THEN it carries the absolute path of the written file (workingDir resolved)
 ```
 
 ### `diskDeleteFile(filePath)`
-Delete a file or directory **recursively** ✅. Works on both files and non-empty directories.
+Delete a file or directory **recursively** ❌. Works on both files and non-empty directories.
 
 Die Löschung nutzt die eine Fähigkeit `shared.FileUtils.deleteRecursively`
-([shared-capabilities.md](shared-capabilities.md) R-SH-2) und lügt nie über Reste: war alles löschbar
-`Deleted: <abs>`, sonst `Partially deleted: <abs> — <n> could not be deleted: <Pfade>`. Ein unlesbarer
-Baum ist ein Fehler, keine Teilmeldung — vorher war nichts gelöscht.
+([shared-capabilities.md](shared-capabilities.md) R-SH-2) und bricht beim ersten Eintrag ab, der nicht zu
+löschen ist. Ihre Ausgabe nennt die Zahl der gelöschten und der gefundenen Einträge, den blockierenden
+Pfad und den Grund — nie das Wort `Deleted`, während Einträge stehen, denn das Modell handelt nach diesem
+Wort. Ist der Grund behoben, ist der erneute Aufruf der vorgesehene Weg. War der Baum nicht lesbar, nennt
+sie den Grund ohne Zahl: was nicht aufgezählt wurde, wird nicht beziffert.
 
 ### `diskReplaceLines(filePath, line, newContent)`
 Replace lines by 1-based line number. Reads entire file, replaces, writes back.

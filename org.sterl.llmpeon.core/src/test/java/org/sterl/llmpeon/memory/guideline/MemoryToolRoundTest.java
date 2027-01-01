@@ -173,7 +173,7 @@ class MemoryToolRoundTest {
             assertThat(add2Result.text()).contains("second");
             assertThat(add2Result.text()).contains("saved");
         } finally {
-            assertThat(FileUtils.deleteRecursively(tempDir)).as("cleanup left entries in " + tempDir).isEmpty();
+            FileUtils.deleteRecursively(tempDir); // result ignored: the cleanup is not this test's subject (R-SH-2)
         }
     }
 

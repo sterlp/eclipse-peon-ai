@@ -207,17 +207,16 @@ public class ChatTabbedPane {
         chatTabs.unregister(tab.panel.getService());
         tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
         tab.composite.dispose(); // CTabItem.dispose() does NOT dispose its control — free the widget tree explicitly
-        // the lane dir is tab-private and never restored; null (legacy lane 1) is a no-op. One
-        // warning for the whole remainder, never one per entry (R-SH-2, core docs shared-capabilities.md).
-        // The cleanup must never reach the caller: the item disposal below is what keeps folder and
-        // registry consistent, and an unreadable lane dir throws (a zombie CTabItem is the alternative).
-        try {
-            var remaining = FileUtils.deleteRecursively(tab.stateDir);
-            if (!remaining.isEmpty()) {
-                LOG.warn("chat lane cleanup left " + remaining.size() + " entries in " + tab.stateDir);
-            }
-        } catch (RuntimeException cleanupFailed) {
-            LOG.warn("chat lane cleanup failed for " + tab.stateDir + ": " + cleanupFailed.getMessage());
+        // the lane dir is tab-private and never restored; null (legacy lane 1) is a no-op. One warning for
+        // the whole run, never one per entry, and the capability itself never throws - so nothing here can
+        // keep the item disposal below from running, which is what holds folder and registry together
+        // (R-SH-2, org.sterl.llmpeon.core/docs/shared-capabilities.md).
+        var cleanup = FileUtils.deleteRecursively(tab.stateDir);
+        if (!cleanup.enumerated()) {
+            LOG.warn("chat lane cleanup could not enumerate " + tab.stateDir + " — " + cleanup.reasonLabel());
+        } else if (!cleanup.fullyDeleted()) {
+            LOG.warn("chat lane cleanup blocked in " + tab.stateDir + " — deleted " + cleanup.deleted()
+                    + " of " + cleanup.found() + " entries, first undeletable " + cleanup.blocked());
         }
         tab.item.setControl(null);
         tab.item.dispose();
