@@ -1,7 +1,7 @@
 ---
 name: peon-build-test
 description: llmpeon repo build & test procedure — core→plugin jar trap (reactor vs ~/.m2 store model, when install is required), plugin/OSGi test runs (persistent agents only via getAgents(), not get(name)), headless Tycho, stale artifacts (bin/, m2e, Lombok), dependency whitelist ritual, Surefire number summing, accepted warning list in known-benign-warnings.md.
-score: 2
+score: 3
 ---
 
 # Build & test — llmpeon repo (migrated from AGENTS-DEV.md, 2026-10-20)
