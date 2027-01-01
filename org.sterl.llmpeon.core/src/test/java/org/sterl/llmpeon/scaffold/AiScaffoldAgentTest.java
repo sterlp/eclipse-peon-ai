@@ -4,16 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.sterl.llmpeon.ai.AiProvider;
 import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.skill.SkillService;
 import org.sterl.llmpeon.skill.SkillSource;
 import org.sterl.llmpeon.tool.ToolLoopRequest;
@@ -233,13 +232,8 @@ class AiScaffoldAgentTest {
                 """.formatted(body);
     }
 
-    private static void deleteRecursively(Path root) throws IOException {
-        if (!Files.exists(root)) return;
-        try (var paths = Files.walk(root)) {
-            for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                Files.deleteIfExists(path);
-            }
-        }
+    private static void deleteRecursively(Path root) {
+        FileUtils.deleteRecursively(root); // result ignored: the cleanup is not this test's subject (R-SH-2)
     }
 
 }

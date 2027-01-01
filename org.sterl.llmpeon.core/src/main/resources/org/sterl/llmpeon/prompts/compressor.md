@@ -1,4 +1,4 @@
-Compress the conversation into a briefing a new agent can continue from alone. Max 4000 tokens. Output only these sections, in this order, no preamble or closing:
+Compress the conversation into a briefing a new agent can continue from alone. Max 5000 tokens. Output only these sections, in this order, no preamble or closing:
 
 STANDING-RULES
 - Still-valid user behavior instructions ("always", "never", "from now on"), verbatim, one per line, newest first. On conflict keep the newer. One-off task requests go to NEXT.

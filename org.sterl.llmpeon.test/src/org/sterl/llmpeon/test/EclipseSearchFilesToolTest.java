@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -381,7 +382,7 @@ public class EclipseSearchFilesToolTest extends AbstractIntegrationTest {
                 otherProject.getFile("Other.java").exists());
 
         var sep = System.lineSeparator();
-        var expectedMiss = "No eclipse file found for '" + falsePath + "'." + EclipseUtil.unresolvedHint(falsePath);
+        var expectedMiss = "No eclipse file found for '" + falsePath + "'." + EclipseUtil.unresolvedHint(falsePath, Optional.of(project));
         assertEquals(expectedMiss + sep + "Did you mean:" + sep + "/aaa_other/Other.java",
                 tool.eclipseReadFile(falsePath, null, null));
     }

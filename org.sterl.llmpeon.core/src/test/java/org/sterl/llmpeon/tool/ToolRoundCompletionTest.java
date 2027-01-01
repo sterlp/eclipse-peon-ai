@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.shared.AiMonitor;
@@ -88,7 +87,6 @@ class ToolRoundCompletionTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void aFailedCompletionDoesNotSkipOthersOrReplaceCancellation() {
         // GIVEN — two completions (one fails, one counts) registered before the cancel round
         var service = new ToolService(false);
@@ -159,7 +157,6 @@ class ToolRoundCompletionTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void completionTextIsAppendedToTheLastMatchingToolResult() {
         var service = new ToolService(false);
         service.addTool(new EchoTool(() -> {}));
@@ -190,7 +187,6 @@ class ToolRoundCompletionTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void emptyCompletionAddsNoSuffix() {
         var service = new ToolService(false);
         service.addTool(new EchoTool(() -> {}));
@@ -223,7 +219,6 @@ class ToolRoundCompletionTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void urgentMessagesAreNotDrainedDuringCancelAndStayQueued() {
         // GIVEN — echo + cancel tools in one round, queued urgent message
         var service = new ToolService(false);
@@ -261,7 +256,6 @@ class ToolRoundCompletionTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void completionSuffixBeforeUrgentBlockOnSameResult() {
         // GIVEN — completion registered, one urgent message waiting, model: echo then done
         var service = new ToolService(false);

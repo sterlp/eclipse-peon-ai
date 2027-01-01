@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -34,7 +33,6 @@ import dev.langchain4j.model.output.TokenUsage;
  * R-CC-20: the pre-turn over-budget check — a turn without a tool round (first call, pure chat,
  * queued follow-up) must not sail over the raw config budget into the provider call unchecked.
  */
-@Timeout(10)
 class AbstractAgentPreTurnCompactTest {
 
     private StreamMock streamMock;

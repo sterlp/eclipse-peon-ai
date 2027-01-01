@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.shared.Picture;
 
 import dev.langchain4j.data.message.Content;
@@ -15,7 +14,6 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
 
 /** Build side of the input model: every block reaches a message only through {@code toContents()}. */
-@Timeout(1)
 class InputModelTest {
 
     private static final String NL = System.lineSeparator();

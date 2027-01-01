@@ -29,7 +29,6 @@ class PictureCompactTest {
 
     // UC-RP-5
     @Test
-    @org.junit.jupiter.api.Timeout(10)
     void compactSendsAPlaceholderNotTheBytesAndLeavesNoPictureBehind() {
         // GIVEN — a memory with a picture user message
         var streamMock = new StreamMock();

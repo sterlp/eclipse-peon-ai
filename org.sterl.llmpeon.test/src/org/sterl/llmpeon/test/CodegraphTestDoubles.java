@@ -1,7 +1,6 @@
 package org.sterl.llmpeon.test;
 
 import java.lang.reflect.Proxy;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +15,7 @@ import org.sterl.llmpeon.mcp.CodegraphProbe;
 import org.sterl.llmpeon.mcp.McpServerConfig;
 import org.sterl.llmpeon.mcp.McpService;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.tool.ToolService;
 
 /**
@@ -55,11 +55,12 @@ public final class CodegraphTestDoubles {
         return 0;
     }
 
-    public static void deleteRecursively(Path dir) throws Exception {
-        if (dir == null || !Files.exists(dir)) return;
-        try (var stream = Files.walk(dir)) {
-            stream.sorted((a, b) -> b.compareTo(a)).forEach(p -> p.toFile().delete());
-        }
+    /**
+     * The shared delete capability, result ignored: a leftover is a fact about the machine, not the
+     * subject of the tests cleaning up after themselves (R-SH-2, core docs shared-capabilities.md).
+     */
+    public static void deleteRecursively(Path dir) {
+        FileUtils.deleteRecursively(dir);
     }
 
     /** Canned probe: binary hint + indexed roots (R-CG-2): a project inside one of the roots

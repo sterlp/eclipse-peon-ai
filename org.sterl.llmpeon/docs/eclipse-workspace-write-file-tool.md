@@ -14,10 +14,36 @@ Provide file write/edit operations within the Eclipse virtual file system, bound
 ## Tools
 
 ### `eclipseWriteFile(filePath, content)`
-Write or overwrite a file. Creates parent directories. Resolves target project from path or falls back to `currentProject`.
+
+Schreibt oder überschreibt eine Datei und legt fehlende Elternordner an. Das Zielprojekt kommt aus dem
+Pfad, sonst aus `currentProject`.
+
+Ergebnis-Meldung für die ganze Familie: ein schreibendes Werkzeug, dessen Meldung sonst nichts sagt, nennt
+den aufgelösten Eclipse-Pfad nur, wenn die Auflösung von der Eingabe abweicht (R-WN-6), sonst das kurze
+Erfolgswort — eine Konstante, denn eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Wem die
+Meldung eine Änderung nennt — `eclipseEditFile` mit seinem Zähler, `eclipseCopyFile` und
+`eclipseRenameResource` mit `src -> dst` — behält sie; der Pfad kommt dort nur hinzu, wenn die Auflösung
+abwich (Paul 01.01., nach dem Review beschlossen). Nachzuziehen ❌: `eclipseWriteFile`, `eclipseReplaceLines` und
+`eclipseInsertLines` geben heute nichts zurück, das Modell liest das wörtliche `Success` ohne jeden
+Hinweis, und `eclipseRefreshProject` tippt das Wort handgeschrieben. Eine Absage wirft jedes
+Schreib-Werkzeug der Familie — auch `eclipseDeleteResource`, das einen Text zurückgibt.
 
 ### `eclipseDeleteResource(filePath)`
-Delete a file or directory **recursively** within the Eclipse workspace. Uses `IResource.delete()` with `KEEP_HISTORY`, retries with `FORCE` on failure.
+
+Löscht rekursiv im Workspace über `IResource.delete()` mit `KEEP_HISTORY`, bei Fehlschlag erneut mit
+`FORCE`. Das ist nicht die Disk-Fähigkeit — andere API, eigener Besitz
+(R-SH-2 in [shared-capabilities.md](../../org.sterl.llmpeon.core/docs/shared-capabilities.md)).
+
+Ihr Ergebnis nennt die Änderung: den aufgelösten Eclipse-Pfad mit `resolved via`, wenn die Auflösung von
+der Eingabe abweicht (R-WN-6 in
+[workspace-nesting.md](workspace-nesting.md)), sonst das kurze Erfolgswort. Nachzuziehen ❌: bisher
+antwortet sie dem Modell nur `Deleted`, der Pfad steht allein im Chat-Protokoll — ein über `src/` in
+einem anderen Projekt gelandeter Aufruf bleibt dem Modell unsichtbar.
+
+Die Untergrenze der Disk-Familie (R-SH-4) gilt hier nicht: dieser Familie gehört kein einzelner
+Arbeitsordner, ihre Wurzel ist das Projekt selbst. `eclipseDeleteResource("/projekt")` löscht ein offenes
+Projekt samt seinem Inhalt; bewusst nicht entschieden, Punkt in
+[open-points.md](../../docs/open-points.md).
 
 ### `eclipseReplaceLines(filePath, line, newContent)`
 Replace lines by 1-based line number. Reads via `IFile.readString()`, replaces, writes back.
@@ -69,7 +95,7 @@ Anhängen am Dateiende behält den abschließenden Zeilenumbruch — Regel + BDD
 
 | Concern | Decision |
 |---------|----------|
-| **Path resolution** | `EclipseUtil.resolveInEclipse(filePath)` for existing resources; `EclipseUtil.findOpenProject(filePath)` + `currentProject` fallback for new files |
+| **Path resolution** | `EclipseUtil.resolveInEclipse` in der Ordnung von R-WN-6 ([workspace-nesting.md](workspace-nesting.md)); neue Dateien landen im Projekt aus dem Pfad, sonst in `currentProject` |
 | **File I/O** | Eclipse `IResource` API — `IFile.readString()`, `IoUtils.writeFile()`, `IResource.delete()`, `IResource.move()` |
 | **Delete** | Recursive via `IResource.delete(IResource.KEEP_HISTORY)`, retry with `FORCE` on failure |
 | **Progress monitoring** | `IProgressMonitor` from `EclipseAiMonitor` — reports work on each tool call |

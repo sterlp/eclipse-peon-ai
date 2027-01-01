@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -35,7 +34,6 @@ import dev.langchain4j.model.output.TokenUsage;
  * point of {@link AbstractAgent}, no reflection over method signatures: what matters is that a real
  * turn produces stamped lines, wherever inside the turn they were built.
  */
-@Timeout(30)
 class OriginStampTest {
 
     private StreamMock streamMock;

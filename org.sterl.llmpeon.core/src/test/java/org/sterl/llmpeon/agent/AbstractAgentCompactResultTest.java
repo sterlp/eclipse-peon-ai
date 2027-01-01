@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentConfig;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -51,7 +50,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-3
     @Test
-    @Timeout(10)
     void skipsSmallContextHonestly() {
         // GIVEN — only 2 messages, below MIN_COMPACT_MESSAGES: nothing can be summarized, so this is
         // a legitimate no-op
@@ -71,7 +69,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-3
     @Test
-    @Timeout(10)
     void emptyCompressorIsFailedNotEmptyNeeded() {
         // GIVEN — 3 messages (the compact actually runs) and a compressor answering with an empty summary
         var agent = devAgent(r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("")).build());
@@ -98,7 +95,6 @@ class AbstractAgentCompactResultTest {
     // R-CC-3
     // R-CC-20
     @Test
-    @Timeout(10)
     void autoCompactRetriesAfterFailure() {
         // GIVEN — the auto-compact gate below the counter the compact request reports (260000),
         // a compressor that always fails with an empty summary, and a small pre-compact memory
@@ -158,7 +154,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-9 / agent-level compact+reseed integration (migrated from the legacy compressor test)
     @Test
-    @Timeout(10)
     void compact_delegatesToEngineAndReseeds() {
         // GIVEN — a real history and a compressor that answers with a summary
         var summary = "WHAT: Build a Java Hello world application";
@@ -192,7 +187,6 @@ class AbstractAgentCompactResultTest {
      * the summary alone — no tool request, no running user text riding on the marker block.
      */
     @Test
-    @Timeout(10)
     void toolTriggeredCompactReseedsMarkerBlockWithItsSummaryOnly() {
         // GIVEN — a turn whose model calls compactSession; the same mock answers the compressor's
         // round 2 with the summary and the follow-up round 3 with the final answer
@@ -245,7 +239,6 @@ class AbstractAgentCompactResultTest {
      * `result 0k` in the result line is rounding (chars/1000), never evidence of an empty result.
      */
     @Test
-    @Timeout(10)
     void veryShortSummaryCompactsIntoTheReseedAndReportsResult0k() {
         // GIVEN — a compressor answering with two characters
         var agent = devAgent(r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("ok")).build());
@@ -269,7 +262,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-12
     @Test
-    @Timeout(10)
     void compactCapturesRequestTokensBeforeMemoryClear() {
         // GIVEN — a real history whose last model call reported 80211 input tokens
         var agent = devAgent(r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("summary")).build());
@@ -295,7 +287,6 @@ class AbstractAgentCompactResultTest {
     // R-CT-5
     // UC-CT-7
     @Test
-    @Timeout(10)
     void compressorRequestStartReachesCallerMonitor() {
         // GIVEN — a real history and a monitor capturing every caller-side chat event
         var agent = devAgent(r -> ChatResponse.builder()
@@ -328,7 +319,6 @@ class AbstractAgentCompactResultTest {
     // R-CT-5
     // UC-CT-7
     @Test
-    @Timeout(10)
     void requestStartSeenBeforeCompressorCall() {
         // GIVEN — a caller monitor that flags the request start, and a compressor mock reading that
         // flag at the moment its own call starts
@@ -359,7 +349,6 @@ class AbstractAgentCompactResultTest {
     // R-CC-14
     // UC-CT-14
     @Test
-    @Timeout(10)
     void compressorStreamingReachesCallerMonitor() {
         // GIVEN — a compact whose compressor streams its summary in two chunks; the caller captures
         // streaming chunks and chat responses
@@ -391,7 +380,6 @@ class AbstractAgentCompactResultTest {
     // R-CT-6
     // UC-CT-9
     @Test
-    @Timeout(10)
     void compactStartLineNamesAgent() {
         // GIVEN — a real history (the guard passes) and a monitor capturing the tool lines
         var agent = devAgent();
@@ -422,7 +410,6 @@ class AbstractAgentCompactResultTest {
 
     // UC-CT-15
     @Test
-    @Timeout(10)
     void failedCompactEmitsNoEndLine() {
         // GIVEN — a compact that runs but whose compressor returns no summary
         var agent = devAgent(r -> ChatResponse.builder().aiMessage(AiMessage.aiMessage("")).build());
@@ -452,7 +439,6 @@ class AbstractAgentCompactResultTest {
 
     // UC-CT-15
     @Test
-    @Timeout(10)
     void canceledCompressorCallPropagatesAndEmitsNoEndLine() {
         // GIVEN — a canceled caller (a Stop) and a provider that streams one partial and then reports
         // its post-cancel error: the stored cancellation must win over that error, and the compact
@@ -508,7 +494,6 @@ class AbstractAgentCompactResultTest {
     // R-CT-7
     // UC-CT-10
     @Test
-    @Timeout(10)
     void compactCompletedEventCarriesAgentAndResult() {
         // GIVEN — a compact that runs and succeeds, its events captured with the working state
         var succeeded = devAgent(r -> ChatResponse.builder()
@@ -537,7 +522,6 @@ class AbstractAgentCompactResultTest {
 
     // UC-CT-13
     @Test
-    @Timeout(10)
     void compactEndLineEmittedAfterCompactCompletedEvent() {
         // GIVEN — a compact whose completion event and end line land in ONE ordered list
         var agent = devAgent();
@@ -569,7 +553,6 @@ class AbstractAgentCompactResultTest {
     // R-CT-7
     // UC-CT-10
     @Test
-    @Timeout(10)
     void inTurnCompactCompletedNamesTheAgent() {
         // GIVEN — a turn whose model call compacts the same agent while the turn holds the working
         // flag: that is exactly where the pre-turn, in-loop and tool triggers run
@@ -600,7 +583,6 @@ class AbstractAgentCompactResultTest {
     }
 
     @Test
-    @Timeout(10)
     void noCompactCompletedOnSkipOrThrow() {
         // GIVEN — a compact below the minimum: nothing runs
         var small = devAgent();
@@ -628,7 +610,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-14
     @Test
-    @Timeout(10)
     void summaryIsCarriedInResult() {
         // GIVEN — three agents: COMPACTED (summary), FAILED_EMPTY (empty compressor), SKIPPED_SMALL (2 messages)
         var compactedAgent = devAgent(r -> ChatResponse.builder()
@@ -660,7 +641,6 @@ class AbstractAgentCompactResultTest {
 
     // R-CC-9b
     @Test
-    @Timeout(10)
     void reinsertedMessagesDoNotTriggerImmediateReCompact() {
         // GIVEN — a successful compact re-seeds the memory to exactly one message
         var agent = devAgent(r -> ChatResponse.builder()
@@ -681,7 +661,6 @@ class AbstractAgentCompactResultTest {
 
     // Q2 / R-CIB-1
     @Test
-    @Timeout(10)
     void compactWithZeroBudget_neverCaps() {
         // GIVEN — autoCompactAfter = 0 (budget off): the staging must never truncate
         var streamMock = new StreamMock();

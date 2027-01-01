@@ -18,6 +18,7 @@ import org.sterl.llmpeon.parts.shared.EclipseUtil;
 import org.sterl.llmpeon.parts.tools.EclipseBuildTool;
 import org.sterl.llmpeon.parts.tools.EclipseGrepTool;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceReadFileTool;
+import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
 
 /**
  * R-WN-4 / R-WN-5 (org.sterl.llmpeon/docs/workspace-nesting.md): a path an {@code eclipse*} tool delivered
@@ -25,8 +26,9 @@ import org.sterl.llmpeon.parts.tools.EclipseWorkspaceReadFileTool;
  * its Disk location and disclosed as such — and a lookup that really cannot resolve names its cause instead
  * of a bare "not found".
  * <p>
- * The promise covers every tool that consumes a path, so it is checked on read, open, list and grep — a
- * wiring that only exists on the read path would otherwise pass unnoticed (review finding F3).
+ * The promise covers every tool that consumes a path, so it is checked on read, open, list, grep and write —
+ * a wiring that only exists on the read path would otherwise pass unnoticed (review finding F3). The write
+ * case is R-WN-6 (the resolved view in the result), the project-relative diagnosis is R-WN-7.
  */
 public class EclipsePathRoundTripTest extends AbstractIntegrationTest {
 
@@ -287,9 +289,10 @@ public class EclipsePathRoundTripTest extends AbstractIntegrationTest {
         }
     }
 
-    // R-WN-5
+    // R-WN-7
+    // UC-WN-7
     @Test
-    public void grepOnAProjectRelativeScopeNeverNamesAProject() {
+    public void grepOnAProjectRelativeScopeNamesItsScopeProject() {
         // GIVEN - a project-relative scope: its first segment is a folder of the scoped project
         var grepper = new EclipseGrepTool();
         grepper.setCurrentProject(nested.root());
@@ -298,11 +301,56 @@ public class EclipsePathRoundTripTest extends AbstractIntegrationTest {
         var failure = assertThrows(IllegalArgumentException.class,
                 () -> grepper.eclipseGrepFiles(MARKER, "src/" + LEAF_NAME + "-missing", null));
 
-        // THEN - the diagnosis stays with the path instead of blaming a project nobody named
+        // THEN - the diagnosis names the project it searched in, and keeps the generic help with it
+        assertTrue("expected the scope project in:\n" + failure.getMessage(),
+                failure.getMessage().contains("Searched in project '" + ROOT_NAME + "'"));
         assertTrue("expected the generic path diagnosis in:\n" + failure.getMessage(),
                 failure.getMessage().contains("No resource at that path"));
         assertFalse("a project-relative first segment is a folder, not a project name:\n" + failure.getMessage(),
                 failure.getMessage().contains("No project named"));
+    }
+
+    /**
+     * Contract pin without a UC marker: green with and without R-WN-7, because a call without a scope
+     * project has nothing to name — an invented project name would be worse than the generic help (skill
+     * test-honesty). It pins the second scenario of UC-WN-7 as the deliberate other half.
+     */
+    // R-WN-7
+    @Test
+    public void relativeMissWithoutScopeProjectStaysGeneric() {
+        // GIVEN - the same project-relative path, asked of a tool without the chat's project
+        var grepper = new EclipseGrepTool();
+
+        // WHEN
+        var failure = assertThrows(IllegalArgumentException.class,
+                () -> grepper.eclipseGrepFiles(MARKER, "src/" + LEAF_NAME + "-missing", null));
+
+        // THEN - the generic help alone: no project named, none invented
+        assertTrue("expected the generic path diagnosis in:\n" + failure.getMessage(),
+                failure.getMessage().contains("No resource at that path"));
+        assertFalse("without a scope project no name may appear:\n" + failure.getMessage(),
+                failure.getMessage().contains("Searched in project"));
+        assertFalse(failure.getMessage().contains("No project named"));
+    }
+
+    // R-WN-6
+    // UC-WN-6
+    @Test
+    public void writingThroughAnotherProjectViewIsDisclosed() throws Exception {
+        // GIVEN - the aggregator is closed: its folder form only resolves through another project's view
+        nested.root().close(MONITOR);
+        try {
+            // WHEN a writing tool changes the file by that form - through the executor, so what is asserted
+            // is the answer the model reads
+            var answer = modelAnswer(new EclipseWorkspaceWriteFileTool(), "eclipseWriteFile",
+                    "{\"filePath\": \"" + ROOT_VIEW + "\", \"content\": \"written through the aggregator view\"}");
+
+            // THEN the answer names the view it landed in (R-WN-6): writing in project B stays visible
+            assertTrue("expected the resolved view in:\n" + answer,
+                    answer.contains("resolved via /" + MID_NAME + "/" + LEAF_NAME + "/" + FILE));
+        } finally {
+            openAgain(nested.root());
+        }
     }
 
     // R-WN-5

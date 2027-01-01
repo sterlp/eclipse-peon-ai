@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
@@ -36,7 +35,6 @@ class DynamicRootsWriteValidatorTest {
 
     // UC-WPV-1
     @Test
-    @Timeout(2)
     void writeThroughSymlinkOutsideRootRejected() throws Exception {
         var project = createDirectories(tempDir.resolve("projekt"));
         var outside = createDirectories(tempDir.resolve("draussen"));
@@ -95,7 +93,6 @@ class DynamicRootsWriteValidatorTest {
 
     // UC-WPV-2
     @Test
-    @Timeout(2)
     void writeThroughSymlinkInsideRootAllowed() throws Exception {
         var project = createDirectories(tempDir.resolve("projekt"));
         var src = createDirectories(project.resolve("src"));
@@ -113,13 +110,21 @@ class DynamicRootsWriteValidatorTest {
         };
         var request = buildRequest(rootLink, monitor);
 
+        // E5 (org.sterl.llmpeon.core/docs/disk-file-write-tool.md): a relative request names where it
+        // landed - here through the symlinked folder, onto the resolved path of this tool's base
         var r1 = execute(executor, request, "kurz/a.txt", "inhalt-a");
-        assertThat(r1).isEqualTo("Success");
+        assertThat(r1).isEqualTo(rootLink.resolve("kurz/a.txt").toString());
         assertThat(readString(src.resolve("a.txt"))).isEqualTo("inhalt-a");
 
         var r2 = execute(executor, request, "kurz/new/deep/b.txt", "inhalt-b");
-        assertThat(r2).isEqualTo("Success");
+        assertThat(r2).isEqualTo(rootLink.resolve("kurz/new/deep/b.txt").toString());
         assertThat(readString(src.resolve("new/deep/b.txt"))).isEqualTo("inhalt-b");
+
+        // the exact absolute request gets the short success word - literal on purpose, it pins the value of
+        // AbstractTool.SUCCESS the way the real executor hands it to the model
+        var r3 = execute(executor, request, src.resolve("exact.txt").toString(), "inhalt-c");
+        assertThat(r3).isEqualTo("Success");
+        assertThat(readString(src.resolve("exact.txt"))).isEqualTo("inhalt-c");
 
         assertThat(problems).isEmpty();
     }

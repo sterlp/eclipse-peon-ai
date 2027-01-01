@@ -33,6 +33,7 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * config edit re-routes without a stale connection — real HTTP against one dynamic-port stub per
  * role (base/agent), one provider per matrix row.
  */
+// real HTTP to a MockLlmServer on a dynamic port — an unanswered stub would leave the client waiting
 @Timeout(30)
 class PerAgentConnectionE2ETest {
 

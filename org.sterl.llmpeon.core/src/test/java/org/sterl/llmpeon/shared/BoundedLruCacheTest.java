@@ -51,6 +51,7 @@ class BoundedLruCacheTest {
     // 8 threads x 2000 ops (put/get/computeIfAbsent) over 64 keys > cap 16: no exception, no
     // inconsistent value, size <= cap after join.
     // Mutation: unsynchronized LinkedHashMap -> ConcurrentModificationException or size > 16 -> red.
+    // worker threads released by a start latch — a lost release would wait forever
     @Timeout(30)
     @Test
     void boundedLruIsThreadSafe() throws Exception {

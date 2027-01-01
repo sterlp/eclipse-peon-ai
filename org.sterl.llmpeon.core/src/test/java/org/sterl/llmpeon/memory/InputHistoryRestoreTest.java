@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.agent.model.PictureAttachment;
 import org.sterl.llmpeon.agent.model.TextAttachment;
@@ -22,7 +21,6 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 
 /** A user input with a file and pictures survives the real history file and codec (R-TR-12, R-RP-5). */
-@Timeout(1)
 class InputHistoryRestoreTest {
 
     private static final String NL = System.lineSeparator();

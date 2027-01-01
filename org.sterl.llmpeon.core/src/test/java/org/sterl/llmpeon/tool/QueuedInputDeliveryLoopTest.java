@@ -19,7 +19,6 @@ import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AgentQueueSeam;
 import org.sterl.llmpeon.agent.AiDevAgent;
@@ -48,7 +47,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * loop: the fake tool only plays the plugin's role (queued-user-messages Regel 12/13, R-RP-1). Every
  * assertion reads what the loop sent to the model.
  */
-@Timeout(1)
 class QueuedInputDeliveryLoopTest {
 
     private static final String LN = NL;

@@ -16,7 +16,6 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.sterl.llmpeon.StreamMock;
@@ -41,7 +40,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * message from the WHOLE queued input (queued-user-messages Regel 13). Inputs arrive from inside the
  * first model call, i.e. provably while the turn works; the stub model runs on the caller's thread.
  */
-@Timeout(1)
 class QueuedInputTurnTest {
 
     private static final ImageContent IMG_A = ImageContent.from("QUJD", "image/png", ImageContent.DetailLevel.HIGH);

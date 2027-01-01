@@ -21,5 +21,11 @@
 
 ## Iteration-End-Summary (PO an User)
 
-- Ende jedes Zyklus: Management-Summary für den User; bei Skill-Änderungen ein kurzer Abschnitt
+1. cleanup peon-plan (remove old plan etc.) and update / clean the `docs` touched by the plans
+2. memory* create/update/delete - pflege was ist veraltet, was ist aus dem zyklus usw. 
+3. Ende jedes Zyklus: Management-Summary für den User; bei Skill-Änderungen ein kurzer Abschnitt
   „Skill-Evolution" — je Zeile Create/Update/Delete + Skill-Name + Begründung.
+
+## Changes
+
+- Changes to the UI and the plugin are approved by the user through a smoke test first.

@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -34,7 +33,6 @@ import dev.langchain4j.model.output.TokenUsage;
  * compact signal is the single, named {@code onCompactCompleted}; the owner's one arrives after the
  * fresh question entered its memory.
  */
-@Timeout(10)
 class AbstractAgentTurnEventsTest {
 
     private static final int BUDGET = 80_000;

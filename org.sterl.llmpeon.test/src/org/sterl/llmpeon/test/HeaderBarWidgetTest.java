@@ -14,7 +14,6 @@ import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Event;
-import org.eclipse.swt.widgets.Label;
 import org.junit.Test;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService.Kind;
@@ -23,10 +22,11 @@ import org.sterl.llmpeon.parts.ai.PeonAiService.ToolStatus;
 import org.sterl.llmpeon.parts.widget.AiAgentStatusWidget;
 import org.sterl.llmpeon.parts.widget.HeaderBarWidget;
 import org.sterl.llmpeon.parts.widget.TokenHeaderWidget;
+import org.sterl.llmpeon.parts.widget.SurfaceLabel;
 
 /**
  * Workbench-display test for the codegraph indicator in the {@link HeaderBarWidget} (R-CG-8,
- * Q2=(a)): the label sits between roster and hammer, mirrors the service state — tooltip verbatim
+ * Q2=(a)): the indicator sits between roster and hammer, mirrors the service state — tooltip verbatim
  * from {@link State#tooltip()}, dimmed color variant when OFF (setEnabled(false) does not dim
  * images), platform STOP icon on ERROR.
  * Display/Shell lifecycle and UI-thread access come from {@link AbstractSwtUiTest}.
@@ -43,11 +43,11 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
         var children = ui(() -> bar.getChildren());
         assertEquals(6, children.length);
         assertTrue("tokens readout expected first", children[0] instanceof TokenHeaderWidget);
-        assertTrue("divider expected second", children[1] instanceof Label);
+        assertTrue("divider expected second, painting its own surface", children[1] instanceof SurfaceLabel);
         assertTrue("roster expected third", children[2] instanceof AiAgentStatusWidget);
         assertTrue("scroll lock toggle expected fourth", children[3] instanceof Button b && b.getSelection() == false
                 && b.getImage() != null);
-        assertTrue("codegraph indicator expected fifth", children[4] instanceof Label);
+        assertTrue("codegraph indicator expected fifth", children[4] instanceof Button);
         assertTrue("hammer expected last", children[5] instanceof Button);
     }
 
@@ -62,13 +62,13 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
             return null;
         });
 
-        // THEN the label stays enabled (the dimming is the OFF color variant, not
+        // THEN the indicator stays enabled (the dimming is the OFF color variant, not
         // setEnabled(false)), carries the service tooltip verbatim and keeps the codegraph
         // icon (24x24 — not the 16x16 STOP icon)
-        var label = codegraphLabel(bar);
-        assertTrue("OFF keeps the indicator enabled — the off image carries the dimming", label.isEnabled());
-        assertEquals("Codegraph OFF: no active project", label.getToolTipText());
-        assertCodegraphImage(label);
+        var indicator = codegraphIndicator(bar);
+        assertTrue("OFF keeps the indicator enabled — the off image carries the dimming", indicator.isEnabled());
+        assertEquals("Codegraph OFF: no active project", indicator.getToolTipText());
+        assertCodegraphImage(indicator);
     }
 
     // R-CG-8
@@ -82,12 +82,12 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
             return null;
         });
 
-        // THEN the label is enabled, carries the service tooltip verbatim and shows the
+        // THEN the indicator is enabled, carries the service tooltip verbatim and shows the
         // codegraph icon
-        var label = codegraphLabel(bar);
-        assertTrue("CONNECTED must enable the indicator", label.isEnabled());
-        assertEquals("Codegraph: cgproj — codegraph_explore available", label.getToolTipText());
-        assertCodegraphImage(label);
+        var indicator = codegraphIndicator(bar);
+        assertTrue("CONNECTED must enable the indicator", indicator.isEnabled());
+        assertEquals("Codegraph: cgproj — codegraph_explore available", indicator.getToolTipText());
+        assertCodegraphImage(indicator);
     }
 
     // R-CG-8
@@ -101,12 +101,12 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
             return null;
         });
 
-        // THEN the label is enabled, carries the service tooltip verbatim and shows the
+        // THEN the indicator is enabled, carries the service tooltip verbatim and shows the
         // platform STOP icon (16x16 — not the 24x24 codegraph icon)
-        var label = codegraphLabel(bar);
-        assertTrue("ERROR must enable the indicator", label.isEnabled());
-        assertEquals("Codegraph error (cgproj): spawn failed", label.getToolTipText());
-        assertStopImage(label);
+        var indicator = codegraphIndicator(bar);
+        assertTrue("ERROR must enable the indicator", indicator.isEnabled());
+        assertEquals("Codegraph error (cgproj): spawn failed", indicator.getToolTipText());
+        assertStopImage(indicator);
     }
 
     @Test
@@ -182,22 +182,22 @@ public class HeaderBarWidgetTest extends AbstractSwtUiTest {
                 locked -> {});
     }
 
-    private static Label codegraphLabel(HeaderBarWidget bar) {
+    private static Button codegraphIndicator(HeaderBarWidget bar) {
         // children: tokens, divider, roster, scrollLock, codegraph, hammer
-        return (Label) bar.getChildren()[4];
+        return (Button) bar.getChildren()[4];
     }
 
     /** codegraph.svg renders 24x24 (32x32 viewBox) — the STOP elcl16 icon renders 16x16. */
-    private static void assertCodegraphImage(Label label) {
-        assertNotNull("indicator must carry an image", label.getImage());
-        var bounds = label.getImage().getBounds();
+    private static void assertCodegraphImage(Button indicator) {
+        assertNotNull("indicator must carry an image", indicator.getImage());
+        var bounds = indicator.getImage().getBounds();
         assertEquals(24, bounds.width);
         assertEquals(24, bounds.height);
     }
 
-    private static void assertStopImage(Label label) {
-        assertNotNull("indicator must carry an image", label.getImage());
-        var bounds = label.getImage().getBounds();
+    private static void assertStopImage(Button indicator) {
+        assertNotNull("indicator must carry an image", indicator.getImage());
+        var bounds = indicator.getImage().getBounds();
         assertEquals(16, bounds.width);
         assertEquals(16, bounds.height);
     }

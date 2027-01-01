@@ -69,10 +69,12 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
     @Tool("Open a workspace file, not directory, in the Eclipse editor to show it to the user e.g. a plan or summary.")
     public String eclipseOpenFileInEditor(@P(description = "workspace-relative path", name = "filePath") String filePath) {
         ArgsUtil.requireNonBlank(filePath, "filePath");
-        var resource = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var resource = EclipseUtil.resolveInEclipse(filePath, scope);
         if (resource.isEmpty()) {
             onProblem("No eclipse file found for " + filePath);
-            return "Cannot open: no file found at '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+            return "Cannot open: no file found at '" + filePath + "'."
+                    + EclipseUtil.unresolvedHint(filePath, scope);
         }
         var r = resource.get();
         if (!(r instanceof IFile file)) {
@@ -118,7 +120,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
         if (startLine == null) startLine = 0;
         if (endLine == null) endLine = 0;
 
-        var file = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var file = EclipseUtil.resolveInEclipse(filePath, scope);
         if (file.isPresent() && file.get() instanceof IFile f) {
             var lines = "";
             if (startLine > 0 && endLine > 0) lines = " from " + startLine + " to " + endLine;
@@ -135,7 +138,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
             return result;
         }
         onProblem("No eclipse file found for " + filePath);
-        var missText = "No eclipse file found for '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+        var missText = "No eclipse file found for '" + filePath + "'."
+                + EclipseUtil.unresolvedHint(filePath, scope);
         var suggestion = AiReponseBuilder.readMissSuggestion(
                 filePath, "eclipseSearchFiles",
                 (segment, limit) -> searchFiles(segment, null, limit).paths(),
@@ -150,7 +154,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
 
         ArgsUtil.requireNonBlank(filePath, "filePath");
 
-        var file = EclipseUtil.resolveInEclipse(filePath, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var file = EclipseUtil.resolveInEclipse(filePath, scope);
         if (file.isPresent() && file.get() instanceof IFile f) {
             var location = f.getLocation();
             if (location == null) {
@@ -160,7 +165,8 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
             return attachPicture(location.toFile().toPath(), JdtUtil.pathOf(f));
         }
         onProblem("No eclipse file found for " + filePath);
-        return "No eclipse file found for '" + filePath + "'." + EclipseUtil.unresolvedHint(filePath);
+        return "No eclipse file found for '" + filePath + "'."
+                + EclipseUtil.unresolvedHint(filePath, scope);
     }
 
     protected record SearchResult(List<String> paths, String emptySuffix) {}
@@ -274,9 +280,11 @@ public class EclipseWorkspaceReadFileTool extends AbstractEclipseTool {
             return t.eclipseListAllOpenProjects();
         }
 
-        var resource = EclipseUtil.resolveInEclipse(path, Optional.ofNullable(currentProject));
+        var scope = Optional.ofNullable(currentProject);
+        var resource = EclipseUtil.resolveInEclipse(path, scope);
         if (resource.isEmpty()) {
-            throw new IllegalArgumentException("Directory not found: " + path + EclipseUtil.unresolvedHint(path));
+            throw new IllegalArgumentException("Directory not found: " + path
+                    + EclipseUtil.unresolvedHint(path, scope));
         }
 
         var res = resource.get();

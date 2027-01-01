@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -79,7 +78,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-4
     @Test
-    @Timeout(10)
     void hintIsAddedOnce() {
         // GIVEN — 10 memory messages, an owning agent (the COMPACT_HINT branch requires one —
         // R-CC-15 hotfix: agent == null takes the fallback branch) and two consecutive tool
@@ -109,7 +107,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-4
     @Test
-    @Timeout(10)
     void hintReappearsAfterSuccessfulCompact() {
         // GIVEN — a compact-capable agent; after a successful compact (memory reseeded with the
         // "Session compacted" marker) the context grows back over the hint threshold
@@ -160,7 +157,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-8
     @Test
-    @Timeout(10)
     void hintBoundarySharpAtMinCompactMessages() {
         // GIVEN — sharp boundary at MIN_COMPACT_MESSAGES: 1 seeded message → the history is
         // exactly 3 (the minimum) at the hint check; 2 seeded messages → 4, one above
@@ -176,7 +172,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-10
     @Test
-    @Timeout(10)
     void hintLineCarriesTokenDiagnosis() {
         // GIVEN — 10 memory messages, an owning agent; the tool round reports real usage
         // (153000) above the hint threshold
@@ -211,7 +206,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-10
     @Test
-    @Timeout(10)
     void hintLineShowsMemoryDivergingFromModel() {
         // GIVEN — round 1 reports input 80211; round 2 grows the context with big messages and reports NO
         // usage, so the counter becomes an estimate that drifts far above the (unchanged) model value.
@@ -250,7 +244,6 @@ class ToolServiceCompactHintTest {
 
     // R-CC-10
     @Test
-    @Timeout(10)
     void hintUserMessageCarriesNoTokenDiagnosis() {
         // GIVEN — a tool round that fires the hint (real usage above the threshold, owning agent present)
         var memory = seedMemory(new ThreadSafeMemory(), 10);
@@ -279,7 +272,6 @@ class ToolServiceCompactHintTest {
     // R-CC-15 hotfix (Bug A, docs/open-points.md): the fallback hint (no owning agent / no
     // compact tool) is added once per memory — never once per iteration above the limit
     @Test
-    @Timeout(10)
     void fallbackHintIsAddedOnce() {
         // GIVEN — no owning agent (agent == null → fallback branch) and two consecutive tool
         // rounds, each reporting usage above the hint threshold

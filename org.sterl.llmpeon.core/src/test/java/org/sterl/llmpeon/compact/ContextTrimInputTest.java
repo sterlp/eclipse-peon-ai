@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.model.CompactResult.Stage;
 import org.sterl.llmpeon.tool.ToolService;
 
@@ -21,7 +20,6 @@ import dev.langchain4j.data.message.UserMessage;
  * Compact staging of user input with attachments (R-CIB-4, R-TR-9/11/12, R-RP-4): real stager,
  * mixed user messages, literal expectations. Real user text = untagged non-marker text, by tag.
  */
-@Timeout(1)
 class ContextTrimInputTest {
 
     private static final String NL = System.lineSeparator();

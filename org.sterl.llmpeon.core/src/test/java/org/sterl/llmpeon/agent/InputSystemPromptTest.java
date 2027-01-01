@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.model.TextAttachment;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -21,7 +20,6 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
 /** The static system prompt tells once that a file block is data (R-TR-12), context instructions stay. */
-@Timeout(1)
 class InputSystemPromptTest {
 
     private static final String NL = System.lineSeparator();

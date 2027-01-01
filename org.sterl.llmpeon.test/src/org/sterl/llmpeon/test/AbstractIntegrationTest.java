@@ -24,7 +24,15 @@ import org.eclipse.jdt.launching.IVMInstallType;
 import org.eclipse.jdt.launching.JavaRuntime;
 import org.junit.After;
 import org.junit.BeforeClass;
+import org.sterl.llmpeon.ai.ConfiguredChatModel;
+import org.sterl.llmpeon.ai.LlmConfig;
+import org.sterl.llmpeon.memory.ThreadSafeMemory;
 import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
+import org.sterl.llmpeon.tool.SmartTool;
+import org.sterl.llmpeon.tool.ToolLoopRequest;
+import org.sterl.llmpeon.tool.ToolService;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 
 /**
  * Base for integration tests that require an Eclipse workspace.
@@ -33,6 +41,10 @@ import org.sterl.llmpeon.parts.tools.EclipseWorkspaceWriteFileTool;
 public abstract class AbstractIntegrationTest extends AbstractUnitTest {
 
     protected static IProject project;
+
+    /** The refusal {@code eclipseDeleteResource} answers for an entry that is not there. */
+    private static final String MISSING_ENTRY = "Cannot delete unknown resource in eclipse";
+
     private final EclipseWorkspaceWriteFileTool writeTool = new EclipseWorkspaceWriteFileTool();
     private final Set<String> toDelete = new HashSet<>();
 
@@ -42,7 +54,7 @@ public abstract class AbstractIntegrationTest extends AbstractUnitTest {
         super.after();
 
         writeTool.setCurrentProject(project);
-        toDelete.forEach(f -> writeTool.eclipseDeleteResource(f));
+        toDelete.forEach(this::deleteIgnoringGone);
         toDelete.clear();
     }
 
@@ -54,8 +66,42 @@ public abstract class AbstractIntegrationTest extends AbstractUnitTest {
 
     protected void eclipseDeleteResource(String file) {
         writeTool.setCurrentProject(project);
-        writeTool.eclipseDeleteResource(file);
+        deleteIgnoringGone(file);
         toDelete.remove(file);
+    }
+
+    /**
+     * Cleanup runs through the real tool, and since R-WN-6 that tool refuses an entry that is not there —
+     * a test that deleted its own file already reached the state cleanup wanted, so this is not a failure.
+     * Only that refusal is ignored: any other refusal (a write-path rejection, a failed resolve) is a real
+     * defect of the run and surfaces instead of being logged as cleanup noise.
+     */
+    private void deleteIgnoringGone(String file) {
+        try {
+            writeTool.eclipseDeleteResource(file);
+        } catch (IllegalArgumentException alreadyGone) {
+            if (alreadyGone.getMessage() == null || !alreadyGone.getMessage().contains(MISSING_ENTRY))
+                throw alreadyGone;
+            System.out.println("cleanup: " + file + " was not there — " + alreadyGone.getMessage());
+        }
+    }
+
+    /**
+     * Runs a tool the way the model's own executor does and returns the text the model reads. The only
+     * honest observation point for a result wording: a {@code void} {@code @Tool} method answers with the
+     * bare {@code AbstractTool.SUCCESS} here and with nothing in the Java call.
+     */
+    protected static String modelAnswer(SmartTool tool, String toolName, String argumentsJson) {
+        var service = new ToolService(false);
+        service.addTool(tool);
+        var request = ToolExecutionRequest.builder()
+                .name(toolName)
+                .arguments(argumentsJson)
+                .build();
+        return service.execute(request, ToolLoopRequest.builder()
+                .memory(new ThreadSafeMemory())
+                .chatModel(new ConfiguredChatModel(LlmConfig.newOpenAi("foo")))
+                .build()).text();
     }
 
     @BeforeClass

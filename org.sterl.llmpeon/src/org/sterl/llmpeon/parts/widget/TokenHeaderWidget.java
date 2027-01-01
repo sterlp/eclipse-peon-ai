@@ -5,7 +5,6 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
 import org.sterl.llmpeon.shared.NumberUtil;
 import org.sterl.llmpeon.shared.TokenStats;
@@ -17,14 +16,17 @@ import dev.langchain4j.model.output.TokenUsage;
  * <p>
  * Owns its own {@link TokenStats} — the widget's lifecycle equals the chat view's, so the totals are
  * cross-agent and never reset while the view is open (see {@code org.sterl.llmpeon.core/docs/token-usage.md} R3). Always
- * visible (shows {@code ↑ 0k  ↓ 0k} before any usage). Paints with the header strip's own background —
- * the {@code header-bar-widget} CSS class, measured #FFFFFF in the light theme, #1E1E1E in the dark
- * one. All methods assume the SWT UI thread.
+ * visible (shows {@code ↑ 0k  ↓ 0k} before any usage). The readout is a {@link SurfaceLabel}: it owns
+ * its rectangle and paints the header's colours on it, which a {@code Label} never does on cocoa
+ * (R-TABS-13, org.sterl.llmpeon/docs/tabs/chat-tabs.md). Both colours stay in the style sheets —
+ * {@code css/default-styles.css} and {@code css/dark-styles.css} carry them on the
+ * {@code header-bar-widget} class — so no colour value is repeated here.
+ * All methods assume the SWT UI thread.
  */
 public class TokenHeaderWidget extends Composite {
 
     private final TokenStats stats = new TokenStats();
-    private final Label label;
+    private final SurfaceLabel label;
 
     public TokenHeaderWidget(Composite parent, int style) {
         super(parent, style);
@@ -32,11 +34,11 @@ public class TokenHeaderWidget extends Composite {
         layout.marginHeight = 0;
         layout.marginWidth = 0;
         setLayout(layout);
-        setBackgroundMode(SWT.INHERIT_DEFAULT);
+        setBackgroundMode(SWT.INHERIT_FORCE);
 
-        label = new Label(this, SWT.NONE);
+        label = new SurfaceLabel(this, SWT.NONE);
         label.setLayoutData(new GridData(SWT.END, SWT.CENTER, true, true));
-        label.setData(WidgetCss.CSS_CLASS_NAME_KEY, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
+        WidgetCss.applyCssClass(label, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         refresh();
     }
 

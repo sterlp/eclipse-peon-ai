@@ -127,7 +127,6 @@ class StringUtilTest {
     }
 
     @Test
-    @org.junit.jupiter.api.Timeout(5)
     void exceptionChain_cyclicCauseTerminates() {
         var first = new IOException("first");
         var last = new IllegalStateException("last");

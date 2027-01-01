@@ -32,6 +32,7 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
+// real HTTP client against a local HttpServer — a handler that never replies would leave the client waiting
 @Timeout(30)
 class WebFetchToolTest {
     private static final String NL = System.lineSeparator();

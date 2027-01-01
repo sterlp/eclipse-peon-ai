@@ -598,4 +598,150 @@ public class EclipseWorkspaceWriteFileToolTest extends AbstractIntegrationTest {
         assertEquals("the previous content", update.oldContent());
         assertEquals("the new content", update.newContent());
     }
+
+    // UC-WN-6
+    @Test
+    public void writeRelativePathDisclosesResolvedPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN a file that is only resolvable by its bare name through the "src/" step of the order (R-WN-6)
+        var name = "UcWn6SrcProbe.txt";
+        var underSrc = "/test_project/src/" + name;
+        tool.setCurrentProject(project);
+        eclipseWriteFile(underSrc, "stand 1");
+
+        try {
+            // WHEN the model writes it the way its executor calls the tool - by that bare name
+            var answer = modelAnswer(tool, "eclipseWriteFile",
+                    "{\"filePath\": \"" + name + "\", \"content\": \"stand 2\"}");
+
+            // THEN the answer names the path the resolution landed on; the project the write really
+            // happened in is no longer something the model has to guess
+            assertTrue("expected the resolved path in:\n" + answer, answer.contains("resolved via " + underSrc));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(underSrc, 0, 0));
+        } finally {
+            eclipseDeleteResource(underSrc);
+        }
+    }
+
+    /**
+     * Contract pin without a UC marker: UC-WN-6 is proven red at {@code eclipseWriteFile}; this one pins that
+     * a sibling of the family answers the same way instead of the bare success word, which nothing could have
+     * shown red after the change (skill test-honesty).
+     */
+    @Test
+    public void replaceLinesRelativePathDisclosesResolvedPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN a file only reachable by its bare name through the "src/" step of the order (R-WN-6)
+        var name = "UcWn6ReplaceProbe.txt";
+        var underSrc = "/test_project/src/" + name;
+        tool.setCurrentProject(project);
+        eclipseWriteFile(underSrc, "stand 1");
+
+        try {
+            // WHEN replace-lines is asked the way its executor does - by that bare name
+            var answer = modelAnswer(tool, "eclipseReplaceLines",
+                    "{\"filePath\": \"" + name + "\", \"line\": 1, \"newContent\": \"stand 2\"}");
+
+            // THEN the answer names the path the resolution landed on, like the write tool's
+            assertTrue("expected the resolved path in:\n" + answer, answer.contains("resolved via " + underSrc));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(underSrc, 0, 0));
+        } finally {
+            eclipseDeleteResource(underSrc);
+        }
+    }
+
+    /**
+     * Contract pin without a UC marker: a request of the same project that differs only by normalization
+     * answers the short {@code resolved via <path>} and never the long „the same file seen from another
+     * project" reason. Measured, not assumed: {@code IPath} parses {@code ./}, {@code //}, {@code a/../b} and a
+     * trailing slash back to the workspace path, so {@code EclipseUtil.resolvedViaNote} answers empty for
+     * all of them before the family words its answer. What this fixes is that wording: it goes red the
+     * moment {@code resolvedViaNote} fires for a request of the same project, and nothing before this test
+     * said it out loud — no UC marker, because it proves no UC scenario (skill test-honesty).
+     */
+    @Test
+    public void writePathNeedingOnlyNormalizationIsDisclosedWithoutAProjectReason() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN an existing file of the fixture project
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/wNormal_" + System.nanoTime() + ".txt";
+        eclipseWriteFile(fileName, "stand 1");
+        var unnormalized = "/test_project/./" + fileName.substring("/test_project/".length());
+
+        try {
+            // WHEN the family changes it through a request that only deviates by normalization
+            var answer = modelAnswer(tool, "eclipseWriteFile",
+                    "{\"filePath\": \"" + unnormalized + "\", \"content\": \"stand 2\"}");
+
+            // THEN the short form alone: the path it moved to, and no reason that did not happen
+            assertEquals("resolved via " + fileName, answer);
+            assertFalse("a request of the same project is no project switch:\n" + answer,
+                    answer.contains("another project"));
+            assertFalse("the answer names the resolved path, not the asked one:\n" + answer,
+                    answer.contains("resolved via " + unnormalized));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(fileName, 0, 0));
+        } finally {
+            eclipseDeleteResource(fileName);
+        }
+    }
+
+    /**
+     * Contract pin without a UC marker: a void tool answered this request with the same short word, so
+     * nothing here could have been red before the change — it pins only that an exact request is never
+     * padded with a path (skill test-honesty). The red counterpart of UC-WN-6 is the delete tool.
+     */
+    @Test
+    public void writeExactPathAnswersSuccessWordWithoutPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN the model already asked with the exact workspace path
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/writeExact_" + System.nanoTime() + ".txt";
+
+        // WHEN the write goes through
+        var answer = tool.eclipseWriteFile(fileName, "x");
+
+        // THEN one word, no path - the file itself is named in the chat line
+        assertEquals("Success", answer);
+        assertEquals("   1: x\n", readTool.eclipseReadFile(fileName, 0, 0));
+        eclipseDeleteResource(fileName);
+    }
+
+    // UC-WN-6
+    @Test
+    public void deleteExactPathAnswersSuccessWord() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN the model already hands over the exact path the tool will use
+        tool.setCurrentProject(project);
+        var fileName = "/test_project/deleteExact_" + System.nanoTime() + ".txt";
+        eclipseWriteFile(fileName, "x");
+
+        // WHEN the delete goes through
+        var answer = tool.eclipseDeleteResource(fileName);
+
+        // THEN one short word, no path — the path is in the chat line. Literal on purpose: it pins the word
+        // the model reads, not the constant that answers a void tool.
+        assertEquals("Success", answer);
+        assertFalse("the path does not belong in the answer:\n" + answer, answer.contains(fileName));
+    }
+
+    /**
+     * A refusal of this family throws instead of answering a text
+     * (org.sterl.llmpeon/docs/eclipse-workspace-write-file-tool.md, „Eine Absage wirft jedes
+     * Schreib-Werkzeug"). No UC marker: no UC heading fixes the throw.
+     */
+    @Test
+    public void deleteMissingResourceThrows() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        tool.setCurrentProject(project);
+        var missing = "/test_project/deleteMissing_" + System.nanoTime() + ".txt";
+
+        // WHEN nothing stands at the asked path
+        var failure = assertThrows(IllegalArgumentException.class, () -> tool.eclipseDeleteResource(missing));
+
+        // THEN the refusal says what it could not delete, and why nothing was found
+        assertTrue("expected the path in:\n" + failure.getMessage(),
+                failure.getMessage().contains("Cannot delete unknown resource in eclipse " + missing));
+        assertTrue("expected the generic diagnosis in:\n" + failure.getMessage(),
+                failure.getMessage().contains("No resource at that path"));
+    }
 }

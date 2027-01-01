@@ -95,12 +95,19 @@ Token, dann ein Leerzeichen, dann der bestehende Text.
 
 ## Umsetzung (SOLL)
 
-- **Theme-Paar für SVG-Icons:** hängt ein Icon in einem Toolbar- oder Header-Streifen, liegt es als
-  `foo.svg` **und** `foo_dark.svg` vor, und der Code wählt nach Theme (Muster
+- Theme-Paar für SVG-Icons: hängt ein Icon in einem Toolbar- oder Header-Streifen, liegt es als
+  `foo.svg` und `foo_dark.svg` vor, und der Code wählt nach Theme (Muster
   `ImageUtil.BRAIN`/`BRAIN_DARK`, gewählt in `AIChatView.ensureChatToolbar`). Ein Icon, das nur
   `stroke="currentColor"` trägt oder seine Farbe über `@media (prefers-color-scheme: dark)` löst,
   verlässt sich auf Rendering, das Eclipse für eine Icon-URI nicht liefert — sichtbar ist im Dark
   Theme ein schwarzes, also unsichtbares Icon. Explizite Farben: hell `#16150f`, dunkel `#aaaaaa`
   (die Werte des Brain-Icons).
+  Ergänzt 2026-12-30: die Regel gilt für jedes eigene Icon, das `ImageUtil` referenziert, nicht nur für
+  Streifen-Icons, und sie wird von einem Test gehalten
+  (`org.sterl.llmpeon.test/…/parts/widget/IconThemePairTest.java`) — eine fehlende `_dark`-Datei macht
+  den Test rot, nicht erst den Smoke-Test. Themen-Wahl steht an genau einer Stelle (`ImageUtil.loadImage(Widget, Icon)`); ein
+  zweiter Satz Theme-Pfade im Code ist eine Drift-Quelle. Ausgenommen sind Plattform-Icons
+  (`platform:/plugin/org.eclipse.…`) und eine Icon-URI in `fragment.e4xmi` — sie wird nie dunkel
+  gerendert, ein `_dark`-Asset wäre toter Ballast (`think.svg`).
 - UI-Icons (Header/Status-Leiste): eigener Build-Zyklus (UI-Widgets)
   (`AiAgentStatusWidget`/`ActionsBarWidget`-Erweiterung) — NICHT im Symbol-Rollout.

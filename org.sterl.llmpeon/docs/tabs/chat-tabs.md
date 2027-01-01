@@ -297,6 +297,36 @@ Then the user reads one message about "github"
   And a second failing server "jira" of the same window gets its own message
 ```
 
+### R-TABS-13 — A tab is one surface, the head does not sit on a grey card ✅
+
+The composite a tab fills carries the same style class as the head above the chat — in both themes.
+**WEIL** the head paints its own colour while an unstyled container paints the SWT default, and the
+user reads that step as "grey behind the header".
+
+A style class is not a surface, and a `Label` has none at all: the engine does reach a label — the
+widget holds the colour, a test on `getBackground()` proved it — and the label still paints the
+platform widget grey over it, while a `Button` with the same rule is correct. Inheriting from the
+owning composite fixes nothing, because the colour is not missing there, only the painting. So an
+indicator that must sit on the head's surface takes the surface its neighbours already use: the
+codegraph icon is a flat button that paints its own rectangle, like scroll lock and hammer beside it.
+Text on the head does the same, in one component: the token readout, the roster names and the divider
+are `SurfaceLabel`s — a component that fills its own rectangle and draws the text on it (Paul
+2026-12-31). Its colours are not its own: it paints what its style class resolves to and, where no
+sheet has been applied, whatever the unstyled widget answers — so no colour value lives twice. It
+draws in the widget font, which is the workbench font: inside the native label cell the readouts
+rendered smaller, and they read correctly now in both themes. The `Label` rules
+in both sheets leave the code — a rule that can never paint is a wrong statement, not a safety net.
+Layout margins stay as they are: removing them would fix one border at the
+cost of the breathing room of the chat and the input block.
+
+Accepted on the user's smoke test, light and dark, 2026-12-31.
+Appearance is not held by a test (Paul 2026-12-30): a test that pins "the class is set" stays green
+while the pixels stay wrong, so here the eye of the user and the PO is the check. Tests that pinned the
+white colour are deleted too (Paul 2026-12-31): `getBackground()` answers what the widget holds, not
+what is painted, so they stayed green over a grey head. The surviving half
+of the removed test — every own icon has a dark sibling — lives on as `IconThemePairTest`
+([icons.md](../icons.md)).
+
 ## Open
 
 - ❓ **Ctrl+T / Ctrl+W stay dark.** The workbench key bindings win before the view sees them; E4

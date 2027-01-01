@@ -4,7 +4,7 @@ idPrefix: WN
 
 # Workspace-Sicht — verschachtelte Eclipse-Projekte
 
-> **Status:** ✅ done (2026-10-19, 2.14.1) · Δ 2026-10-24 (T-5/I-4): R-WN-4 Pfad-Vertrag + R-WN-5 Diagnose ✅ done · **Architektur:** keine neue Komponente —
+> **Status:** ✅ done (2026-10-19, 2.14.1) · Δ 2026-10-24 (T-5/I-4): R-WN-4 Pfad-Vertrag + R-WN-5 Diagnose ✅ done · Δ 2027-01-01: R-WN-6 Auflösungsordnung + R-WN-7 Scope-Diagnose ❌ · **Architektur:** keine neue Komponente —
 > Erweiterung von `EclipseUtil` + `EclipseWorkspaceReadFileTool`/`EclipseGrepTool`
 
 ## Ziel
@@ -99,8 +99,7 @@ Ein fehlgeschlagener `eclipse*`-Pfad-Aufruf mit **absolutem Workspace-Pfad** ben
 nie nur „not found": Projekt
 existiert, ist aber **geschlossen**; oder (bei offenem Projekt) Datei liegt auf Disk, ist aber nicht
 im Workspace-Baum (→ Hinweis auf `eclipseRefreshProject`); sonst unbekanntes Projekt/generisch.
-**Projekt-relativer Scope** (kein führendes `/`) bekommt nur den generischen Satz — der Scope ist
-dem Resolver nicht als Projekt bekannt, eine closed-/disk-only-Diagnose wäre geraten.
+Über den projekt-relativen Scope (kein führendes `/`) entscheidet R-WN-7.
 Eine lesbarere Sicht derselben Datei ist keine Diagnose mehr, sondern die **Auflösung** selbst
 (`resolved via <pfad>`, R-WN-4). `findOpenProject` matcht **exakt** (Name oder `/name`) — kein
 Substring-Fehltarget (`llmpeon-core` darf nicht `llmpeon-core-extra` treffen); ein importiertes,
@@ -112,6 +111,62 @@ aber geschlossenes Projekt bekommt eine eigene „exists but is closed"-Meldung 
   closed" (nicht „not found").
 - GIVEN ein Projekt `llmpeon-core-extra` ist offen WHEN `findOpenProject("llmpeon-core")` aufgerufen
   wird THEN kein Substring-Match — exakter Name oder `/name` gewinnt, sonst leer.
+
+## R-WN-6 — Die Auflösungsreihenfolge ist Regel, nicht Nebeneffekt ❌
+
+Ein `eclipse*`-Pfad wird in genau dieser Reihenfolge gesucht, die erste passende Lesart gewinnt:
+
+1. das Projekt des Aufrufers — der Kontext des aktiven Chats, relativ zu dessen Wurzel
+2. der Workspace-Baum, also die Form `/projekt/…`
+3. jedes offene Projekt relativ zu dessen Wurzel, und danach dieselbe Form unter `src/` dieses Projekts
+4. zuletzt die Disk-Lokation des Projekts, das Segment 1 nennt (R-WN-4)
+
+Vor dieser Regel stand die Ordnung nur im Javadoc des Helfers. Das ist kein Kleinungsgrund: Schritt 3
+kann das falsche Projekt treffen, und genau deshalb hängt an ihr eine Bedingung.
+
+WEIL: Der `src/`-Treffer ist ein Mechanismus, der noch funktioniert, solange eine abweichende Auflösung
+genannt wird (`resolved via …`, R-WN-4). Für lesende Tools ist das seit R-WN-4 Regel; für schreibende
+war es das nie — ihr Ergebnis nannte bisher gar keinen Pfad. Ohne diese Nennung ist die `src/`-Magic
+unten (⏳) kein bekanntes, sondern ein unsichtbares Risiko: der Agent löscht in Projekt B
+und liest in seiner Meldung keinen Projektwechsel.
+
+### UC-WN-6 — writeResultNamesDeviatingResolvePath ❌
+
+```gherkin
+Given ein Pfad ist nur über "src/" eines offenen Projekts auflösbar, nicht aber in der angefragten Form
+When ein schreibendes eclipse*-Werkzeug damit eine Änderung ausführt
+Then nennt sein Ergebnis den aufgelösten Eclipse-Pfad mit "resolved via"
+
+Given das Modell hat bereits den Pfad übergeben, den das Werkzeug benutzen würde
+When es die Änderung ausführt
+Then bleibt das Ergebnis beim kurzen Erfolgswort ohne Pfad
+```
+
+Das kurze Erfolgswort ist eine Konstante, kein handgeschriebenes Wort: ein Werkzeug ohne eigenen Text in der Rückgabe antwortet dem Modell mit genau diesem einen Wort — wer eine Methode auf `void` umstellt, muss das wissen.
+
+## R-WN-7 — Der projekt-relative Fall nennt sein Scope-Projekt ❌
+
+Scheitert ein Pfad ohne führendes `/`, nennt die Diagnose zuerst das Projekt, in dem gesucht wurde, und
+danach die generische Hilfe. Sie nennt es nur, wenn es eins gab: ohne Kontext des aktiven Chats bleibt es
+bei der generischen Hilfe, denn ein erdachter Projektname ist schlimmer als keine Diagnose.
+
+WEIL: R-WN-5 hat die Zurückhaltung damit begründet, der Scope sei dem Resolver nicht als Projekt
+bekannt. Das ist überholt — die Werkzeuge übergeben das Projekt des aktiven Chats an den Resolver. Die
+Begründung ist entfallen, die Meldung fehlt noch; R-WN-5 verweist deshalb hierher.
+
+### UC-WN-7 — relativeMissNamesScopeProject ❌
+
+```gherkin
+Given "llmpeon-core" ist das Projekt des Aufrufs
+  And dort gibt es "src/feHLT.txt" nicht
+When ein eclipse*-Werkzeug "src/feHLT.txt" auflöst
+Then nennt die Ablehnung das Projekt "llmpeon-core"
+  And sie nennt den generischen Hinweis auf eclipseSearchFiles
+
+Given kein Projekt ist der Kontext des Aufrufs
+When dasselbe Werkzeug denselben Pfad auflöst
+Then bleibt die Ablehnung bei der generischen Hilfe ohne Projektname
+```
 
 ## Offene Punkte
 

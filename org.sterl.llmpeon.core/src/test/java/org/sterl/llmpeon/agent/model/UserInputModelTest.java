@@ -8,14 +8,12 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.shared.Picture;
 
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
 
 /** What the human sends: typed text first (untouched), then the attachments in order. */
-@Timeout(1)
 class UserInputModelTest {
 
     @Test

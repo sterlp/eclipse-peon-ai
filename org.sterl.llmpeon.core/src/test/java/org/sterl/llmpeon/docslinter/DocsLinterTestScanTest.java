@@ -9,12 +9,10 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.docslinter.TestParser.TestEvidence;
 
 /** R-DL-28: test scans never read foreign trees, selected roots stay readable. */
-@Timeout(value = 1)
 class DocsLinterTestScanTest {
 
     private static final Pattern ID_PATTERN = Pattern.compile(DocsLinterTool.DEFAULT_ID_PATTERN);

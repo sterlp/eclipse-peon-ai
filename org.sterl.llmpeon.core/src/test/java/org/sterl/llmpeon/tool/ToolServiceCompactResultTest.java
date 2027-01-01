@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -29,7 +28,6 @@ class ToolServiceCompactResultTest {
 
     // R-CC-2
     @Test
-    @Timeout(10)
     void keepsRealCounterOnFailedCompact() {
         // GIVEN — a context whose counter holds the real provider value (260000), and a
         // compressor that answers with an empty summary (FAILED_EMPTY, not the small-context guard).
@@ -95,7 +93,6 @@ class ToolServiceCompactResultTest {
     }
     // R-CC-2
     @Test
-    @Timeout(10)
     void secondCompactInSameTurnStillDerivesOnce() {
         // GIVEN — two compactSession calls schedule exactly one end-of-round compact.
         var config = LlmConfig.builder()

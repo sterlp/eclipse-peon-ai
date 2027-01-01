@@ -2,12 +2,16 @@ package org.sterl.llmpeon.parts.tab;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -18,9 +22,11 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Control;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.sterl.llmpeon.context.UserContext;
@@ -29,6 +35,7 @@ import org.sterl.llmpeon.parts.ai.ChatWindowServices;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService;
 import org.sterl.llmpeon.parts.ai.CodegraphConnectionService.Kind;
 import org.sterl.llmpeon.parts.tools.memory.WorkspaceMemoryTool;
+import org.sterl.llmpeon.shared.FileUtils;
 import org.sterl.llmpeon.test.AbstractSwtUiTest;
 import org.sterl.llmpeon.test.CodegraphTestDoubles.FakeProbe;
 import org.sterl.llmpeon.test.CodegraphTestDoubles.RecordingService;
@@ -131,6 +138,190 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
                 extra.composite.isDisposed());
         assertEquals("one tab must remain", 1, pane.openTabs().size());
     }
+
+    /**
+     * UC-SH-1 (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2): closing a tab whose lane holds
+     * an entry that cannot be deleted reports the blocked run ONCE, naming the lane, how far the run got
+     * and which entry stayed. The old own walk logged one warning per entry — what a UI teardown must not
+     * do. Both directions are asserted: the blocked lane logs exactly one line, the lane that deletes
+     * fully logs nothing at all.
+     */
+    // UC-SH-1
+    @Test
+    public void closingATabWithUndeletableLaneContentLogsOneCleanupLine() throws Exception {
+        Assume.assumeTrue("the fixture needs POSIX permissions to block a delete",
+                FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        // GIVEN lane 2 persisted BEFORE the pane is built, in the UC-SH-1 shape: two subfolders, one file each
+        var lanes = LaneStore.lanesDir(stateRoot());
+        var lane = lanes.resolve("2");
+        var blocked = lane.resolve("a");
+        var cleanLane = lanes.resolve("3"); // the counterpart: deletable in full, so it must stay silent
+        Files.createDirectories(blocked);
+        Files.writeString(blocked.resolve("f.txt"), "history that goes");
+        Files.createDirectories(lane.resolve("b"));
+        Files.writeString(lane.resolve("b/f.txt"), "history that goes");
+        Files.createDirectories(cleanLane);
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
+        var tabs = pane.openTabs();
+        assertEquals("legacy plus the two fixture lanes", 3, tabs.size());
+        var laneTab = tabs.get(1); // creation order: lane 1 first, restored lanes ascending
+        assertEquals("the fixture lane must be the tab this test closes", 2, laneTab.laneNumber);
+        var cleanTab = tabs.get(2);
+        assertEquals("the empty lane must be the second tab closed here", 3, cleanTab.laneNumber);
+        // the block: the lane dir itself refuses to lose an entry, so its own child is the first blocker
+        Files.setPosixFilePermissions(lane, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            assertChildDeleteIsBlocked(lanes);
+            var log = PlatformLogWatch.start();
+            try {
+                // WHEN the tab closes
+                ui(() -> {
+                    pane.closeTab(laneTab);
+                    return null;
+                });
+
+                // THEN one line for the whole run ...
+                var entries = log.entries(IStatus.WARNING, "chat lane cleanup");
+                assertEquals("one cleanup line per closed tab, never one per entry — " + log.report(), 1,
+                        entries.size());
+                // ... naming the lane, how far the run got and which entry stayed
+                var message = entries.get(0).getMessage();
+                assertTrue("the line must carry the lane dir, got: " + message,
+                        message.contains(lane.toString()));
+                assertTrue("the line must name the entry that blocked the run, got: " + message,
+                        message.contains(blocked.toString()));
+                assertTrue("the line must carry how far the run got, got: " + message,
+                        message.contains("deleted 2 of 5"));
+                // both leaves went before the abort, the folders that stand because of it stay
+                assertFalse("the leaf under the blocked folder is gone", Files.exists(blocked.resolve("f.txt")));
+                assertFalse("the leaf of the other folder is gone too", Files.exists(lane.resolve("b/f.txt")));
+                assertTrue("the blocked folder must still stand — the run really was blocked",
+                        Files.exists(blocked));
+
+                // AND the counterpart under the same log watch: a lane that deletes fully stays silent
+                ui(() -> {
+                    pane.closeTab(cleanTab);
+                    return null;
+                });
+                assertFalse("nothing blocked this lane, so its dir must be gone", Files.exists(cleanLane));
+                assertEquals("a full delete must add no cleanup line — " + log.report(), 1,
+                        log.entries(IStatus.WARNING, "chat lane cleanup").size());
+            } finally {
+                log.close();
+            }
+        } finally {
+            Files.setPosixFilePermissions(lane, PosixFilePermissions.fromString("rwxr-xr-x"));
+            // the dirs belong to this test; what the cleanup answers is not its subject (R-SH-2)
+            FileUtils.deleteRecursively(lane);
+            FileUtils.deleteRecursively(cleanLane); // may already be gone — a no-op then
+        }
+    }
+
+    /**
+     * Given check, not decoration: where the permissions enforce nothing, every blocked-run assertion
+     * below holds under every mutation. Proven on a throwaway dir, so the lane stays the UC-SH-1 tree.
+     */
+    private static void assertChildDeleteIsBlocked(Path parent) throws IOException {
+        Path probe = Files.createDirectories(parent.resolve("enforce-check"));
+        Path child = probe.resolve("child.txt");
+        Files.writeString(child, "x");
+        Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("r-xr-xr-x"));
+        IOException blocked = null;
+        try {
+            Files.delete(child);
+        } catch (IOException expected) {
+            blocked = expected;
+        } finally {
+            Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+        Assume.assumeTrue("deleting inside " + probe + " is not blocked here — permissions enforce nothing",
+                blocked != null);
+    }
+
+
+    /**
+     * UC-SH-1 (org.sterl.llmpeon.core/docs/shared-capabilities.md R-SH-2): a lane dir the walk cannot read
+     * is a cause in the result and never an exception — and a UI teardown must not die either way: by then
+     * the tab is out of {@code tabs} and out of the registry, so a throw would leave the CTabItem standing
+     * for a tab the pane forgot (zombie tab). SOLL: one warning of the same family naming the dir and the
+     * cause, nothing deleted, and the disposal runs.
+     */
+    // UC-SH-1
+    @Test
+    public void closingATabWithUnreadableLaneContentStillFinishesTheTeardownAndLogsOnce() throws Exception {
+        Assume.assumeTrue("the fixture needs POSIX permissions to block a read",
+                FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        // GIVEN lane 2 persisted BEFORE the pane is built, holding a subdirectory nothing can read. The
+        // lane dir itself stays writable, so only the walk fails — not the panel's own work.
+        var lanes = LaneStore.lanesDir(stateRoot());
+        var lane = lanes.resolve("2");
+        var closed = lane.resolve("closed");
+        Files.createDirectories(closed);
+        Files.writeString(closed.resolve("history.jsonl"), "content nobody can list");
+        var free = lane.resolve("free.txt");
+        Files.writeString(free, "content that goes");
+        pane = ui(() -> new ChatTabbedPane(shell, new ChatTabs(), testWindow()));
+        var tabs = pane.openTabs();
+        assertEquals("legacy plus the fixture lane", 2, tabs.size());
+        var laneTab = tabs.get(1); // creation order: lane 1 first, restored lanes ascending
+        assertEquals("the fixture lane must be the tab this test closes", 2, laneTab.laneNumber);
+        var folder = ui(() -> tabFolderOf(shell));
+        assertNotNull("the pane must own a CTabFolder to assert the item count against", folder);
+        Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"));
+        try {
+            // GIVEN check, not decoration: a process that ignores the bits (root) can prove nothing here
+            try (var listing = Files.newDirectoryStream(closed)) {
+                listing.iterator().hasNext();
+                fail("fixture does not block reading " + closed + " — permissions are not enforced");
+            } catch (IOException expected) {
+                // unreadable, so the delete cannot enumerate and has to answer with its cause
+            }
+
+            var log = PlatformLogWatch.start();
+            try {
+                // WHEN the tab closes on a lane the walk cannot read
+                ui(() -> {
+                    pane.closeTab(laneTab);
+                    return null;
+                });
+
+                // THEN one line for the failed cleanup, naming the lane dir ...
+                var entries = log.entries(IStatus.WARNING, "chat lane cleanup");
+                assertEquals("exactly one cleanup line for the failed run — " + log.report(), 1,
+                        entries.size());
+                var message = entries.get(0).getMessage();
+                assertTrue("the line must carry the lane dir, got: " + message,
+                        message.contains(lane.toString()));
+                // the unreadable dir is what the cause names — proof the cause reached the log (R-SH-2)
+                assertTrue("the line must carry the reason, got: " + message,
+                        message.contains(closed.toString()));
+                assertTrue("a failed enumeration deletes nothing, so the readable entry stays",
+                        Files.exists(free));
+                // ... and the teardown finished: no item for a tab the pane already forgot
+                assertEquals("the folder must hold only the remaining tab", 1,
+                        ui(() -> folder.getItems()).length);
+                assertTrue("the closed tab's item must be disposed", laneTab.item.isDisposed());
+            } finally {
+                log.close();
+            }
+        } finally {
+            Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwxr-xr-x"));
+            FileUtils.deleteRecursively(lane); // result ignored: the cleanup is not this test's subject
+        }
+    }
+
+    /** The pane's CTabFolder, found by type under the shell — no production seam, no child index. */
+    private static CTabFolder tabFolderOf(Composite parent) {
+        for (var child : parent.getChildren()) {
+            if (child instanceof CTabFolder folder) return folder;
+            if (child instanceof Composite composite) {
+                var found = tabFolderOf(composite);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
 
     // UC-AMD-3
     @Test
@@ -542,25 +733,28 @@ public class ChatTabbedPaneTest extends AbstractSwtUiTest {
 
     /** The codegraph tooltip of every tab header, in tab order — one UI read, so no torn sample. */
     private List<String> headerTips(List<ChatTab> tabs) {
-        return ui(() -> tabs.stream().map(tab -> codegraphLabel(tab.composite).getToolTipText()).toList());
+        return ui(() -> tabs.stream().map(tab -> codegraphIndicator(tab.composite).getToolTipText()).toList());
     }
 
-    /** The tab header's codegraph label — it carries no text, so the only honest lookup is its
-     *  tooltip prefix (State.tooltip()); found by walking the tab's own widget tree. */
-    private static Label codegraphLabel(Composite root) {
-        var found = findCodegraphLabel(root);
-        if (found == null) throw new AssertionError("no codegraph label found under " + root);
+    /** The tab header's codegraph indicator — it carries no text, so the only honest lookup is its
+     *  tooltip prefix ({@code State.tooltip()}); found by walking the tab's own widget tree. The
+     *  widget TYPE is deliberately not part of the lookup: R-TABS-13 (org.sterl.llmpeon/docs/tabs/
+     *  chat-tabs.md) turned the label into a self-painting button, and a type predicate would fall
+     *  over silently at the next surface change. */
+    private static Control codegraphIndicator(Composite root) {
+        var found = findCodegraphIndicator(root);
+        if (found == null) throw new AssertionError("no codegraph indicator found under " + root);
         return found;
     }
 
-    private static Label findCodegraphLabel(Composite root) {
+    private static Control findCodegraphIndicator(Composite root) {
         for (var child : root.getChildren()) {
-            if (child instanceof Label label && label.getToolTipText() != null
-                    && label.getToolTipText().startsWith("Codegraph")) {
-                return label;
+            var tip = child.getToolTipText();
+            if (tip != null && tip.startsWith("Codegraph")) {
+                return child;
             }
             if (child instanceof Composite composite) {
-                var nested = findCodegraphLabel(composite);
+                var nested = findCodegraphIndicator(composite);
                 if (nested != null) return nested;
             }
         }

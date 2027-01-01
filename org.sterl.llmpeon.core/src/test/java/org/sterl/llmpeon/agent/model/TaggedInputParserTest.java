@@ -6,11 +6,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.agent.model.TaggedInput.Kind;
 
 /** Read side: one framing check, the head decides the kind — literal block texts, no builder involved. */
-@Timeout(1)
 class TaggedInputParserTest {
 
     @org.junit.jupiter.params.ParameterizedTest

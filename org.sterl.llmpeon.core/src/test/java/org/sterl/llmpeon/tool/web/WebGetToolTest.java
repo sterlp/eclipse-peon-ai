@@ -29,6 +29,7 @@ import com.sun.net.httpserver.HttpServer;
  * webGet (org.sterl.llmpeon.core/docs/web-tools.md R-WEB-4…8): download to disk, metadata only in the return,
  * same guards as diskWriteFile, honest zero-byte and HTTP-error behaviour.
  */
+// real HTTP client against a local HttpServer — a handler that never replies would leave the client waiting
 @Timeout(30)
 class WebGetToolTest {
 

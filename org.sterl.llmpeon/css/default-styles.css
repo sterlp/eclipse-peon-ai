@@ -1,20 +1,18 @@
 .org-sterl-llmpeon-parts-widget-header-bar-widget {
     background-color: #FFFFFF;
+    color: #1A1A1A;
 }
 
 Button.org-sterl-llmpeon-parts-widget-header-bar-widget {
     background-color: #FFFFFF;
 }
 
-Label.org-sterl-llmpeon-parts-widget-header-bar-widget {
-    background-color: #FFFFFF;
-    color: #1A1A1A;
-}
-
 .org-sterl-llmpeon-parts-widget-user-question-response-widget {
     background-color: #FFFFFF;
 }
 
-StyledText.org-sterl-llmpeon-parts-widget-text-input-widget-styled-text {
+/* the class is what TextInputWidget sets on its StyledText (EclipseUiUtil.CSS_CLASS_TEXT_INPUT_WIDGET)
+   — the selector must name exactly that value: the E4 engine matches the widget's own class, no suffix. */
+StyledText.org-sterl-llmpeon-parts-widget-text-input-widget {
     background-color:  #FFFFFF;
 }

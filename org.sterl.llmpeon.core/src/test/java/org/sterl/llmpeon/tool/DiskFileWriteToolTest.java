@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -119,6 +123,161 @@ class DiskFileWriteToolTest {
 
         tool.diskDeleteFile("nested");
         assertFalse(Files.exists(tempDir.resolve("nested")));
+    }
+
+    // UC-SH-1
+    @Test
+    void deleteReportsRemainingEntries() throws IOException {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"),
+                "the fixture needs POSIX permissions to block a delete (same case as FileUtilsTest)");
+        Path root = Files.createDirectories(tempDir.resolve("d"));
+        Path blocked = root.resolve("a");
+        Files.createDirectories(blocked);
+        Files.createDirectories(root.resolve("b"));
+        Files.writeString(blocked.resolve("f.txt"), "fa");
+        Files.writeString(root.resolve("b/f.txt"), "fb");
+        Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("r-xr-xr-x"));
+        // GIVEN check, not decoration: a store that deletes would leave every assertion below true under
+        // every mutation. It also names the reason such a delete carries here, so the assertion on the
+        // reason is the store's own text and not a message invented in the test.
+        String reason = reasonOfABlockedChildDelete();
+        try {
+            var ts = new ToolService(false);
+            ts.addTool(tool);
+
+            // WHEN the tool deletes the tree
+            var result = ts.execute(ToolExecutionRequest.builder().id("1").name("diskDeleteFile")
+                    .arguments("{\"filePath\":\"d\"}").build(), requestWith(new CapturingMonitor()));
+
+            // THEN the model gets the blocker, its reason and both counts instead of a blanket success
+            assertThat(result.text()).contains("Blocked: " + blocked);
+            assertThat(result.text()).contains(reason);
+            assertThat(result.text()).contains("deleted 2 of 5 entries under " + root);
+            assertThat(result.text()).doesNotContain("Deleted:");
+            // the leaves went before the abort, the directories that stand because of it stay
+            assertFalse(Files.exists(blocked.resolve("f.txt")));
+            assertFalse(Files.exists(root.resolve("b/f.txt")));
+            assertTrue(Files.exists(blocked));
+        } finally {
+            // otherwise JUnit's own cleanup of the temp dir fails on the blocked directory
+            Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+    }
+
+    /**
+     * Proves this store refuses to remove an entry of a r-x directory and answers with the label such a
+     * failure carries. Proven on a throwaway directory: the tree above stays the UC-SH-1 shape, so its
+     * counts stay what the doc names.
+     */
+    private String reasonOfABlockedChildDelete() throws IOException {
+        Path probe = Files.createDirectories(tempDir.resolve("enforce-check"));
+        Path child = probe.resolve("child.txt");
+        Files.writeString(child, "x");
+        Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("r-xr-xr-x"));
+        IOException blocked = null;
+        try {
+            Files.delete(child);
+        } catch (IOException expected) {
+            blocked = expected;
+        } finally {
+            Files.setPosixFilePermissions(probe, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+        Assumptions.assumeTrue(blocked != null,
+                "deleting inside " + probe + " is not blocked here — permissions enforce nothing");
+        return blocked.getClass().getSimpleName();
+    }
+
+    // UC-SH-2
+    @Test
+    void deleteBrokenLinkIsDeleted() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        DiskFileWriteTool baseTool = new DiskFileWriteTool(base);
+        Path missingTarget = base.resolve("ziel.txt");
+        Path link = base.resolve("broken-link");
+        Files.createSymbolicLink(link, missingTarget);
+
+        // WHEN the tool is asked for a link whose target is not there
+        String answer = baseTool.diskDeleteFile("broken-link");
+
+        // THEN no refusal: a link is an entry of the tree it stands in, not a missing file (R-SH-3)
+        assertThat(answer).doesNotContain("not found");
+        assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
+        // AND the answer names the entry it removed: the request was relative, so E5 discloses the path
+        assertThat(answer).isEqualTo(link.toString());
+    }
+
+    // UC-SH-2
+    @Test
+    void deleteLinkKeepsItsTarget() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        DiskFileWriteTool baseTool = new DiskFileWriteTool(base);
+        Path target = base.resolve("ziel.txt");
+        Files.writeString(target, "bleibt");
+        Path link = base.resolve("auf-eine-datei");
+        Files.createSymbolicLink(link, target);
+
+        // WHEN the tool deletes a link that does have its target
+        baseTool.diskDeleteFile("auf-eine-datei");
+
+        // THEN the link is gone and the target stands untouched where it is
+        assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
+        assertThat(Files.readString(target)).isEqualTo("bleibt");
+    }
+
+    // UC-SH-3
+    @Test
+    void deleteBaseAndAncestorsAreRefused() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        Path inside = Files.createDirectories(base.resolve("ordner"));
+        Files.writeString(inside.resolve("a.txt"), "a");
+        Path neighbour = Files.createDirectories(tempDir.resolve("bar"));
+        Files.writeString(neighbour.resolve("b.txt"), "b");
+        DiskFileWriteTool baseTool = new DiskFileWriteTool(base);
+
+        record Refusal(String asked, Path resolved) {}
+        for (var r : List.of(new Refusal(".", base),
+                new Refusal(base.toString(), base),
+                new Refusal(base.resolve("..").toString(), tempDir))) {
+            // WHEN the resolved path is the base or one of its ancestors
+            var error = assertThrows(IllegalArgumentException.class, () -> baseTool.diskDeleteFile(r.asked()),
+                    "the floor of R-SH-4 has to refuse " + r.asked());
+            // THEN the refusal names the resolved path and the reason, before anything was deleted
+            assertThat(error.getMessage())
+                    .startsWith("Cannot delete " + r.resolved())
+                    .endsWith("(cannot delete base)");
+        }
+        // AND nothing was deleted: neither the tree under the base nor the neighbour outside it
+        assertThat(Files.readString(inside.resolve("a.txt"))).isEqualTo("a");
+        assertThat(Files.readString(neighbour.resolve("b.txt"))).isEqualTo("b");
+    }
+
+    // UC-SH-3
+    @Test
+    void deleteNeighbourOfBaseIsDeleted() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        Path neighbour = Files.createDirectories(tempDir.resolve("bar"));
+        Files.writeString(neighbour.resolve("b.txt"), "b");
+        DiskFileWriteTool baseTool = new DiskFileWriteTool(base);
+
+        // WHEN a path outside the base is asked for — allowed on purpose, everything but the base is
+        baseTool.diskDeleteFile(neighbour.toString());
+
+        assertThat(Files.exists(neighbour)).isFalse();
+        assertThat(Files.exists(base)).isTrue();
+    }
+
+    @Test
+    void deleteMissingNamesResolvedPathAndBase() throws IOException {
+        Path base = Files.createDirectories(tempDir.resolve("projekt"));
+        DiskFileWriteTool baseTool = new DiskFileWriteTool(base);
+
+        // WHEN nothing stands at the asked path
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> baseTool.diskDeleteFile("ordner/fehlt.txt"));
+
+        // THEN the refusal says what was looked for and in which base (disk-file-write-tool.md)
+        assertThat(error.getMessage()).isEqualTo(base.resolve("ordner/fehlt.txt")
+                + " not found in " + base + ", already deleted or wrong path?");
     }
 
     @Test
@@ -325,6 +484,36 @@ class DiskFileWriteToolTest {
         // GIVEN workingDir tempDir WHEN diskDeleteFile succeeds THEN the message carries the absolute path
         runTool(ts, "diskDeleteFile", "{\"filePath\":\"gone.txt\"}", req);
         assertThat(monitor.toolMessages).contains("Deleted: " + abs);
+    }
+
+    /** E5 on the model answer: the path only where the resolution deviated from the request. */
+    @Test
+    void writeAnswersSuccessWordOnlyForExactPath() throws IOException {
+        // GIVEN the model already asked with the exact absolute path
+        Path exact = tempDir.resolve("sub/x.txt");
+
+        // WHEN the write succeeds THEN the answer stays the short success word - literal on purpose: it
+        // pins the value the model gets, so a renamed constant cannot pass unnoticed
+        assertThat(tool.diskWriteFile(exact.toString(), "c")).isEqualTo("Success");
+        assertThat(Files.readString(exact)).isEqualTo("c");
+    }
+
+    @Test
+    void writeAnswersResolvedPathForRelativeRequest() {
+        // GIVEN a relative request WHEN the write succeeds THEN one word says where it landed
+        assertThat(tool.diskWriteFile("sub/b.txt", "c")).isEqualTo(tempDir.resolve("sub/b.txt").toString());
+    }
+
+    @Test
+    void replaceAndInsertLinesFollowTheSuccessRule() throws IOException {
+        Path exact = tempDir.resolve("rep.txt");
+        Files.writeString(exact, "a\nb\n");
+
+        assertThat(tool.diskReplaceLines(exact.toString(), 1, "x")).isEqualTo("Success");
+        assertThat(tool.diskInsertLines(exact.toString(), 1, "y")).isEqualTo("Success");
+
+        assertThat(tool.diskReplaceLines("rep.txt", 1, "z")).isEqualTo(exact.toString());
+        assertThat(tool.diskInsertLines("rep.txt", 1, "w")).isEqualTo(exact.toString());
     }
 
     @Test

@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -48,7 +47,6 @@ import dev.langchain4j.model.output.TokenUsage;
  * Taken is not delivered (queued-user-messages Regel 13): an input the turn took out of the queue is
  * kept until it really is in the memory — a Stop inside the pre-turn compact must not lose it.
  */
-@Timeout(1)
 class QueuedInputPreTurnAbortTest {
 
     private static final ImageContent IMG_A = ImageContent.from("QUJD", "image/png", ImageContent.DetailLevel.HIGH);

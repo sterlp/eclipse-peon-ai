@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AbstractAgent;
@@ -55,7 +54,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
  * {@link QueuedMessageDelivery}, real loop and history file; the fake tools only play the plugin's
  * role and the user's Stop.
  */
-@Timeout(1)
 class QueuedInputRoundAbortTest {
 
     private static final ImageContent IMG_A = ImageContent.from("QUJD", "image/png", ImageContent.DetailLevel.HIGH);

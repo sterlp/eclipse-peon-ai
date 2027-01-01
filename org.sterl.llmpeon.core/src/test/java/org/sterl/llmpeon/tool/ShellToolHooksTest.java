@@ -21,6 +21,7 @@ import org.sterl.llmpeon.shared.OutputTrim;
 import org.sterl.llmpeon.tool.model.SimpleMessage;
 import org.sterl.llmpeon.tool.tools.ShellTool;
 
+// the hook runs a real child process — a command that never exits would leave the shell tool waiting
 @Timeout(30)
 class ShellToolHooksTest {
     private static final String SECRET = "hook-secret-123";

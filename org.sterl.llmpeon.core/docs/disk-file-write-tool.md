@@ -16,22 +16,62 @@ Provide file write/edit operations on the real filesystem, scoped to a configura
 ### `diskWriteFile(filePath, content)`
 Write or overwrite a file. Creates parent directories. Returns "Created" or "Updated" — **with the absolute path** (workingDir resolved).
 
-### Success-Message: absolute path ✅ (E5, User 2026-09-06)
-Every disk tool that reports a path in its success message reports the **absolute path** (workingDir resolved), not a workingDir-relative one — in sync with the `eclipse*` tool family ("one behaviour, one implementation").
+### Erfolgsmeldung: der Pfad nur, wo er abweicht ❌ (E5, neu gefasst 01.01.)
+
+Ein schreibendes disk*-Werkzeug, dessen Meldung sonst nichts sagt, nennt den aufgelösten absoluten Pfad
+genau dann, wenn die Auflösung von der Eingabe des Modells abweicht; sonst bleibt es beim kurzen
+Erfolgswort. Wem die Meldung eine Änderung nennt — `diskEditFile` mit seinem Zähler, `diskCopyFile` und
+`diskRenameResource` mit `src -> dst` — behält sie; der Pfad kommt dort nur hinzu, wenn die Auflösung
+abwich. (Vorher: jede Erfolgsmeldung mit absolutem Pfad, E5 ✅ 2026-09-06 — ersetzt, nicht ergänzt.)
+
+WEIL (Paul 01.01.): „ja aber nur wenn diese != der eingabe vom model ist". Der Pfad ist ein Signal, kein
+Protokoll: wer ohnehin absolut aufruft, lernt aus seiner eigenen Zeile nichts; wer relativ aufruft, sieht
+in einem Wort, wo er gelandet ist. Die Änderungsmeldung ist kein Pfad-Protokoll, sondern die Antwort auf
+die Frage, was die Änderung getan hat — sie zu streichen wäre ein Verlust, den der Satz nie wollte
+(Paul 01.01., nach dem Review beschlossen).
+
+Das kurze Erfolgswort ist eine Konstante. Ein Werkzeug ohne eigenen Rückgabewert antwortet dem Modell
+genau mit diesem einen Wort (langchain4j `DefaultToolExecutor` bei einer `void`-Methode; ein `null` in der
+Rückgabe wird ebenfalls zu Text). Deshalb wird das Wort nicht mehr handgeschrieben, und niemand stellt
+eine Methode achtlos auf `void` um.
 
 **BDD:**
-```
-GIVEN diskWriteFile succeeds for "sub/x.txt" in a configured workingDir
-WHEN the success message is rendered
-THEN it carries the absolute path of the written file (workingDir resolved)
+
+```gherkin
+Given die Arbeitsbasis "/ws/projekt"
+When diskWriteFile mit dem bereits absoluten Pfad "/ws/projekt/a.txt" gelingt
+Then bleibt die Antwort beim kurzen Erfolgswort
+
+Given dieselbe Arbeitsbasis
+When diskWriteFile mit dem relativen Pfad "sub/b.txt" gelingt
+Then nennt die Antwort "/ws/projekt/sub/b.txt"
 ```
 
 ### `diskDeleteFile(filePath)`
-Delete a file or directory **recursively**. Works on both files and non-empty directories.
+Delete a file or directory **recursively** ❌. Works on both files and non-empty directories.
 
-SOLL ab [shared-capabilities.md](shared-capabilities.md) R-SH-2: eine gemeinsame Löschfähigkeit im
-Shared-Package, die ihre Reste nennt — heute verschluckt diese Stelle einen Einzelfehler und meldet
-danach „Deleted". Umsetzung nach dem Tab-Release (Paul 2026-12-30).
+Die Löschung nutzt die eine Fähigkeit `shared.FileUtils.deleteRecursively`
+([shared-capabilities.md](shared-capabilities.md) R-SH-2) und bricht beim ersten Eintrag ab, der nicht zu
+löschen ist. Ihre Ausgabe nennt die Zahl der gelöschten und der gefundenen Einträge, den blockierenden
+Pfad und den Grund — nie das Wort `Deleted`, während Einträge stehen, denn das Modell handelt nach diesem
+Wort. Ist der Grund behoben, ist der erneute Aufruf der vorgesehene Weg. War der Baum nicht lesbar, nennt
+sie den Grund ohne Zahl: was nicht aufgezählt wurde, wird nicht beziffert.
+
+Vor dem ersten Löschschritt steht die Untergrenze: Was die Arbeitsbasis enthält oder selbst ist, wird
+abgelehnt, `.` und `..` zählt das Werkzeug vorher auf (R-SH-4). Ein Link ist ein Eintrag seines eigenen
+Baums — er wird gelöscht, sein Ziel bleibt, und ein Link ins Leere ist kein fehlender Eintrag (R-SH-3).
+
+Eine Absage nennt den aufgelösten Pfad und die Basis, in der gesucht wurde —
+„`<aufgelöst>` not found in `<Basis>`, already deleted or wrong path?" — und sagt, dass nichts gelöscht
+wurde. Der Erfolgsmeldung-Absatz oben gilt auch hier: der Pfad erscheint, wo er abweicht.
+
+```gherkin
+Given die Arbeitsbasis "/ws/projekt"
+When diskDeleteFile "ordner/feHLT.txt" aufruft
+Then nennt die Absage "/ws/projekt/ordner/feHLT.txt" als nicht gefunden
+  And sie nennt "/ws/projekt" als die Basis
+  And es wurde nichts gelöscht
+```
 
 ### `diskReplaceLines(filePath, line, newContent)`
 Replace lines by 1-based line number. Reads entire file, replaces, writes back.
@@ -129,9 +169,9 @@ THEN Datei = "a\nb\nx\n"
 
 | Concern | Decision |
 |---------|----------|
-| **Path resolution** | `FileUtils.resolve(workingDir, path)` — resolves relative to workingDir |
+| **Path resolution** | `FileUtils.resolve(workingDir, path)` — relativ zur Basis des Werkzeugs. Basis ist im Plugin der Workspace-Root, beim Scaffold-Agenten der eingestellte Konfigurationsordner; ein Projekt ist sie nie (dafür gibt es die `eclipse*`-Familie, Auflösungsordnung: R-WN-6 in [workspace-nesting.md](../../org.sterl.llmpeon/docs/workspace-nesting.md)) |
 | **File I/O** | Java NIO `Files.*` API — no Eclipse dependencies |
-| **Delete** | Recursive via `Files.walk` + reverse order delete (children before parents) |
+| **Delete** | Shared capability `FileUtils.deleteRecursively` — enumerate first, then delete deepest-first and by path, stop at the first blocker and report path, cause and both counts (R-SH-2) |
 | **Monitoring** | `monitor.onFileUpdate(AiFileUpdate)` for tracking changes |
 | **WorkingDir** | Set via constructor or `setWorkingDir()` — can change at runtime (scaffold agent reads from config on each call) |
 

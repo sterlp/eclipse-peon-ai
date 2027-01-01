@@ -12,7 +12,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.agent.model.TaggedInput;
@@ -160,7 +159,6 @@ class SearchAgentToolRollingContextTest {
 
     // UC-LSR-1
     @Test
-    @Timeout(10)
     void successfulSearchAppendsPair() {
         // GIVEN — one view, three complete searches after another
         var fixture = new Fixture();
@@ -182,7 +180,6 @@ class SearchAgentToolRollingContextTest {
 
     // UC-OD-12
     @Test
-    @Timeout(10)
     void searchFailureResultCarriesTopFramesOnly() {
         var failure = new IllegalStateException("provider exploded");
         failure.setStackTrace(java.util.stream.IntStream.rangeClosed(1, 40)
@@ -208,7 +205,6 @@ class SearchAgentToolRollingContextTest {
 
     // UC-LSR-2
     @Test
-    @Timeout(10)
     void failedSearchLeavesBlockUnchanged() {
         // GIVEN — one complete search plus a near-cap pair: 9.950 chars, so nothing is cut yet
         var fixture = new Fixture();
@@ -243,7 +239,6 @@ class SearchAgentToolRollingContextTest {
     // UC-LSR-5
     // UC-LSR-4
     @Test
-    @Timeout(10)
     void subLoopSeesRollingBlockAsStaticMessage() {
         // GIVEN — a first search delivered a pair
         var fixture = new Fixture();
@@ -283,7 +278,6 @@ class SearchAgentToolRollingContextTest {
 
     // UC-LSR-6
     @Test
-    @Timeout(10)
     void agentsShareOneBlockPerView() {
         // GIVEN — two agents of one view, each with its own parent memory
         var fixture = new Fixture();

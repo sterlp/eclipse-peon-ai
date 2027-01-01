@@ -2,6 +2,7 @@ package org.sterl.llmpeon.tool.tools;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 
 import org.jspecify.annotations.Nullable;
@@ -59,7 +60,7 @@ public class DiskFileWriteTool extends AbstractTool {
     }
 
     @Tool("Write file. Creates parent dirs and overwrites if exists.")
-    public void diskWriteFile(@P(name = "filePath") String filePath, @P(name = "content") String content) {
+    public String diskWriteFile(@P(name = "filePath") String filePath, @P(name = "content") String content) {
         ArgsUtil.requireNonBlank(filePath, "filePath");
         ArgsUtil.requireNonNull(content, "content");
 
@@ -78,39 +79,53 @@ public class DiskFileWriteTool extends AbstractTool {
 
             onTool((existed ? "Updated" : "Created") + " file: " + resolved);
             fireAfterWrite();
+            return successMessage(filePath, resolved);
         } catch (IOException e) {
             throw new RuntimeException("Failed to write " + filePath, e);
         }
     }
 
+    /**
+     * Answers what the run did instead of nothing: a run that stopped names its blocker, its reason and both
+     * counts, because the model acts on this message and a named path is something it can fix (R-SH-2). A
+     * run that went through answers with the short success word and names the path only where the resolution
+     * deviated from what was asked (E5) — the chat line keeps the path either way.
+     */
     @Tool("Delete file or directory recursively.")
-    public void diskDeleteFile(@P(name = "filePath") String filePath) {
+    public String diskDeleteFile(@P(name = "filePath") String filePath) {
         ArgsUtil.requireNonBlank(filePath, "filePath");
 
         Path resolved = resolve(filePath);
-        if (resolved == null || !Files.exists(resolved)) {
-            throw new IllegalArgumentException("File not found: `" + filePath + "` maybe already deleted?");
+        // the floor comes before the first delete step: refusing afterwards would already have deleted
+        // something, and what is gone cannot be handed back (R-SH-4)
+        FileUtils.deleteRefusal(resolved, workingDir).ifPresent(reason -> {
+            throw new IllegalArgumentException("Cannot delete " + resolved + " (" + reason + ")");
+        });
+        // a link is an entry of the tree it stands in, so a target that is absent does not make it missing
+        // (R-SH-3) - same link behaviour as the capability below
+        if (!Files.exists(resolved, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException(resolved + " not found in " + workingDir
+                    + ", already deleted or wrong path?");
         }
 
-        try {
-            if (Files.isDirectory(resolved)) {
-                Files.walk(resolved)
-                    .sorted((a, b) -> b.compareTo(a)) // children before parents
-                    .forEach(path -> {
-                        try { Files.delete(path); } catch (IOException e) { /* skip */ }
-                    });
-            } else {
-                Files.delete(resolved);
-            }
-            onTool("Deleted: " + resolved);
-            fireAfterWrite();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to delete " + filePath, e);
+        var run = FileUtils.deleteRecursively(resolved);
+        // never the word "Deleted" while entries stand there - the model acts on this message (R-SH-2)
+        String message;
+        if (!run.enumerated()) {
+            message = "Cannot delete " + resolved + " — " + run.reasonLabel(); // nothing listed, so nothing counted
+        } else if (run.fullyDeleted()) {
+            message = "Deleted: " + resolved;
+        } else {
+            message = "Blocked: " + run.blocked() + " — " + run.reasonLabel() // the fixable finding, with its reason
+                    + " (deleted " + run.deleted() + " of " + run.found() + " entries under " + resolved + ")";
         }
+        onTool(message);
+        fireAfterWrite();
+        return run.fullyDeleted() ? successMessage(filePath, resolved) : message;
     }
     
     @Tool("Replace a single line by 1-based line number. newContent may span multiple lines.")
-    public void diskReplaceLines(
+    public String diskReplaceLines(
             @P(name = "filePath") String filePath,
             @P(name = "line", description = "line to replace (1-based)") Integer line,
             @P(name = "newContent") String newContent) {
@@ -126,6 +141,7 @@ public class DiskFileWriteTool extends AbstractTool {
             Files.writeString(resolved, newFullContent);
             monitor.onFileUpdate(new AiFileUpdate(workingDir.relativize(resolved).toString(), content, newFullContent));
             fireAfterWrite();
+            return successMessage(filePath, resolved);
         } catch (IOException e) {
             throw new RuntimeException("Failed to edit " + filePath, e);
         }
@@ -216,7 +232,7 @@ public class DiskFileWriteTool extends AbstractTool {
     }
 
     @Tool("Insert text into a file at a specific position. Omit afterLine to append at end. 0 inserts before the first line (prepend). 1..n inserts after that line.")
-    public void diskInsertLines(
+    public String diskInsertLines(
             @P(name = "filePath") String filePath,
             @P(description = "1-based line to insert after; omit to append, 0 to prepend",
                name = "afterLine", required = false) Integer afterLine,
@@ -232,9 +248,19 @@ public class DiskFileWriteTool extends AbstractTool {
             Files.writeString(resolved, newFullContent);
             monitor.onFileUpdate(new AiFileUpdate(workingDir.relativize(resolved).toString(), content, newFullContent));
             fireAfterWrite();
+            return successMessage(filePath, resolved);
         } catch (IOException e) {
             throw new RuntimeException("Failed to edit " + filePath, e);
         }
+    }
+
+    /**
+     * What a successful change answers: the resolved path only where the resolution said something the
+     * request did not, otherwise the short success word
+     * (org.sterl.llmpeon.core/docs/disk-file-write-tool.md, „Erfolgsmeldung").
+     */
+    private String successMessage(String filePath, Path resolved) {
+        return FileUtils.deviatesFromRequest(filePath, resolved) ? resolved.toString() : SUCCESS;
     }
 
     private Path requireRegularFile(String filePath) {

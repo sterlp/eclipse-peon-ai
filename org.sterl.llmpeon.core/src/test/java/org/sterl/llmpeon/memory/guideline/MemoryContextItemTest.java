@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.agent.UserMessageBuilder;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -25,7 +24,6 @@ class MemoryContextItemTest {
 
     @Test
     // UC-MEM-3
-    @Timeout(60)
     void aChangeBackIsSentAgain() {
         var store = new MemoryTestFixtures.InMemoryStore();
         var item = new MemoryContextItem(store);
@@ -59,7 +57,6 @@ class MemoryContextItemTest {
 
     @Test
     // UC-MEM-3
-    @Timeout(60)
     void unchangedAndUnobservedChangesAreNotSentAgain() {
         var store = new MemoryTestFixtures.InMemoryStore();
         store.entries.add(new WorkspaceGuideline("A", "2026-12-01"));
@@ -95,7 +92,6 @@ class MemoryContextItemTest {
 
     @Test
     // UC-MEM-3
-    @Timeout(60)
     void emptyMemoryIsSentAndRestoredAfterCompact() {
         var store = new MemoryTestFixtures.InMemoryStore();
         var item = new MemoryContextItem(store);

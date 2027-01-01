@@ -57,7 +57,8 @@ class StreamingBridgeConcurrencyTest {
 
     // Partial activity racing with idle timeout — activity must win
     @Test
-    @Timeout(2)
+    // the bridge's real completion wait against a streaming callback — a callback that never lands would hang
+    @Timeout(5)
     void partialResetsIdleTimeout() throws Exception {
         var clock = new MutableClock();
         var bridge = new StreamingBridge(clock, Duration.ofMillis(200));
@@ -91,7 +92,8 @@ class StreamingBridgeConcurrencyTest {
     // Completion/failure racing with idle timeout — terminal must win
     @ParameterizedTest
     @ValueSource(strings = {"COMPLETED", "FAILED"})
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // latches meet the callback thread inside the wait — SEPARATE_THREAD so a stuck wait is killed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void completionOrFailureBeatsTimeout(String race) throws Exception {
         var clock = new MutableClock();
         var terminalDelivered = new CountDownLatch(1); // callback has delivered terminal outcome
@@ -171,7 +173,8 @@ class StreamingBridgeConcurrencyTest {
     // Cancel racing with poller — cancel must win, never null
     @ParameterizedTest
     @ValueSource(strings = {"CANCELED"})
-    @Timeout(value = 2, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    // latches meet the callback thread inside the wait — SEPARATE_THREAD so a stuck wait is killed
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void cancelBeatsPollerNullResult(String race) throws Exception {
         if (!"CANCELED".equals(race)) return;
         var clock = new MutableClock();

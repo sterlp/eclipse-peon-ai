@@ -49,8 +49,9 @@ Module guides (read when working in one):
 
 ## Working agreements that cost us the most to learn
 
-- **Maven Surefire is the ground truth for test numbers**, not `eclipseRunJavaTests` — build &
-  test recipes: skill `peon-build-test`.
+- Ground truth per harness: an Eclipse/PDE run is proven by the full suite plus its JUnit history XML
+  read by mtime; a Maven run is proven by Surefire. Never carry a number from one harness into the
+  other. Build & test recipes: skill `peon-build-test`.
 - **Read the API contract in the source, never guess it.** Dead guards survived here for months
   because they *looked* defensive (`PlatformUI.getWorkbench() == null`,
   `IProject instanceof IJavaProject`). A guard that never fires is worse than none.
@@ -59,6 +60,12 @@ Module guides (read when working in one):
 - **Report, don't route around.** If a tool gives a surprising result, report query, scope and the
   expected file — never silently switch from `eclipse*` to `disk*`. That switch hides exactly the
   bug worth finding.
+- **A style class is not a surface.** On cocoa a `Label` holds a background colour and never paints it,
+  and `SWT.INHERIT_FORCE` changes nothing — the colour is not missing there, the painting is. Anything
+  that must own its appearance is a component filling its own rectangle (`SwtUtil` for icons,
+  `SurfaceLabel` for text): read skill `swt-surface-components` before styling, inheriting or
+  colour-asserting. On an appearance report: name the mechanism from the code, change that one thing,
+  the user looks — no measurement cycle.
 - **Docs that describe uncommitted WIP are still committed** with the docs cycle they belong to —
   only the code stays WIP. Likewise the skill-impact ledger (`.agents/skills/wiki/skill-impact.md`)
   rides with its cycle. (Hit 2026-10-16, symbol-rollout close.)
@@ -68,6 +75,12 @@ Module guides (read when working in one):
   *"deleted 1 occurrence(s)"* (hit 2026-11-29 on `po-delegation.md`) — no error either way. Read the
   changed range back (plus a `grep -c` duplicate check); for larger rewrites prefer writing the
   whole file.
+- **A `@Timeout` carries its reason or goes; a real file system is a decision.** A timeout guards a hang
+  (interruptible or not — an interrupt often ends nothing), never a speed budget; where the reason is not
+  visible next to it, a one-line comment names the hang. `@TempDir` on a real disk belongs to tests whose
+  subject *is* the file system (permissions, delete, locks, walk); storage-shaped fixtures get the memory
+  file system. Read skill `test-seams-and-timeouts` before adding, keeping or removing a timeout, before a
+  static helper opens a file, or before a substitute is chosen.
 - Shell is for read-only diagnosis (`xxd`, `file`, `wc`), never for file I/O.
 - **`eclipse*` tools take workspace paths (`/project/…`), never a disk path.** An absolute
   `/Users/…` passed to `eclipseWriteFile` reports *success* and creates a phantom `Users/…` folder

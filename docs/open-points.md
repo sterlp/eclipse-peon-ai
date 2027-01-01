@@ -3,6 +3,61 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2027-01-01 — Smoke an den Lösch-Werkzeugen: was die Regeln jetzt sagen (Jon)
+
+- ⏳ „Projekt ist die Basis" — von Jon so aufgeschrieben, dass es die `eclipse*`-Familie meint: deren
+  Resolver probiert Scope-Projekt → Workspace-Baum → jedes offene Projekt (auch unter `src/`) →
+  Disk-Lokation, Regel R-WN-6. Die `disk*`-Familie hat kein Projektwissen, ihre Basis ist der
+  Workspace-Root, beim Scaffold-Agenten der eingestellte Konfigurationsordner
+  ([disk-file-write-tool.md](../org.sterl.llmpeon.core/docs/disk-file-write-tool.md)). Pauls Satz galt
+  dem Eclipse-Weg; die Disk-Fassung ist Jons Formulierung — bitte gegenlesen.
+- ⏳ Ablage der Erfolgswort-Konstante: Jon setzt sie auf `AbstractTool` (Core), weil beide Familien von
+  ihr erben. Gemessen: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit dem Wort `Success`
+  (`DefaultToolExecutor`, auch `null` wird zu Text). Anderer Ort?
+- ❓ `eclipseDeleteResource("/projekt")` löscht ein offenes Projekt samt Inhalt auf Disk. Die
+  Disk-Untergrenze R-SH-4 greift hier nicht, weil dieser Familie kein Arbeitsordner gehört. Bewusst
+  nicht entschieden und im Smoke nicht geprüft (destruktiv). Wer die Workspace-Untergrenze will,
+  entscheidet, ob „Projekt-Root" und „Workspace-Root" als Wurzel gelten.
+- ❓ Die `src/`-Magic im Resolver bleibt, wie sie ist (⏳ in
+  [workspace-nesting.md](../org.sterl.llmpeon/docs/workspace-nesting.md), nötig wäre ein Inventar der
+  Abhängigen). Neu ist nur, dass eine abweichende Auflösung auch bei Schreibaktionen sichtbar werden
+  muss (R-WN-6) — die Magic bleibt tragbar, solange sie das tut.
+- ⏳ Zwei Review-Befunde hat Jon bewusst nicht nachgearbeitet: die Reihenfolge „Untergrenze vor dem
+  Existenztest" bleibt ungetestet, weil eine Verschiebung hinter den Test dasselbe Verhalten ergibt
+  (der Test „nichts ist gelöscht" deckt den einzigen schädlichen Fall), und kein Familienmitglied der
+  Schreib-Werkzeuge bekommt einen eigenen R-WN-6-Test, weil einer als Pin auf `eclipseReplaceLines`
+  dieselbe Regel belegt. Rückversicherung steht aus.
+- ⏳ `homepage/**` zeigt diese Änderung nicht: das Erfolgswort und `resolved via` sind Modell-Antworten,
+  kein Benutzertext; die Homepage beschreibt die Oberfläche. Jon entschieden, Grenze hier notiert.
+
+## 2026-12-31 — Kopf-Grau: Ursache benannt, Scope auf ein Control begrenzt (Jon)
+
+- 🔒 Ursache des Kopf-Graus: ein `Label` malt auf cocoa seinen Hintergrund nie — ob die Farbe aus CSS
+  oder vom Widget kommt, ist gleich, sie wird gehalten, nicht gemalt (upstream führt `setBackground`
+  als Hint, die Tickets sind offen). Die Zeile, die das vorher richtete, fiel im August mit
+  `47dde5d7` (#118) — dort ersetzte die CSS-Klasse die explizite Widget-Farbe. Sichtbar wurde der
+  Fehler mit den Tabs, weil deren eigene Composites die Vererbungskette bis zum Part abschneiden.
+  `INHERIT_FORCE` (30.12.) konnte deshalb nichts richten. Regel:
+  [chat-tabs.md](../org.sterl.llmpeon/docs/tabs/chat-tabs.md) R-TABS-13; tote Wege mit ihren Upstream-
+  Tickets stehen in skill `swt-surface-components`.
+- 🔒 Gelöst für den ganzen Kopf, nicht nur für das Icon: `SurfaceLabel` malt Fläche und Text selbst,
+  Verbraucher sind Token-Anzeige, Roster-Namen und Divider; die `Label.…`-Regel ist aus beiden Sheets
+  raus, `color:` steht jetzt genau einmal pro Sheet. Smoke hell und dunkel angenommen (Paul 31.12.).
+  Nebenbefund von Paul: die Schrift war in der nativen Label-Zelle kleiner und ist jetzt der
+  Workbench-Font — passend.
+- ❓ Verwaiste Use-Case-IDs im Test: `UC-WP-154` (`SharedHttpClientModelsTest`,
+  `AiModelParserFailureTest`), `UC-WP-173` (`ThreadSafeMemoryTest`), `UC-MCS-2`
+  (`McpServiceClosedTest`), `UC-TG-4b` (`EclipseGrepToolTest`) — der Linter findet zu keiner der vier
+  eine UC-Überschrift in den Docs. Zu klären im nächsten Zyklus, der diese Dateien anfasst: ID
+  berichtigen oder Marker löschen. Nicht dieses Slices, kein Bau jetzt.
+- ❓ `compactSession` und die 100-Zeichen-Grenze — Paul 31.12., noch ungeprüft, nur notiert: im Log
+  läuft ein Handover-Auftrag mit einem kurzen `diskEditFile`-Fragment direkt vor der Zeile
+  „🗜 Jon compacted: 210 → 1 messages" durch. Paul dazu wörtlich: „das sind mehr als 100 zeichen,
+  deswegen ist das sauber durchgelaufen und du hattest kein compact". Zu klären: erklärt
+  `AgentCompaction.HANDOVER_MIN_CHARS` diese Beobachtung, oder kam die Meldung aus einem anderen
+  Grund — vor jeder Entscheidung zu #198 Option (2).
+
+
 ## 2026-12-30 (nachmittags) — Pauls Smoke bestanden, aber PR-CI rot: kein WebKit auf dem Runner (Jon)
 
 Pauls zweiter Smoke auf `fix/chat-tabs-agent-memory-restore` ist bestanden — bis auf den
@@ -54,20 +109,20 @@ sondern eine offene SOLL-Frage und steht deshalb im Feature-Doc
   solange die geteilte Flag „gepinnt" meldet, und beim reinen Tab-Wechsel läuft gar kein Neubinden. Das
   ist R-TABS-2 („Project, selection and open editor belong to the window") — gebaut wie beschlossen.
   „Fixen" hieße hier: das SOLL ändern, nicht die Zeile.
-- 🐞 **Graue Label im Header: die Agenten im Jon-Mode und das Codegraph-Icon**, Scroll-Lock und die
-  Tool-Buttons sind unauffällig. Paul meldet „immer noch" — dieselbe Fläche war also schon einmal gemeldet
-  und mit der Theme-Robustheit in
-  [agenten-status-im-header.md](../org.sterl.llmpeon/docs/agenten-status-im-header.md) und der Theme-
-  Paar-Regel ([icons.md](../org.sterl.llmpeon/docs/icons.md)) für erledigt genommen. Ein Wiederfall heißt:
-  die Regel greift nicht überall — zu klären ist, ob eine Fläche fehlt oder ob die Regel nur als Einzelfix
-  und nicht als Regel steht. Gleiche Klasse: ein Icon oder Text, das nur eine helle Variante oder eine
-  eigene Textfarbe mitbringt. Noch nicht gemessen — vor jedem Farbvorschlag ein Messlauf, raten ist
-  verboten (Skill `peon-swt-measure-probe`).
-- 🐞 **Token-Kopf: der Text selbst steht auf grauem Grund** (Paul 30.12., korrigiert Jons Lesart — es ist
-  NICHT der 5-px-Rand um den Kopf). Die bisherige Messung (`peon-plan/token-header-background.md`) hatte
-  Kopf, Widget und Label als dieselbe Fläche ergeben und damit den Rand als einzige Abweichung; sie hat
-  also nicht das Label selbst erwischt. Neuer Messpunkt: Hintergrund des Label-Controls gegen den des
-  Kopfes, hell und dunkel.
+- 🔒 **Graue Fläche an den Kopf-Labels — Ursache gefunden, eine Änderung gebaut, Pauls Blick steht
+  aus** (Paul 30.12. abends: „das Grau ist noch da"). Nach seiner Frage, was Scroll-Lock und Tool-Button
+  vom Codegraph-Icon unterscheidet: jene sind `Button`s, dieser und der Token-Text sowie die
+  Roster-Labels sind `Label`s. Beide tragen die Kopf-CSS-Klasse, beide Themes malen eine Fläche für
+  sie — gemalt wird sie nur bei den Buttons, ein `Label` behält den Plattform-Grund, solange seine
+  Composite nicht vererbt. Der Weg über die Klasse (`WidgetCss.applyCssClass`) war für Labels ein
+  toter Weg, und der Test, der „die Klasse ist gesetzt" pinnte, blieb grün, während der Kopf grau
+  blieb. Gebaut (Commit `95f2c27d`): `SWT.INHERIT_FORCE` an den drei Kopf-Composites
+  (`HeaderBarWidget`, `TokenHeaderWidget`, `AiAgentStatusWidget`) — die Labels erben die Fläche, es
+  wird keiner gemalt (Paul: der Codegraph ist kein Button). Der Oberflächen-Klassen-Test ist
+  gelöscht, die Icon-Paar-Hälfte bleibt als `IconThemePairTest`. Kein Messlauf, kein neuer Test —
+  Optik prüft Paul direkt (30.12.), damit ist auch `peon-plan/token-header-background.md` überholt;
+  die frühere Lesart „5-px-Rand um den Kopf" und „Label-Grund gegen Kopf messen" erübrigen sich.
+  owner: Paul (Blick), Jon (Flip R-TABS-13 🚧 → ✅ nach seinem Ok).
 
 ## 2026-12-29 — Nach Pauls Smoke-Test der Chat-Tabs (Jon)
 
@@ -501,6 +556,40 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
 - ❓ **compactSession trotz agent == null exponiert (2026-09-27):** Hint sagt „cannot be compacted",
   Tool wirft erst beim Call — `toolSpecifications` lässt es weg bei agent == null. Mit Bug B
   zusammen behandelbar.
+- ❓ **#198 „Compact by agents sometimes doesn't clear the memory" (2026-12-30, Log-belegt;
+  Fix-Entscheidung steht aus):** Der `compactSession`-Aufruf wurde abgeschnitten geliefert — 11,8 KB
+  in einem einzigen String-Argument, ohne schließendes `"` und `}`. Der Parse-Fehler entsteht in
+  langchain4j **vor** dem Methodenaufruf, das Tool lief also nie und es gab nichts zu leeren; das
+  Modell sah nur „compactSession failed: <Kette>". Der Not-Fallback von langchain4j (alle `\"` → `"`)
+  macht die Meldung zusätzlich falsch („expecting comma, column 33") — ein Upgrade repariert die
+  Diagnose nicht. Begünstigend: kein Output-Cap gesetzt, `finishReason` wird ignoriert, und der Hint
+  lud zum unbegrenzten Text ein. Drei Optionen:
+  (1) Handover aus dem rohen Argument-String retten und trotzdem compacten — der Inhalt ist
+  vollständig vorhanden, nur die Hülle kaputt; (2) Argument-Fehler klassifizieren und dem Modell
+  konkret sagen „abgeschnitten, kürzer senden" statt einer Exception-Kette, und den Hint erneut
+  scharf stellen, wenn in der Folgerunde kein Compact lief; (3) eine Formgrenze für den
+  Handover-Auftrag. owner: Jon.
+  Stand 30.12. abends: Paul hat (3) selbst gesetzt — Hint und `compressor.md` sagen jetzt beide
+  „max 5000 token", die old-„no limit"-Einladung ist weg. Der gemessene Fehlschlag lag bei rund
+  11 800 Zeichen, also etwa 3000 token: die Zahl allein absichert den Fall nicht. Freigegeben ist von
+  Jon nur die Reproduktion (Stub-Test im Core: Loop endet, Handover bleibt als letzte Meldung, Memory
+  fällt nicht, plus was das Widget für einen nie ausgeführten Call zeigt); über (1) und (2) wird danach
+  entschieden.
+  Stand 30.12. später: die Reproduktion ist gebaut (Test ToolServiceTruncatedCompactCallTest,
+  Commit 972c3417) und der Fall ist bewiesen — der Parse scheitert vor dem Methodenaufruf, die
+  Tool-Methode läuft nie, die Memory bleibt vollständig, das Modell sieht „compactSession failed:
+  …". Zwei Grenzen: der Test pinnt die eigene Kette, nicht den Wortlaut der Bibliotheks-Exception,
+  und der Parsepfad ist am gepinnten Stand 1.23.0 verifiziert (pom.xml:14), nicht an der
+  Workspace-Version 1.26. Die Assertions 1 und 2 von T1
+  (pendingCompact, kein Hint) bleiben stehen: sie sind bei Budget 0 trivial wahr, halten aber einen
+  künftigen Default-Wechsel. (1) und (2) sind damit offen, nicht gebaut.
+  Pauls grüne Zeile erklärt: die Chat-Oberfläche malt Type.PROBLEM rot mit dem Label „Problem"
+  (chat.html:87-95), der abgeschnittene Handover-Text läuft aber als Type.AI. Grün war also die
+  Handover-Zeile, nicht der Fehlschlag — nach der Quelle, ein Lauf durch die echte View steht aus.
+  Nicht erklärt ist die Signatur aus dem Issue-Body (Jon: Handover sichtbar, Memory trotzdem nicht
+  zurückgesetzt): sichtbar wird der Aufruf beim Empfang, der Clear passiert erst am Rundenende,
+  dazwischen liegen Cancel-Pfade — ungeprüft, braucht einen eigenen Logbeleg. Race-Condition über
+  die Tabs ist ausgeschlossen: die History hängt pro Agent pro Tab, kein zweiter Halter.
 - ❓ **Header: Jon-Context-Größe bleibt „0k estimate" (2026-09-27):** Roster-Refresh ist
   event-getrieben (`AIChatView:336-340` via onTokenUsage) — Turn ohne Provider-Usage feuert nicht.
   SOLL-Frage: Estimate-Pfad zusätzlich in den Roster-Refresh?
@@ -729,3 +818,33 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   bewusst nur ein **Hotfix**. Pauls Idee (2026-11-09): „später erweitern wir die Tools, Skill-Writes
   gehen an den Scaffold, das Refresh kommt ins Tool" — Proper fix = eigenes Tool-Extension-Inkrement
   (Refresh ins Tool / Skill-Writes an den Scaffold). Kein Core-Bug-Fix jetzt.
+
+## 2026-12-30 — Shared-Löschfähigkeit gebaut (R-SH-2), zwei Nachbefunde (Jon)
+
+- ⏳ Die Rest-Klausel und die Read-only-Erholung sind auf POSIX bewiesen, nicht auf Windows: ein
+  `dos`-View existiert in den Läufen nicht, die Gegenprobe musste den Windows-Effekt über eine
+  POSIX-Chmod-Sonde simulieren. Annahme: ein Windows-Tester prüft beim nächsten Kontakt mit der
+  Fähigkeit den Read-only-Fall. Wäre die Annahme falsch, bleibt die Klausel Regel ohne Nachweis.
+  owner: Jon.
+- ❓ Vorbefund, bewusst nicht gebaut: die Vorprüfung von `diskDeleteFile` (`Files.exists`) folgt
+  Symlinks, die Fähigkeit tut es nicht. Ein kaputter Symlink als Wurzel wird deshalb als
+  „File not found" abgelehnt, obwohl die Fähigkeit ihn als Link löschen würde. Entscheidung: Vorprüfung
+  auf `NOFOLLOW_LINKS` ziehen (konsistent) oder absichtlich ablehnen (kein Löschen von Links).
+  owner: Jon.
+## 2027-01-01 — Löschfähigkeit und Zeitgrenzen (Jon)
+
+- ❓ `RollingSearchContextTest` lässt Nicht-Daemon-Worker zurück: ein Worker, dessen Start-Latch nie
+  freigegeben wird, überlebt den Test und kann den JVM-Exit blockieren — derselbe Mechanismus, weswegen
+  JUnit-eigene Timeout-Threads (keine Daemon-Threads) ein Problem sind. Remedy läge in der Fixture
+  (Daemon-Threads), nicht in einer Zeitgrenze. Angefasst wird das, wenn die Datei wieder drankommt.
+- ⏳ `ApiRetryTest`, Grenze beim Fall „Cancel vor dem Warten": behalten, obwohl der Test nie schlafend
+  wartet. Grund: geschützt wird die Reihenfolge „Cancel-Prüfung vor dem ersten Sleep" — kippt sie, wartet
+  der Test für immer. Wäre nach der engeren Lesart („nur was wirklich blockiert") zu entfernen; Annahme
+  steht zur Bestätigung durch Paul.
+- 🔒 In-Memory-Dateisystem als Standard für `@TempDir` ist geprüft und verworfen: 26 s Suite mit echter
+  Platte gegen 26 s mit Jimfs-Standard, 0 Gewinn, dafür 117 rote Tests in 14 Klassen. Nachzulesen in
+  [ADR-0089](adr/0089-kein-in-memory-standard-fuer-tempdir.md); Inventar der sechs Stellen, an denen der
+  Pfad als Text übergeben und intern geparst wird (`FileUtils.resolve:109`, `DiskFileWriteTool.setWorkingDir:38-41`,
+  `DocsLinterTool.resolveRoot:274`, `DefaultCodegraphProbe:21/54`, `ShellTool:127`, `WebGetTool:52`) —
+  Stand 01.01., Zeilennummer darf driften. Wiederaufnehmen nur mit gemessenem Gewinn.
+

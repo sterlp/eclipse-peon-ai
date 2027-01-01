@@ -3,25 +3,21 @@ package org.sterl.llmpeon.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 
 import org.junit.After;
 import org.junit.Test;
+import org.sterl.llmpeon.shared.FileUtils;
 
 public class PeonTestFixtureResolveTest {
 
     private Path tempDir;
 
     @After
-    public void deleteTempDir() throws IOException {
-        if (tempDir == null) return;
-        try (var paths = Files.walk(tempDir)) {
-            paths.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
-        }
+    public void deleteTempDir() {
+        FileUtils.deleteRecursively(tempDir); // result ignored: the cleanup is not the subject of this test
     }
 
     @Test

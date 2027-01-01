@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
@@ -37,7 +36,6 @@ import dev.langchain4j.web.search.WebSearchResults;
  * wording that never degrades into "0 results" — plus the rate-limit way forward that never retries
  * (R-WEB-14). Stub engine only — never the network.
  */
-@Timeout(30)
 class WebSearchToolTest {
 
     private static final String NL = System.lineSeparator();

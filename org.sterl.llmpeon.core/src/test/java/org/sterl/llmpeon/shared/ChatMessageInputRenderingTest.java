@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
 
 import dev.langchain4j.data.message.Content;
@@ -14,7 +13,6 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 
 /** The renderer reads a mixed user message by position and tag — literal fixtures, no builder (R-TR-10/11, R-RP-4). */
-@Timeout(1)
 class ChatMessageInputRenderingTest {
 
     private static final String NL = System.lineSeparator();

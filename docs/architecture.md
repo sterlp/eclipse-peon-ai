@@ -2,6 +2,10 @@
 
 **Status:** 🚧 in design · **Datum:** 2026-08-15
 
+Technical home: alle Module — Core-Basis-Package `org.sterl.llmpeon`, Plugin-Basis-Package
+`org.sterl.llmpeon.parts`; dieses Doc hält Ebene, Verantwortungsgrenzen und Paketlayout, nicht eine
+einzelne Klasse.
+
 ## Purpose
 
 Common component architecture for all LlmPeon modules. Ensures consistent layering,
@@ -123,6 +127,25 @@ AND its internals are extracted to *Components when they grow
 
 **Weitere Cleanups — Vorschlag von Dev (nicht umgesetzt):** AIChatView → SendLoopComponent (M),
 ToolService-Teilung im Core (M–L), updateConfig-Refresh parallelisieren (S–M).
+
+## Testbarkeit — Nähte für echte Abhängigkeiten — ❌ specified (2027-01-01)
+
+- Ein Helfer mit Seiteneffekten (Datei, Uhr, Netzwerk, Kindprozess) ist keine statische Methode: statisch
+  heißt, der Test kann nichts einsetzen außer dem echten System. Neues bekommt ein Objekt oder
+  mindestens einen Wurzel-`Path` hereingereicht, alles andere wird daraus abgeleitet. Statisch bleibt,
+  was rein rechnet (Formatieren, Parsen, Vergleichen).
+- Die Zeichenkette überquert die Naht nicht: `Path.of(text)` erzeugt immer einen echten Pfad, und
+  `base.resolve(p)` gegen einen eingesetzten Wurzel-Pfad wirft `ProviderMismatchException`. Ein Test mit
+  Ersatz-Dateisystem braucht den Typ `Path` bis in das Werkzeug hinein — eine Pfad-Zeichenkette als
+  Signatur ist die Naht, die sich nicht schließen lässt.
+- Bestehende statische Helfer werden nicht per Großputz umgebaut (unten: only clean what we touch),
+  sondern an dem Tag, an dem ein Test sie substituieren muss. Wie groß diese Naht bei uns ist, ist
+  Inventar und nicht Regel: sechs Stellen übergeben den Pfad als Text und parsen ihn intern neu — genau
+  die Werkzeug-Verträge, weil das Modell Pfade als Text liefert. Ein Ersatz-Dateisystem deckt die
+  Werkzeug-Familie damit nie ab; gemessen und verworfen in [ADR-0089](adr/0089-kein-in-memory-standard-fuer-tempdir.md).
+- Für die Testseite selbst (Zeitgrenzen, Ersatz-Dateisystem, Ersatz-Datenbank) gilt skill
+  `test-seams-and-timeouts` — hier steht nur, was der Code erfüllen muss, damit jene Regeln überhaupt
+  anwendbar sind.
 
 ## Constraints
 

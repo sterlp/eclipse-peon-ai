@@ -1,6 +1,7 @@
 ---
 name: peon-build-test
 description: llmpeon repo build & test procedure — core→plugin jar trap (reactor vs ~/.m2 store model, when install is required), plugin/OSGi test runs (persistent agents only via getAgents(), not get(name)), headless Tycho, stale artifacts (bin/, m2e, Lombok), dependency whitelist ritual, Surefire number summing, accepted warning list in known-benign-warnings.md.
+score: 3
 ---
 
 # Build & test — llmpeon repo (migrated from AGENTS-DEV.md, 2026-10-20)
@@ -142,6 +143,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
 
 - **A single-class PDE run of an ALREADY-approved class is fast (~6 s), nothing more — and never a
   counting run (see above)**; the manual workspace approval applies only to a NEW test class.
+- **Every PDE test launch rewrites `test_project/.classpath` (measured 2026-12-30):** the plain JRE
+  container comes back as `MacOSXType/JRE [21]` — fixture state, never a change. Run
+  `git checkout -- test_project/.classpath` before every `git add` and never commit it. The jar-only
+  Tycho run (`-pl releng/llmpeon-target,org.sterl.llmpeon`) leaves the file alone; the launch does not.
 - Before EVERY test run: `eclipseBuildProject` on all changed projects — stale bundle classes in `bin/`
   cause `ClassNotFoundException` / unresolved-compilation failures, and stale Surefire reports under
   `target/` mislead result reading.
@@ -151,6 +156,14 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   between edit and run AND between two mutation runs (see "`eclipseRunJavaTests` never builds"). Quote
   the report's failure message, not the red count: a mutation that leaves the suite green found a
   non-test — and check that a second production path isn't doing the work you meant to prove.
+- **A mutation is an edit-tool change, never `sed` (hit 2026-12-30):** a `sed -i` inside a project never
+  reaches the workspace, so the following run executes the PRE-mutation class and reads green for a line
+  you already changed. Mutate with `diskEditFile`/`eclipseEditFile`; before a measurement run refresh +
+  build (see "Stale artifacts"); prove a revert by comparing `shasum` against a copy taken before the
+  mutation — "the diff looks right" is not the revert proof.
+- Error check stays with `eclipseBuildProject` (its output is capped at 100 markers).
+  `eclipseReadProjectProblems` does not filter by `severity` — measured 2026-12-30: it returned the full
+  warning list (~190k chars). Never use it to save context.
 - **A plan-named test helper must be FOUND before it is restored (hit 2026-12-29):** a plan cited
   `PlatformLogWatch.withThreshold(LogLevel…)` — neither the class nor that method existed anywhere (the
   class had been deleted in `836e9098`). `eclipseFindJavaType` (or grep over `*/src`) first, then build
@@ -181,8 +194,11 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   .findFirst().orElseThrow()`. Evidence: `PeonAiServiceTest.scaffoldWriteValidator_acceptsHomeUserAgentsRoot`
   (`d9c703cd`) — the first attempt via `get(name)` was a non-finding, the `getAgents()` filter is what proves
   the wiring.
-- **Maven Surefire is the ground truth for test numbers**, not `eclipseRunJavaTests` — the Eclipse
-  runner counts higher (parameterized artefacts) and has repeatedly produced wrong report numbers.
+- **Ground truth per harness (corrects the 2026-10-20 "Maven Surefire is the ground truth" claim,
+  measured 2026-12-30):** an Eclipse run is proven only by the full-suite JUnit history XML read by
+  mtime — its console counts `started`, and a Surefire report describes the Maven reactor, which after
+  a core change is a different build state than the PDE fragment the Eclipse run executes, so neither
+  number substitutes for the other; always quote the harness and the file it was measured in.
 
 ## Merge verification
 
@@ -222,6 +238,10 @@ description: llmpeon repo build & test procedure — core→plugin jar trap (rea
   executes the OLD bytecode. Symptom that gives it away: two different mutations of the same line
   fail with the identical message. `eclipseBuildProject` between edit and run — every time, also
   between two mutation runs.
+- **Any disk write needs refresh + build before the next run (rule, 2026-12-30):** after EVERY `disk*`
+  edit of a workspace file — mutation, revert, temporary probe — `eclipseRefreshProject` then
+  `eclipseBuildProject` on that project. Without it the run answers for the state BEFORE the edit: a red
+  mutation reads green, a reverted mutation reads red, and either way the measurement is a lie.
 - **`zip file is empty` on the first reactor run (hit 2026-12-28):** `tycho-surefire … Exception
   creating test eclipse runtime: zip file is empty` can abort a full `mvn clean verify`; the
   byte-identical second run was green. Rerun once before diagnosing code or target files.

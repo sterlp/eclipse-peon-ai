@@ -1,10 +1,7 @@
 package org.sterl.llmpeon.parts.tab;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -25,6 +22,9 @@ import org.eclipse.swt.widgets.MenuItem;
 import org.sterl.llmpeon.context.UserContext;
 import org.sterl.llmpeon.parts.PeonConstants;
 import org.sterl.llmpeon.parts.ai.ChatWindowServices;
+import org.sterl.llmpeon.parts.shared.EclipseUiUtil;
+import org.sterl.llmpeon.parts.widget.WidgetCss;
+import org.sterl.llmpeon.shared.FileUtils;
 
 import jakarta.annotation.Nullable;
 
@@ -153,6 +153,10 @@ public class ChatTabbedPane {
     /** Creates one tab: panel (its own PeonAiService), registry registration, CTabItem. */
     private ChatTab createTab(int number, @Nullable Path stateDir, @Nullable String label) {
         var composite = new Composite(folder, SWT.NONE);
+        // The container needs the header's CSS class of its own: the E4 engine matches a class on
+        // the widget itself and never inherits it from an ancestor, so without this line the tab
+        // paints the SWT default (#ececec light, #48484c dark) as a frame around head and chat.
+        WidgetCss.applyCssClass(composite, EclipseUiUtil.CSS_CLASS_HEADER_BAR_WIDGET);
         var panel = new ChatSessionPanel(composite, windowServices.context(), stateDir, windowServices);
         chatTabs.register(panel.getService()); // before select() — activation resolves the service through the registry
         var tab = new ChatTab(number, composite, panel, stateDir);
@@ -203,7 +207,17 @@ public class ChatTabbedPane {
         chatTabs.unregister(tab.panel.getService());
         tab.panel.dispose(); // cancels the turn monitor, releases MCP/voice/pref listener
         tab.composite.dispose(); // CTabItem.dispose() does NOT dispose its control — free the widget tree explicitly
-        deleteRecursively(tab.stateDir); // null (legacy lane) = no-op — the state root is never deleted
+        // the lane dir is tab-private and never restored; null (legacy lane 1) is a no-op. One warning for
+        // the whole run, never one per entry, and the capability itself never throws - so nothing here can
+        // keep the item disposal below from running, which is what holds folder and registry together
+        // (R-SH-2, org.sterl.llmpeon.core/docs/shared-capabilities.md).
+        var cleanup = FileUtils.deleteRecursively(tab.stateDir);
+        if (!cleanup.enumerated()) {
+            LOG.warn("chat lane cleanup could not enumerate " + tab.stateDir + " — " + cleanup.reasonLabel());
+        } else if (!cleanup.fullyDeleted()) {
+            LOG.warn("chat lane cleanup blocked in " + tab.stateDir + " — deleted " + cleanup.deleted()
+                    + " of " + cleanup.found() + " entries, first undeletable " + cleanup.blocked());
+        }
         tab.item.setControl(null);
         tab.item.dispose();
         // the folder auto-selects a neighbour — keep the registry on what stays visible
@@ -367,21 +381,5 @@ public class ChatTabbedPane {
     /** Lane 1 keeps its label in the state root — its dir is the legacy root, not state/lanes/1. */
     private static Path labelDir(ChatTab tab) {
         return tab.stateDir != null ? tab.stateDir : legacyStateDir();
-    }
-
-    /** Closing a tab discards its conversation — the lane dir is tab-private and never restored. */
-    private static void deleteRecursively(Path dir) {
-        if (dir == null || !Files.exists(dir)) return;
-        try (var walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException e) {
-                    LOG.warn("Failed to delete " + path, e);
-                }
-            });
-        } catch (IOException e) {
-            LOG.warn("Failed to delete the chat lane dir " + dir, e);
-        }
     }
 }

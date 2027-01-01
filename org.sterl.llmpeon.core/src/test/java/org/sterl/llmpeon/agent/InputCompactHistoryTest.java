@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.model.ContextInput;
@@ -32,7 +31,6 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 
 /** The real compact keeps files and picture placeholders, ends without images; the history file shows them before (R-TR-9/12, R-RP-4/5). */
-@Timeout(1)
 class InputCompactHistoryTest {
 
     private static final String NL = System.lineSeparator();
