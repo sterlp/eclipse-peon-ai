@@ -62,10 +62,11 @@ public class EclipseGrepTool extends AbstractEclipseTool {
                 refreshTargets.add(currentProject);
             }
         } else {
-            var resource = EclipseUtil.resolveInEclipse(path, Optional.ofNullable(currentProject));
+            var scope = Optional.ofNullable(currentProject);
+            var resource = EclipseUtil.resolveInEclipse(path, scope);
             if (resource.isEmpty()) {
                 throw new IllegalArgumentException("Path not found: " + path
-                        + EclipseUtil.unresolvedHint(path, Optional.ofNullable(currentProject))
+                        + EclipseUtil.unresolvedHint(path, scope)
                         + " Check your query or leave the path empty.");
             }
             if (resource.get() instanceof IContainer c) {

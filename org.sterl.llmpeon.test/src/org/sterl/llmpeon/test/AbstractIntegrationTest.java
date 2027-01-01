@@ -41,6 +41,10 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 public abstract class AbstractIntegrationTest extends AbstractUnitTest {
 
     protected static IProject project;
+
+    /** The refusal {@code eclipseDeleteResource} answers for an entry that is not there. */
+    private static final String MISSING_ENTRY = "Cannot delete unknown resource in eclipse";
+
     private final EclipseWorkspaceWriteFileTool writeTool = new EclipseWorkspaceWriteFileTool();
     private final Set<String> toDelete = new HashSet<>();
 
@@ -69,12 +73,15 @@ public abstract class AbstractIntegrationTest extends AbstractUnitTest {
     /**
      * Cleanup runs through the real tool, and since R-WN-6 that tool refuses an entry that is not there —
      * a test that deleted its own file already reached the state cleanup wanted, so this is not a failure.
-     * A refusal of an existing entry still surfaces: it comes from another call, never from here.
+     * Only that refusal is ignored: any other refusal (a write-path rejection, a failed resolve) is a real
+     * defect of the run and surfaces instead of being logged as cleanup noise.
      */
     private void deleteIgnoringGone(String file) {
         try {
             writeTool.eclipseDeleteResource(file);
         } catch (IllegalArgumentException alreadyGone) {
+            if (alreadyGone.getMessage() == null || !alreadyGone.getMessage().contains(MISSING_ENTRY))
+                throw alreadyGone;
             System.out.println("cleanup: " + file + " was not there — " + alreadyGone.getMessage());
         }
     }

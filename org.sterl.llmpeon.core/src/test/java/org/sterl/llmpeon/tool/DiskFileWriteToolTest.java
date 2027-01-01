@@ -202,7 +202,8 @@ class DiskFileWriteToolTest {
         // THEN no refusal: a link is an entry of the tree it stands in, not a missing file (R-SH-3)
         assertThat(answer).doesNotContain("not found");
         assertThat(Files.exists(link, LinkOption.NOFOLLOW_LINKS)).isFalse();
-        assertThat(Files.exists(missingTarget)).isFalse();
+        // AND the answer names the entry it removed: the request was relative, so E5 discloses the path
+        assertThat(answer).isEqualTo(link.toString());
     }
 
     // UC-SH-2

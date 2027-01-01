@@ -624,6 +624,33 @@ public class EclipseWorkspaceWriteFileToolTest extends AbstractIntegrationTest {
     }
 
     /**
+     * Contract pin without a UC marker: UC-WN-6 is proven red at {@code eclipseWriteFile}; this one pins that
+     * a sibling of the family answers the same way instead of the bare success word, which nothing could have
+     * shown red after the change (skill test-honesty).
+     */
+    @Test
+    public void replaceLinesRelativePathDisclosesResolvedPath() {
+        assumeTrue("Eclipse workspace not available", isWorkspaceAvailable());
+        // GIVEN a file only reachable by its bare name through the "src/" step of the order (R-WN-6)
+        var name = "UcWn6ReplaceProbe.txt";
+        var underSrc = "/test_project/src/" + name;
+        tool.setCurrentProject(project);
+        eclipseWriteFile(underSrc, "stand 1");
+
+        try {
+            // WHEN replace-lines is asked the way its executor does - by that bare name
+            var answer = modelAnswer(tool, "eclipseReplaceLines",
+                    "{\"filePath\": \"" + name + "\", \"line\": 1, \"newContent\": \"stand 2\"}");
+
+            // THEN the answer names the path the resolution landed on, like the write tool's
+            assertTrue("expected the resolved path in:\n" + answer, answer.contains("resolved via " + underSrc));
+            assertEquals("   1: stand 2\n", readTool.eclipseReadFile(underSrc, 0, 0));
+        } finally {
+            eclipseDeleteResource(underSrc);
+        }
+    }
+
+    /**
      * Contract pin without a UC marker: a void tool answered this request with the same short word, so
      * nothing here could have been red before the change — it pins only that an exact request is never
      * padded with a path (skill test-honesty). The red counterpart of UC-WN-6 is the delete tool.
