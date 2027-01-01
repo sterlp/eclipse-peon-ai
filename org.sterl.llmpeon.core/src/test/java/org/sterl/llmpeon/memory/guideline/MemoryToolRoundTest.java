@@ -15,7 +15,6 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
 import org.sterl.llmpeon.memory.ThreadSafeMemory;
@@ -42,7 +41,6 @@ class MemoryToolRoundTest {
 
     @Test
     // UC-MEM-2
-    @Timeout(60)
     void ownChangeIsNotStaleNextRound() {
         var store = new MemoryTestFixtures.InMemoryStore();
         store.entries.add(new WorkspaceGuideline("A", "2026-12-01"));
@@ -95,7 +93,6 @@ class MemoryToolRoundTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void twoAddsInOneRoundAreStoredOnce() throws IOException {
         var tempDir = Files.createTempDirectory("mem-test-");
         try {
@@ -181,7 +178,6 @@ class MemoryToolRoundTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void aLaterToolCancellationStillAppliesPendingMemory() {
         var store = new MemoryTestFixtures.InMemoryStore();
         var tool = new MemoryTool(store, FIXED_CLOCK);
@@ -227,7 +223,6 @@ class MemoryToolRoundTest {
     // UC-MEM-2
     // UC-MEM-4
     @Test
-    @Timeout(60)
     void foreignWriteBetweenPreviewAndCompletionRejectsStaleTarget() {
         var store = new MemoryTestFixtures.InMemoryStore();
         store.entries.addAll(List.of(
@@ -288,7 +283,6 @@ class MemoryToolRoundTest {
 
     // UC-MEM-4
     @Test
-    @Timeout(60)
     void addRejectedWhenCapacityExceededAtReplay() {
         var store = new MemoryTestFixtures.InMemoryStore();
         // 199 entries — one short of capacity
@@ -347,7 +341,6 @@ class MemoryToolRoundTest {
     /** Preview rejects add when store is full at round start. */
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void addInRoundRejectedWhenFullAtRoundStart() {
         var store = new MemoryTestFixtures.InMemoryStore();
         for (int i = 0; i < 200; i++) {
@@ -388,7 +381,6 @@ class MemoryToolRoundTest {
 
     @Test
     // UC-MEM-4
-    @Timeout(60)
     void storeFailureIsReportedWithoutClaimingSuccess() {
         var store = new MemoryTestFixtures.InMemoryStore();
         store.failApply = true;

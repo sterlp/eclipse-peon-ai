@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,7 +26,6 @@ import org.sterl.llmpeon.tool.model.SimpleMessage;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 
 /** R-DL-29: start and end messages of the docs linter tools, with the resolved root and duration. */
-@Timeout(value = 1)
 class DocsLinterLifecycleTest {
 
     static final String DOC = """

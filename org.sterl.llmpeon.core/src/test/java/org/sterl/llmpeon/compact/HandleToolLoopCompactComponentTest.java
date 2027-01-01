@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiAgent;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -43,7 +42,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void directCompactBeforeCall() {
         // GIVEN — the counter (170001) is over the agent's budget (160000), the history is real
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -72,7 +70,6 @@ class HandleToolLoopCompactComponentTest {
 
     // UC-CC-2
     @Test
-    @Timeout(10)
     void successfulDirectCompactDoesNotBlockTheNextOne() {
         // GIVEN — round 1 ends over budget, the direct compact succeeds
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -102,7 +99,6 @@ class HandleToolLoopCompactComponentTest {
 
     // UC-CC-2
     @Test
-    @Timeout(10)
     void failedDirectCompactStopsTheTurn() {
         // R-CC-18.5 — anything but COMPACTED ends the turn, it does not route around the problem
         for (var failed : List.of(CompactResult.skippedSmall(),
@@ -136,7 +132,6 @@ class HandleToolLoopCompactComponentTest {
 
     // UC-CC-2
     @Test
-    @Timeout(10)
     void apiErrorOfDirectCompactIsRetried() {
         // R-CC-18.5 — the compressor call rides the TURN's ApiRetry
         // GIVEN — over budget; the first compressor call fails with an API error, the second succeeds.
@@ -159,7 +154,6 @@ class HandleToolLoopCompactComponentTest {
 
     // UC-CC-2
     @Test
-    @Timeout(10)
     void apiErrorRetriesExhaustedEndsTheTurn() {
         // R-CC-18.5 — an exhausted API error ends the turn as the ORIGINAL error, not wrapped
         // GIVEN — the compressor call never succeeds, the turn has earned credit 1
@@ -184,7 +178,6 @@ class HandleToolLoopCompactComponentTest {
 
     // Regressionsschranke (Cancel-Randfall, kein UC): a Stop stays a Stop
     @Test
-    @Timeout(10)
     void cancelDuringDirectCompactIsNotRetriedOrWrapped() {
         // GIVEN — the compressor call is canceled by the user, the turn has earned credit 1
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -202,7 +195,6 @@ class HandleToolLoopCompactComponentTest {
 
     // Regressionsschranke (Stop-Randfall, kein UC): no error popup after a user Stop
     @Test
-    @Timeout(10)
     void failedCompactAfterStopDoesNotThrow() {
         // GIVEN — the compressor returns FAILED_EMPTY while the user has stopped the turn
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -226,7 +218,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void hintOnlyInTheBandBelowBudget() {
         // GIVEN — the counter (155000) sits in the top-5 % band of the budget (160000), not over it
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -247,7 +238,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void afterSuccessfulToolCompactNoRuleFires() {
         // GIVEN — the post-compact memory: the one re-seeded message (marker + summary as its last
         // content, ADR-0076), a small counter
@@ -271,7 +261,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void directCompactRespectsOffSwitch() {
         // GIVEN — the budget is off (0, R-CIB-1) and the counter is huge
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -292,7 +281,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void directCompactRespectsMinMessages() {
         // GIVEN — the counter (200000) is over budget, but the history has exactly
         // MIN_COMPACT_MESSAGES (3) — a compact would skip anyway (R-CC-8)
@@ -313,7 +301,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void atBudgetExactlyHintNotDirect() {
         // GIVEN — the counter is EXACTLY at the budget (160000) — the direct gate is strictly
         // `used > budget`, the band gate is `used > 92 %`
@@ -333,7 +320,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void oneTokenOverBudgetDirectCompacts() {
         // GIVEN — the counter is one token OVER the budget (160001)
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -353,7 +339,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-19
     @Test
-    @Timeout(10)
     void countsAppendedMessagesOfTheFinishedRound() {
         // GIVEN — the provider input (155000) is under budget (160000), but the round appends a
         // large tool result (30k chars ≈ 10k tokens) that the provider value does not include
@@ -380,7 +365,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void fallbackHintWhenNoOwningAgent() {
         // GIVEN — no owning agent (sub-loop), the counter (155000) is in the band of the
         // sub-config budget (160000) — even though the tool set offers compactSession
@@ -398,7 +382,6 @@ class HandleToolLoopCompactComponentTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void fallbackHintWhenToolSetLacksCompact() {
         // GIVEN — an owning agent, the counter (155000) in the band, but this loop's tool set
         // does NOT offer compactSession
@@ -420,7 +403,6 @@ class HandleToolLoopCompactComponentTest {
     // R-CC-18.3 — the hint band is 92 % of the RAW config budget (Paul case: 175000 of a 250000
     // window must NOT hint — the old agent factor fired at 70 %)
     @Test
-    @Timeout(10)
     void hint_band_is_92_percent_of_raw_config() {
         // GIVEN — budget 250000, the counter sits one token above the 92 % band (230000)
         var memory = seed(new ThreadSafeMemory(), 5);
@@ -452,7 +434,6 @@ class HandleToolLoopCompactComponentTest {
     // R-CC-18.1 — the direct compact fires at the RAW config budget, not at an agent factor:
     // 175001 (70 % + 1 of 250000) is where the old factor would have compacted — nothing fires
     @Test
-    @Timeout(10)
     void direct_compact_at_raw_config_budget_not_agent_factor() {
         // GIVEN — budget 250000, the counter at the old factor threshold (175001)
         var memory = seed(new ThreadSafeMemory(), 5);

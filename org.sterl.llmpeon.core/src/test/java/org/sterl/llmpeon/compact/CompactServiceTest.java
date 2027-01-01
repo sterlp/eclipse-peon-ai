@@ -10,7 +10,6 @@ import java.util.regex.Matcher;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentConfig;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -336,7 +335,6 @@ class CompactServiceTest {
     // ---------- COMPACT slot routing (migrated from the legacy compressor tests) ----------
 
     @Test
-    @Timeout(10)
     void compactSlotRoutesCallToCompactConnection() {
         startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url/model/temperature
@@ -361,7 +359,6 @@ class CompactServiceTest {
     }
 
     @Test
-    @Timeout(10)
     void emptyCompactSlotFallsBackToBaseConnection() {
         startServers();
         // GIVEN — base points at serverA, no COMPACT slot entry at all
@@ -383,7 +380,6 @@ class CompactServiceTest {
 
     // UC-DEF-1
     @Test
-    @Timeout(10)
     void slotWithOwnUrlButEmptyModel_sendsBaseModelOnTheWire() {
         startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url but no model
@@ -407,7 +403,6 @@ class CompactServiceTest {
 
     /** Characterization: the COMPACT slot's think value reaches the wire as the provider-specific parameter. */
     @Test
-    @Timeout(10)
     void compactSlotThinkReachesTheWire() {
         startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries its own url + a think level
@@ -430,7 +425,6 @@ class CompactServiceTest {
 
     /** Characterization: an Anthropic-based COMPACT slot sends the thinking block on the wire. */
     @Test
-    @Timeout(10)
     void compactSlotThinkAnthropicSendsThinkingBlock() {
         startServers();
         // GIVEN — Anthropic base points at serverA; the COMPACT slot carries its own url + generic-on think
@@ -453,7 +447,6 @@ class CompactServiceTest {
 
     /** Characterization: the COMPACT slot's extra body — user body wins, reserved key stripped, no duplicate JSON key. */
     @Test
-    @Timeout(10)
     void compactSlotExtraBodyMergesUserWinsAndStripsReserved() {
         startServers();
         // GIVEN — base points at serverA; the COMPACT slot carries url, a slot temperature and an

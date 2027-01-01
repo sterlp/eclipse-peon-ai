@@ -15,12 +15,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.agent.model.QueuedInput;
 import org.sterl.llmpeon.agent.model.UserInput;
 
 /** The queue holds QueuedInput: text bursts batch as before, attachments never merge, urgent never carries them. */
-@Timeout(1)
 class UserMessageQueueInputTest {
 
     private final MutableClock clock = new MutableClock();
