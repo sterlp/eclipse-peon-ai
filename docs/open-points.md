@@ -22,6 +22,22 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
   [workspace-nesting.md](../org.sterl.llmpeon/docs/workspace-nesting.md), nötig wäre ein Inventar der
   Abhängigen). Neu ist nur, dass eine abweichende Auflösung auch bei Schreibaktionen sichtbar werden
   muss (R-WN-6) — die Magic bleibt tragbar, solange sie das tut.
+- ❓ Reichweite von E5 — der Satz „ein schreibendes disk*-Werkzeug nennt den aufgelösten Pfad genau
+  dann, wenn die Auflösung abweicht, sonst das kurze Erfolgswort" (E5 in
+  [disk-file-write-tool.md](../org.sterl.llmpeon.core/docs/disk-file-write-tool.md), sinngleich in
+  [eclipse-workspace-write-file-tool.md](../org.sterl.llmpeon/docs/eclipse-workspace-write-file-tool.md))
+  ist wörtlich auch auf `diskEditFile`, `diskCopyFile`, `diskRenameResource` und ihre
+  Eclipse-Pendants zu lesen — deren Meldung nennt eine Änderung (Zähler, `src -> dst`) und wäre dann
+  verdrängt. Gebaut ist E5 für die drei Werkzeuge, deren Antwort sonst nichts sagt; die
+  Änderungsmeldungen bleiben. Vorschlag von Jon: Satz auf „deren Meldung sonst nichts sagt" schärfen —
+  Paul entscheidet, weil es die Reichweite einer Regel ändert.
+- ⏳ Zwei Review-Befunde hat Jon bewusst nicht nachgearbeitet: die Reihenfolge „Untergrenze vor dem
+  Existenztest" bleibt ungetestet, weil eine Verschiebung hinter den Test dasselbe Verhalten ergibt
+  (der Test „nichts ist gelöscht" deckt den einzigen schädlichen Fall), und kein Familienmitglied der
+  Schreib-Werkzeuge bekommt einen eigenen R-WN-6-Test, weil einer als Pin auf `eclipseReplaceLines`
+  dieselbe Regel belegt. Rückversicherung steht aus.
+- ⏳ `homepage/**` zeigt diese Änderung nicht: das Erfolgswort und `resolved via` sind Modell-Antworten,
+  kein Benutzertext; die Homepage beschreibt die Oberfläche. Jon entschieden, Grenze hier notiert.
 
 ## 2026-12-31 — Kopf-Grau: Ursache benannt, Scope auf ein Control begrenzt (Jon)
 

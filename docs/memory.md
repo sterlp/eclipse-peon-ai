@@ -4,34 +4,42 @@
 > main nicht an (memory-Regel vom 28.12.).
 
 
-## Stand 2027-01-01 (abends) — zweiter Slice: Lösch-Untergrenze, Link-Ehrlichkeit, Auflösungs-Hinweis
+## Stand 2027-01-01 (spät abends) — zweiter Slice gebaut: Lösch-Untergrenze, Link-Ehrlichkeit, Auflösungs-Hinweis
 
-- Pauls KI-Smoke an `diskDeleteFile`/`eclipseDeleteResource` fand einen echten Bug und drei Risiken.
-  Decide: Symlink-Fix ja, Erfolgs-Pfad nur bei Abweichung plus Erfolgswort-Konstante, Scope- und
-  Groß/Kleinschreibung angenommen, Untergrenze **Variante B** („wenn die basis drin ist erlauben wir
-  die auch nicht … wichtig ist nur das wir alles andere erlauben").
-- SOLL geschrieben und im Repo (`415c0bdc`, `0292f5b2`): `shared-capabilities.md` R-SH-3/UC-SH-2
-  (Ein Link ins Leere ist ein Eintrag) und R-SH-4/UC-SH-3 (nie, was die Basis enthält);
-  `workspace-nesting.md` R-WN-6/UC-WN-6 (vierstufige Auflösungsordnung + Abweichung im Schreib-Ergebnis)
-  und R-WN-7/UC-WN-7 (projekt-relative Absage nennt ihr Scope-Projekt; die R-WN-5-Begründung ist
-  entfallen); `disk-file-write-tool.md` E5 **neu gefasst** (ersetzt „immer absoluter Pfad", ✅ 2026-09-06)
-  plus Absage mit Basis; `eclipse-workspace-write-file-tool.md` Ergebnis-Meldung und „eine Absage wirft".
-  Zwei 🔒-Zeilen in `resolved-points.md` (Agentur-Scope inkl. Shell-Lücke, Case-Insensitivity),
-  vier Punkte in `open-points.md` (u. a. ❓ `eclipseDeleteResource("/projekt")` bleibt unentschieden).
-- Plan `peon-plan/active-plan.md` (A = core/Disk, B = plugin/Eclipse) ist von Jon abgenommen;
-  Jons fünf Antworten aus §10: D4 ja (voller Erfolg = `Success`, Abweichung = `Deleted: <pfad>`),
-  E5 auf alle drei void-Schreibwerkzeuge der Disk-Familie, Satzbau-Vorschläge übernommen,
-  `unresolvedHint(path, Optional<IProject>)` ohne 1-Arg-Überladung, lesende Familie bleibt beim
-  alten Hinweis-Text. **Inkrement A ist freigegeben, noch nicht gebaut.**
-- Gemessen statt geraten: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit `Success`
-  (`DefaultToolExecutor.java:346-347`; `null` → `"null"`, Zeile 350) — im Bestand already bewiesen durch
-  `DynamicRootsWriteValidatorTest:114/118`. Basis der `disk*`-Familie ist der Workspace-Root
-  (`SharedToolsComponent.java:80`), nie ein Projekt. Der Existenztest in `FileUtils.resolve:108` ist
-  ein toter Guard. Review-Filter lässt die Shell durch (`AiReviewAgent.java:77`), und die
-  Shell-Bestätigung ist ungesetzt per Default (`ShellApprovalService.java:43-58`).
-- Nicht committet und nicht Jon gehören: `org.sterl.llmpeon.test/ai-e2e-test/file-delete-tool-test.md`
-  (Rest aus Pauls Smoke, gemeldet) und `org.sterl.llmpeon/Bildschirmfoto*.heic`.
-  Lint-Baseline unverändert vier Altfindings `UC_OHNE_REGEL UC-WPV-1..4`, 329/329 UC-Definitionen.
+- SOLL (Paul-Entscheidungen: Symlink ja, Erfolgspfad nur bei Abweichung plus Erfolgswort-Konstante,
+  Scope und Groß/Kleinschreibung angenommen, Untergrenze Variante B) steht in den Docs und ist
+  umgesetzt auf `feature/shared-delete-capability`: `653ed4d6` (A · core/Disk), `81f98640`
+  (B · plugin/Eclipse), Nacharbeit `649de566` und `0e22e565`. Nichts gemerged — main steht weiter auf
+  `1c35772a`; Review im Sinne von Smoke und Squash sind Pauls Schritte, alle Marker dieses Slices
+  bleiben ❌ bis zum Merge (auch R-SH-2/UC-SH-1 aus dem ersten Slice).
+- Zahlen: core 2016 / 0 / 19 (11 neue Tests), plugin 696 / 0 / 0 (8 neue). Lint im Lauf mit
+  Test-Wurzeln: 49 Findings (13 VERWAIST, 26 UNBELEGT, 6 MANUELL, 4 `UC_OHNE_REGEL`), UC-SH-2/3 und
+  UC-WN-6/7 belegt. Meine „genau vier Altfindings" im Plan waren die docs-only-Sicht — Gate-Zahlen
+  immer mit den Test-Wurzeln messen und die Baseline dort benennen.
+- Review (Da Dok, ein Lauf): CONCERNS, 0 BUG / 0 HIGH / 0 MEDIUM, sieben LOW. Nachgearbeitet:
+  `resultNote` nannte den Grund „another project" auch ohne Projektwechsel — gemessen ist das nie
+  erreichbar (`IPath.fromPortableString` kollabiert `./`, `//`, `..`, `resolvedViaNote` prüft selbst
+  auf Gleichheit), der dafür gesetzte Guard war ein toter Guard und ist wieder weg, der Pin bleibt
+  (AGENTS „a guard that never fires is worse than none"); `deleteIgnoringGone` verschluckte jede
+  Absage und fängt jetzt nur die Missing-Entry-Absage; Read und Grep lesen `currentProject` einmal
+  in ein lokales `scope`; tautologische Assertion in `deleteBrokenLinkIsDeleted` ersetzt; Pin für
+  `eclipseReplaceLines` ergänzt. Bewusst nicht nachgearbeitet: zwei Punkte stehen als ⏳ in
+  [open-points.md](open-points.md).
+- Docs nachgezogen: Liste in `shared-capabilities.md` (wirkungsloser Existenztest weg, zwei Zeilen für
+  `deviatesFromRequest` und `deleteRefusal`). Offen bei Paul: ❓ Reichweite von E5 — wörtlich gelesen
+  verdrängt der Satz die Änderungsmeldung von `diskEditFile`, `diskCopyFile`, `diskRenameResource`;
+  Jons Vorschlag und die Begründung stehen in [open-points.md](open-points.md).
+- Gemessen und gültig: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit `Success`
+  (`DefaultToolExecutor.java:346-347`, `null` → `"null"`, Zeile 350); Basis der `disk*`-Familie ist der
+  Workspace-Root (`SharedToolsComponent.java:80`), nie ein Projekt; Review-Filter lässt die Shell
+  durch (`AiReviewAgent.java:77`), Shell-Bestätigung per Default ungesetzt
+  (`ShellApprovalService.java:43-58`).
+- Ein Rotbeweis an einem `void`-Werkzeug braucht den echten Executor
+  (`AbstractIntegrationTest.modelAnswer`): der Java-Aufruf kompiliert vor der Signaturumstellung nicht
+  und zeigt sonst nichts — die beste Dev-Idee des Zyklus, gehört in skill `test-honesty`.
+- Uncommittet und nicht Jon gehören: `org.sterl.llmpeon.test/ai-e2e-test/file-delete-tool-test.md`
+  (Rest aus Pauls Smoke, gemeldet), `org.sterl.llmpeon/Bildschirmfoto*.heic`,
+  `test_project/.classpath` (schreibt jeder PDE-Lauf um — zurücksetzen, nie committen).
 
 
 
@@ -188,11 +196,13 @@
 1. Paul: Squash auf main + Tag `2.21.1`, Branch danach lokal und remote löschen (#80/#82).
    `CHANGELOG.md` 2.21.1 ist englisch und gegenlesen; die Zeile „workspace context stays shared" ist
    raus, weil sie das überholte Verhalten bewirbt.
-2. Pauls Review und Merge abwarten; danach R-SH-2 und UC-SH-1 in
-   [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) auf ✅ (nur der PO,
-   Lint-Gate vorher). C ist gemessen verworfen (`ADR-0089`), R-SH-1 bleibt ❌ — die Liste wird Fähigkeit
-   für Fähigkeit gezogen. Offen auf Paul: `timeout-minutes` am CI-Job und der ⏳-Punkt zur
-   ApiRetry-Zeitgrenze.
+2. Paul: Smoke der neuen Werkzeug-Antworten auf dem Branch (ein Link ins Leere löscht, die Basis wird
+   verweigert, eine relative Eingabe antwortet `resolved via …`) und Squash beider Slices auf main.
+   Danach setzt Jon die Marker des Zyklus auf ✅ — R-SH-2/UC-SH-1, R-SH-3/UC-SH-2, R-SH-4/UC-SH-3,
+   E5 und `diskDeleteFile`, R-WN-6/UC-WN-6, R-WN-7/UC-WN-7 — Lint-Gate vorher. Vorher entscheidet Paul
+   die ❓ Reichweite von E5 in [open-points.md](open-points.md). C ist gemessen verworfen (`ADR-0089`),
+   R-SH-1 bleibt ❌ — die Liste wird Fähigkeit für Fähigkeit gezogen. Offen auf Paul:
+   `timeout-minutes` am CI-Job und der ⏳-Punkt zur ApiRetry-Zeitgrenze.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
    neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
    `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.

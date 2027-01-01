@@ -185,8 +185,9 @@ Then wird "bar" gelöscht
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
 | Rekursiv löschen, Abbruch beim Blocker mit Grund | `shared.FileUtils.deleteRecursively` | ❌ gebaut ist die Vorläuferin (best effort, Restliste) — Verbraucher: Lösch-Werkzeug, Tab-Teardown, Test-Aufräumen |
-| Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut; der Existenztest in ihr ist wirkungslos — ein absolutes Argument gibt `resolve` unverändert zurück — und soll weg |
-| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf; R-SH-4 braucht sie für den Vergleich mit der Basis |
+| Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut; der wirkungslose Existenztest in ihr ist weg — er konnte nie anders antworten (bewiesen durch `FileUtilsTest.resolveHandlesAbsoluteAndRelative`) |
+| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils.deviatesFromRequest` | ❌ gebaut auf `feature/shared-delete-capability`, wartet auf Merge — vergleicht Pfade, nie ihren Text; relativ ist immer eine Abweichung (E5) |
+| Ein Löschen vor seiner Basis bewachen (ohne I/O) | `shared.FileUtils.deleteRefusal` | ❌ gebaut auf demselben Branch — erst Wurzel, dann Basis; Verbraucher ist allein `diskDeleteFile` (R-SH-4) |
 | Datei kopieren | `shared.FileUtils` | ✅ gebaut |
 | Ganzen Datei-Text lesen oder schreiben | `shared.FileUtils.readString` / `writeString` | ✅ gebaut, wird umgangen: mehrere Stellen entscheiden selbst über Encoding und fehlende Datei |
 | Datei-Text über die Workspace-API (Ressource, Monitor, Team-Provider) | Plugin `parts/shared/IoUtils` | ✅ gebaut — eigene Fähigkeit, nicht mit der Disk-Fähigkeit verwechseln |
