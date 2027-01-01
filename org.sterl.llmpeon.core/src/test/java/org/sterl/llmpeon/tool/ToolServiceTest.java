@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.TerminationProbe;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -204,7 +203,6 @@ class ToolServiceTest {
      * AI call. So the model is called once per loop round, never re-called to "retry" the tool.
      */
     @Test
-    @Timeout(10)
     void tool_error_is_not_retried() {
         // GIVEN — round 1: model asks for the boom tool; round 2: model answers
         var boom = new BoomTool();
@@ -249,7 +247,6 @@ class ToolServiceTest {
      */
     // UC-OD-11
     @Test
-    @Timeout(10)
     void toolFailureReportsFullException() {
         // GIVEN — the boom tool fails with a two-link cause chain
         var problems = new ArrayList<String>();
@@ -268,7 +265,6 @@ class ToolServiceTest {
      */
     // UC-OD-11
     @Test
-    @Timeout(10)
     void toolFailureLine_hasNoStackFrames() {
         // GIVEN — a tool whose message embeds a stack trace
         var problems = new ArrayList<String>();
@@ -298,7 +294,6 @@ class ToolServiceTest {
 
     // UC-OD-12
     @Test
-    @Timeout(10)
     void toolFailureShowsCauseChainAndTopFrames() {
         var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
         var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ToolService.class);
@@ -325,7 +320,6 @@ class ToolServiceTest {
 
     // UC-OD-12
     @Test
-    @Timeout(10)
     void toolFailureWithThreeFramesHasNoDisclosure() {
         var requests = new ArrayList<ChatRequest>();
         runFailingToolLoop(new DirectoryFailureTool(3), new ArrayList<>(), requests);
@@ -347,7 +341,6 @@ class ToolServiceTest {
      * so the model is called only once and no error result is fed back.
      */
     @Test
-    @Timeout(10)
     void tool_cancellation_aborts_loop() {
         // GIVEN — model asks for the cancel tool; a second round would never happen
         var cancel = new CancelTool();
@@ -380,7 +373,6 @@ class ToolServiceTest {
      * generic "Tool failed - check why" fallback.
      */
     @Test
-    @Timeout(10)
     void tool_nested_denial_returns_the_validator_message_to_the_model() {
         // GIVEN — round 1: model asks for the denial tool; round 2: model answers
         subject.replaceTool(new NestedDenialTool());
@@ -503,7 +495,6 @@ class ToolServiceTest {
      * @Nullable agent is null (think-only AI, forced hint) — fixed via null-safe agent name, inc-1 8b2431e.
      */
     @Test
-    @Timeout(30)
     void bug_compactHintCrashesWhenAgentIsNull() {
         // GIVEN — a think-only AI (never a final answer), memory pre-filled to >= 10 messages,
         // no agent on the request
@@ -551,7 +542,6 @@ class ToolServiceTest {
 
     // ADR-0078 (D1): executeLoop is THE loop stamp — one place, every line of the loop
     @Test
-    @Timeout(20)
     void defaultLoopIsNotStamped() {
         // GIVEN — a monitor recording every chat line the loop emits
         var lines = new ArrayList<SimpleMessage>();

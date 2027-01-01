@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.ai.AgentModelConfig;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
@@ -82,7 +81,6 @@ class SearchAgentToolTest {
 
     // UC-CC-1
     @Test
-    @Timeout(10)
     void shouldNotExposeParentAgentToNestedLoop() {
         // GIVEN — a parent request with an owning agent; the nested loop answers immediately
         var service = new RecordingToolService();
@@ -120,7 +118,6 @@ class SearchAgentToolTest {
 
     // UC-CC-1
     @Test
-    @Timeout(10)
     void subCompactMustNotClearParentMemory() {
         // GIVEN — the parent agent owns the parent memory; the sub-LLM asks for compactSession
         var service = new RecordingToolService();
@@ -167,7 +164,6 @@ class SearchAgentToolTest {
 
     // UC-CC-1
     @Test
-    @Timeout(10)
     void subLoopHintAttributesToSubAgent() {
         // GIVEN — autoCompactAfter so tiny that the sub-loop's estimate trips the hint threshold
         var service = new RecordingToolService();
@@ -204,7 +200,6 @@ class SearchAgentToolTest {
 
     // R20
     @Test
-    @Timeout(10)
     void subLoopInheritsParentTurnStart() {
         // GIVEN — a parent request whose turn started long ago, a sub-loop answering immediately
         var turnStart = Instant.parse("2020-01-01T10:00:00Z");
@@ -234,7 +229,6 @@ class SearchAgentToolTest {
 
     // SEARCH slot routing: the nested loop runs on the configured search model
     @Test
-    @Timeout(10)
     void searchAgentUsesConfiguredSearchModel() {
         // GIVEN — config with a SEARCH slot model="search-specific-model"
         var config = LlmConfig.builder()

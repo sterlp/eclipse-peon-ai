@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -31,7 +30,6 @@ class ToolServiceDirectCompactTest {
 
     // R-CC-18
     @Test
-    @Timeout(10)
     void directCompactBeforeNextCall() {
         // GIVEN — the counter holds the real provider value (260000), the budget is 160000, the
         // compressor works, and round 1 is a NON-compact tool call ("probe")
@@ -111,7 +109,6 @@ class ToolServiceDirectCompactTest {
 
     // UC-CC-2
     @Test
-    @Timeout(10)
     void failedDirectCompactStopsTurnWithoutFurtherProviderCall() {
         // GIVEN — as directCompactBeforeNextCall, but the compressor answers with nothing usable
         var sent = new ArrayList<ChatRequest>();

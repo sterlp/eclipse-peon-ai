@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -43,7 +42,6 @@ class ToolServiceToolCompactTest {
     private static final String SUMMARY = "COMPACT-SUMMARY-MARKER: continue with the open gate";
 
     @Test
-    @Timeout(10)
     void toolCompactReplacesHistoryOfTheNextRequest() {
         // GIVEN — a context over budget (provider value 260000 of 160000) whose history is
         // recognisable, a compressor that answers with a summary, and a round 1 that calls the

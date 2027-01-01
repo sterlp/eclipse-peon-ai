@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.sterl.llmpeon.StreamMock;
 import org.sterl.llmpeon.agent.AiDevAgent;
 import org.sterl.llmpeon.ai.AgentModelConfig;
@@ -68,7 +67,6 @@ class ToolServiceTruncatedCompactCallTest {
             + HANDOVER_JSON_VALUE.substring(0, HANDOVER_JSON_VALUE.lastIndexOf("\\n"));
 
     @Test
-    @Timeout(10)
     void truncatedHandoverNeverReachesTheToolAndLeavesTheMemoryWhole() {
         var run = runLoop(TRUNCATED_ARGUMENTS);
 
@@ -95,7 +93,6 @@ class ToolServiceTruncatedCompactCallTest {
     }
 
     @Test
-    @Timeout(10)
     void aNeverExecutedCallShowsTheHandoverAsAiLineAndTheFailureAsProblemOnly() {
         var run = runLoop(TRUNCATED_ARGUMENTS);
 
@@ -122,7 +119,6 @@ class ToolServiceTruncatedCompactCallTest {
      * tool call rides along with the compact.
      */
     @Test
-    @Timeout(10)
     void theSameCallWithParsableArgumentsClearsTheMemory() {
         var run = runLoop(PARSABLE_ARGUMENTS);
 

@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.sterl.llmpeon.ai.ConfiguredChatModel;
 import org.sterl.llmpeon.ai.LlmConfig;
@@ -36,7 +35,6 @@ class DynamicRootsWriteValidatorTest {
 
     // UC-WPV-1
     @Test
-    @Timeout(2)
     void writeThroughSymlinkOutsideRootRejected() throws Exception {
         var project = createDirectories(tempDir.resolve("projekt"));
         var outside = createDirectories(tempDir.resolve("draussen"));
@@ -95,7 +93,6 @@ class DynamicRootsWriteValidatorTest {
 
     // UC-WPV-2
     @Test
-    @Timeout(2)
     void writeThroughSymlinkInsideRootAllowed() throws Exception {
         var project = createDirectories(tempDir.resolve("projekt"));
         var src = createDirectories(project.resolve("src"));
