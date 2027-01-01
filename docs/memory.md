@@ -6,10 +6,12 @@
 
 ## Stand 2027-01-01 — Löschen meldet seinen Blocker, Zeitgrenzen mit Grund
 
-- Branch `feature/shared-delete-capability`. Commits: `b01fae6f` (Löschen), `17b52b4c` (Docs: Nähte in
-  `docs/architecture.md`, Werkzeug-Doc, AGENTS-Auslöser), `a56ccef1` `889e26bc` `e7e7a153` `7675b152`
-  `9572cf44` `3d87af15` (Zeitgrenzen). Review und Merge übernimmt Paul — R-SH-2 und UC-SH-1 bleiben bis
-  dahin ❌.
+- Branch `feature/shared-delete-capability` (Base main `1c35772a`), Head `f446f898`. Inhalt:
+  Löschfähigkeit · Zeitgrenzen · Nähte in `docs/architecture.md` und den AGENTS-Auslösern · ADR-0088/0089 ·
+  Wegfall der zweiten javac-Pfade (`plugin-compile.sh`, `gate-core-factory.sh` — Kompilat gegen die
+  installierte IDE statt Target-Platform, Gate lief ein nicht mehr existentes `aifactory/`-Modul).
+  Pauls eigener Commit `7081098e` hängt auf dem Branch und würde mitgemerged.
+  Review und Merge übernimmt Paul — R-SH-2 und UC-SH-1 bleiben bis dahin ❌.
 - Löschfähigkeit: `DeleteResult(deleted, found, blocked, cause)`, Abbruch beim ersten Blocker, wirft nie,
   `NoSuchFileException` zählt als gelöscht, Reihenfolge tiefst-zuerst dann Pfad, Read-only-Wiederholung
   vor dem Abbruch. Meldung: `Blocked: <pfad> — AccessDeniedException (deleted 2 of 5 entries under …)`.
@@ -158,8 +160,8 @@
 2. Pauls Review und Merge abwarten; danach R-SH-2 und UC-SH-1 in
    [shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) auf ✅ (nur der PO,
    Lint-Gate vorher). C ist gemessen verworfen (`ADR-0089`), R-SH-1 bleibt ❌ — die Liste wird Fähigkeit
-   für Fähigkeit gezogen. Offen auf Paul: `timeout-minutes` am CI-Job, `scripts/plugin-compile.sh`
-   (`--release 21` gegen Class-File 69), und der ⏳-Punkt zur ApiRetry-Zeitgrenze.
+   für Fähigkeit gezogen. Offen auf Paul: `timeout-minutes` am CI-Job und der ⏳-Punkt zur
+   ApiRetry-Zeitgrenze.
 3. Story „UserContext pro Tab" (vorher drei offene Kanten klären, stehen im Doc: Startprojekt eines
    neuen Tabs, Kontext eines Tabs mit laufendem Turn, Bedeutung des Pins pro Tab) — Arch-Doc
    `chat-tabs-architektur.md` ist noch auf der Fenster-Version und muss mit.
