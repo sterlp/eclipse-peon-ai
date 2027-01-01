@@ -9,7 +9,9 @@ Technical home: `org.sterl.llmpeon.core` — Package `org.sterl.llmpeon.shared` 
 > Status: teilweise gebaut (01.01.). R-SH-2 ❌ — die Fähigkeit steht im Code, ihr Vertrag ist aber
 > überholt: best effort über den gesamten Walk mit Restliste war die erste Fassung, beschlossen ist
 > jetzt Abbruch beim ersten Blocker mit Grund. R-SH-1 ❌ — die Liste existiert, wird aber weiter
-> umgangen; sie wird nicht per Großputz ✅, sondern Fähigkeit für Fähigkeit.
+> umgangen; sie wird nicht per Großputz ✅, sondern Fähigkeit für Fähigkeit. R-SH-3 ❌ und R-SH-4 ❌
+> kamen am 01.01. aus Pauls Smoke an den Lösch-Werkzeugen: ein Link ins Leere war unlöschbar, die eigene
+> Basis war lösbar.
 > Anlass: `ChatTabbedPane.deleteRecursively()` fiel beim Review der Tabs auf — dieselbe Fähigkeit
 > existierte bereits im Core-Werkzeug, mit anderer Semantik.
 
@@ -100,13 +102,91 @@ der erste Kind-Ordner ist der Blocker. Auf einem Dateisystem ohne dieses Recht w
 andern legalen Fehlschlag gebaut oder der Bau meldet die Grenze; eine Klausel, die im Harness nicht
 herstellbar ist, wird nicht in einen Test verkleidet, der unter jeder Mutation grün bleibt.
 
+### R-SH-3 — Existenz fragt den Eintrag, nicht das Ziel seines Links ❌
+
+Die Frage „gibt es hier etwas" beantworten Vorprüfung und Fähigkeit mit demselben Link-Verhalten: ohne
+dem Link zu folgen. Ein symbolischer Link ist ein Eintrag des Baums, in dem er steht — ein Link ins Leere
+ist deshalb kein fehlender Eintrag, sondern ein löschbarer. Folgt die Vorprüfung dem Ziel, meldet das
+Werkzeug „not found" für etwas, das dort steht, und das Modell handelt in dem Glauben, es sei schon weg.
+
+Das Löschen selbst bleibt, was R-SH-2 beschreibt: der Link geht, sein Ziel bleibt unangetastet.
+
+WEIL (Paul 01.01., Smoke): die Frage war, ob das so gewollt war — sie war nie entschieden. Entscheiden
+heißt hier, die beiden Antworten auf eine zu machen, denn der Fall ist im Normalbetrieb unsichtbar:
+ein Link auf ein Ziel, das noch da ist, funktioniert in beiden Fassungen.
+
+#### UC-SH-2: Ein Link ins Leere ist ein Eintrag ❌
+
+```gherkin
+Given ein Link "broken-link" zeigt auf einen Pfad, den es nicht gibt
+When das Lösch-Werkzeug "broken-link" aufruft
+Then meldet es den Erfolg
+  And der Link ist nicht mehr da
+
+Given ein Link "auf-eine-datei" zeigt auf eine bestehende Datei
+When das Lösch-Werkzeug "auf-eine-datei" aufruft
+Then ist der Link nicht mehr da
+  And die Datei steht unverändert an ihrem Ort
+```
+
+### R-SH-4 — Was die Basis enthält, wird nicht gelöscht ❌
+
+Ein Lösch-Aufruf wird abgelehnt, wenn sein aufgelöster Pfad die Basis des Werkzeugs ist oder ein
+Vorfahr davon — damit auch jeder Dateisystem-Root. `.` und `..` werden vor der Prüfung aufgelöst, nie
+weitergereicht. Alles außerhalb der Basis ist erlaubt und ist Absicht: die Disk-Werkzeuge erreichen von
+Haus aus mehr, als der Workspace gehört, und ein Aufruf auf einen Nachbarn ist eine Entscheidung, kein
+Unfall.
+
+Basis ist der Arbeitsordner des Werkzeugs — im Plugin der Workspace-Root, beim Scaffold-Agenten der
+eingestellte Konfigurationsordner. Root-Erkennung vergleicht den Wurzel-Teil des Pfads und nicht seinen
+Text: `c:` ohne Schrägstrich ist auf Windows kein Root, `c:\` und `d:\` sind es.
+
+Die Ablehnung kommt vor dem ersten Löschschritt, nennt den aufgelösten Pfad und den Grund, und löscht
+nichts. Wer die Basis wirklich meint, tut es über die Shell oder von Hand — dieser Weg bleibt offen und
+ist der bewusste Ausstieg.
+
+WEIL (Paul 01.01., Variante B): „also wenn die basis drin ist erlauben wir die auch nicht … wichtig ist
+nur das wir alles andere erlauben". Der Einwand, der zur Variante führte: `.` ablehnen und den Parent
+zulassen schützt die Basis nicht — ein Segment mehr löscht sie samt allem darunter.
+
+Gilt für die Disk-Familie. Die Workspace-Familie hat keine einzelne Basis, ihr gehören die Projekte
+selbst; ihre Kante ist eine eigene Entscheidung und steht als offener Punkt.
+
+#### UC-SH-3: Die Basis und alles, was sie enthält, bleiben stehen ❌
+
+```gherkin
+Given die Arbeitsbasis "/ws/projekt"
+When diskDeleteFile("/ws/projekt")
+Then wird die Anfrage mit dem Grund "cannot delete base" abgelehnt
+  And es wurde nichts gelöscht
+
+Given die Arbeitsbasis "/ws/projekt"
+When diskDeleteFile(".")
+Then wird dieselbe Anfrage abgelehnt
+  And es wurde nichts gelöscht
+
+Given die Arbeitsbasis "/ws/projekt"
+When diskDeleteFile("/ws/projekt/..")
+Then wird die Anfrage abgelehnt, weil der aufgelöste Pfad "/ws" die Basis enthält
+  And es wurde nichts gelöscht
+
+Given ein Löschpfad, der nach der Auflösung ein Dateisystem-Root ist
+When diskDeleteFile("/")
+Then wird die Anfrage mit dem Grund "delete root not allowed" abgelehnt
+  And es wurde nichts gelöscht
+
+Given die Arbeitsbasis "/ws/projekt" und ein Nachbar-Ordner "/ws/bar"
+When diskDeleteFile("/ws/bar")
+Then wird "bar" gelöscht
+```
+
 ## Die Liste (Anfang, wächst beim Bedarf)
 
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
 | Rekursiv löschen, Abbruch beim Blocker mit Grund | `shared.FileUtils.deleteRecursively` | ❌ gebaut ist die Vorläuferin (best effort, Restliste) — Verbraucher: Lösch-Werkzeug, Tab-Teardown, Test-Aufräumen |
-| Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut, enthält heute einen Existenztest — Vergleichbarkeit ist eine eigene Fähigkeit |
-| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf |
+| Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut; der Existenztest in ihr ist wirkungslos — ein absolutes Argument gibt `resolve` unverändert zurück — und soll weg |
+| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils` (geplant) | ❌ — löst je Aufrufer unterschiedlich auf; R-SH-4 braucht sie für den Vergleich mit der Basis |
 | Datei kopieren | `shared.FileUtils` | ✅ gebaut |
 | Ganzen Datei-Text lesen oder schreiben | `shared.FileUtils.readString` / `writeString` | ✅ gebaut, wird umgangen: mehrere Stellen entscheiden selbst über Encoding und fehlende Datei |
 | Datei-Text über die Workspace-API (Ressource, Monitor, Team-Provider) | Plugin `parts/shared/IoUtils` | ✅ gebaut — eigene Fähigkeit, nicht mit der Disk-Fähigkeit verwechseln |

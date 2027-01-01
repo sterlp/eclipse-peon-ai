@@ -2,6 +2,25 @@
 
 Geklärte Punkte, die in kein Feature-Doc passen. Offene Punkte: [open-points.md](open-points.md).
 
+## Schreib-Scope der Agenten und die Shell — angenommen (Paul 2027-01-01)
+
+Punkt: Was bremst einen Agenten, der außerhalb seines Workspace schreibt?
+Entscheidung: angenommen, so wie es ist. Gemessen und hier festgehalten, damit niemand eine Barriere
+vermutet, die es nicht gibt: `ALLOW_ALL` ist der Default für jeden Agenten außer Jon (`DOCS`) und Review
+(`DENY_ALL`); der Review-Filter lässt die Shell ausdrücklich durch, und die Datei-Validatoren kommen in
+der Shell nicht vor. Die einzige Bremse dort ist die Bestätigungs-Präferenz, und deren Default ist
+ungesetzt — ungesetzt heißt: jedes Kommando läuft ohne Nachfrage. Jon hatte das anders beschrieben und
+korrigiert. Zur Untergrenze des Löschens siehe R-SH-4 in
+[shared-capabilities.md](../org.sterl.llmpeon.core/docs/shared-capabilities.md) — sie gilt unabhängig vom
+Validator.
+
+## Groß-/Kleinschreibung auf dem Mac-Volume — Plattform-Halbwertung, keine Regel (Paul 2027-01-01)
+
+Punkt: Auf einem case-insensitiven Volume löscht `CASETEST.txt` still die `caseTest.txt`.
+Entscheidung: angenommen, kein Regel- und kein Testbedarf — das ist die Semantik der Plattform, und ein
+Test dagegen pinnte macOS. Der einzige Nutzen wäre die Meldungsregel, den Pfad zu nennen, und die steht
+schon (E5-Fassung in [disk-file-write-tool.md](../org.sterl.llmpeon.core/docs/disk-file-write-tool.md)).
+
 ## Trigger-Semantik der URL-Anreicherung (agent-error-memory) — bestätigt (Paul 2026-10-29)
 
 **Punkt:** Ist „nutzlose Message" (blank ODER bloßer Cause-Klassenname — JDK-Envelope) der richtige

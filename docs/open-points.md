@@ -3,6 +3,26 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2027-01-01 — Smoke an den Lösch-Werkzeugen: was die Regeln jetzt sagen (Jon)
+
+- ⏳ „Projekt ist die Basis" — von Jon so aufgeschrieben, dass es die `eclipse*`-Familie meint: deren
+  Resolver probiert Scope-Projekt → Workspace-Baum → jedes offene Projekt (auch unter `src/`) →
+  Disk-Lokation, Regel R-WN-6. Die `disk*`-Familie hat kein Projektwissen, ihre Basis ist der
+  Workspace-Root, beim Scaffold-Agenten der eingestellte Konfigurationsordner
+  ([disk-file-write-tool.md](../org.sterl.llmpeon.core/docs/disk-file-write-tool.md)). Pauls Satz galt
+  dem Eclipse-Weg; die Disk-Fassung ist Jons Formulierung — bitte gegenlesen.
+- ⏳ Ablage der Erfolgswort-Konstante: Jon setzt sie auf `AbstractTool` (Core), weil beide Familien von
+  ihr erben. Gemessen: langchain4j antwortet auf eine `void`-`@Tool`-Methode mit dem Wort `Success`
+  (`DefaultToolExecutor`, auch `null` wird zu Text). Anderer Ort?
+- ❓ `eclipseDeleteResource("/projekt")` löscht ein offenes Projekt samt Inhalt auf Disk. Die
+  Disk-Untergrenze R-SH-4 greift hier nicht, weil dieser Familie kein Arbeitsordner gehört. Bewusst
+  nicht entschieden und im Smoke nicht geprüft (destruktiv). Wer die Workspace-Untergrenze will,
+  entscheidet, ob „Projekt-Root" und „Workspace-Root" als Wurzel gelten.
+- ❓ Die `src/`-Magic im Resolver bleibt, wie sie ist (⏳ in
+  [workspace-nesting.md](../org.sterl.llmpeon/docs/workspace-nesting.md), nötig wäre ein Inventar der
+  Abhängigen). Neu ist nur, dass eine abweichende Auflösung auch bei Schreibaktionen sichtbar werden
+  muss (R-WN-6) — die Magic bleibt tragbar, solange sie das tut.
+
 ## 2026-12-31 — Kopf-Grau: Ursache benannt, Scope auf ein Control begrenzt (Jon)
 
 - 🔒 Ursache des Kopf-Graus: ein `Label` malt auf cocoa seinen Hintergrund nie — ob die Farbe aus CSS
