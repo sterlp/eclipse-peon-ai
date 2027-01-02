@@ -30,6 +30,8 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     private static final ILog LOG = Platform.getLog(WorkspaceMemoryTool.class);
 
     private static final String PREF_KEY = "workspaceGuidelineMemory";
+    /** Numbering revision, kept next to the entries and never derived from them (ADR-0090). */
+    private static final String REVISION_KEY = "workspaceGuidelineRevision";
     private static final int MAX_ENTRIES = 200;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -38,6 +40,13 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     private final IEclipsePreferences prefs = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
 
     private final CopyOnWriteArrayList<WorkspaceGuideline> entries = new CopyOnWriteArrayList<>();
+
+    /**
+     * Counts every change that can move a number. Read outside the write monitor (turn context runs on
+     * job threads, the dialog on the UI thread), hence volatile; absent in the store = start of the
+     * numbering, nothing is migrated (ADR-0090, org.sterl.llmpeon.core/docs/context-architecture.md R1).
+     */
+    private volatile long revision;
 
     public WorkspaceMemoryTool() {
         load();
@@ -64,7 +73,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
             }
             String date = LocalDate.now().toString();
             entries.add(new WorkspaceGuideline(trimmed, date));
-            save();
+            saveStructure();
         }
         onTool("Memorizing: " + text);
     }
@@ -96,7 +105,8 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
                 return;
             WorkspaceGuideline old = entries.get(listIndex);
             entries.set(listIndex, new WorkspaceGuideline(text.trim(), old.createdAt()));
-            save();
+            // no saveStructure(): no number moved, so the injected block stays the one to work with
+            saveEntries();
         }
         onTool("Memorizing: " + text);
     }
@@ -105,7 +115,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     public void memoryReset() {
         synchronized (this) {
             entries.clear();
-            save();
+            saveStructure();
         }
         onTool("Memory cleared");
     }
@@ -121,7 +131,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
      * docs/adr/0086-ui-schreibt-ueber-die-ablage-nie-ueber-ein-agenten-werkzeug.md).
      */
     public List<WorkspaceGuideline> guidelines() {
-        return List.copyOf(entries);
+        return snapshot();
     }
 
     /**
@@ -140,7 +150,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
             if (listIndex < 0 || listIndex >= entries.size())
                 return null;
             var removed = entries.remove(listIndex);
-            save();
+            saveStructure();
             return removed;
         }
     }
@@ -150,6 +160,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     // ---------------------------------------------------------------------
 
     private void load() {
+        revision = prefs.getLong(REVISION_KEY, 0);
         String json = prefs.get(PREF_KEY, null);
         if (json == null || json.isBlank()) {
             return;
@@ -164,7 +175,24 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
         }
     }
 
-    private void save() {
+    /**
+     * The one seam of every change that can move a number — {@code memoryAdd}, {@link #removeAt(int)}
+     * (tool and dialog) and {@code memoryReset}. The revision goes to the store BEFORE the entries: a
+     * failing second write costs one block too many, the reverse order would withhold one (ADR-0090).
+     */
+    private void saveStructure() {
+        var next = revision + 1;
+        try {
+            prefs.putLong(REVISION_KEY, next);
+            prefs.flush();
+        } catch (BackingStoreException e) {
+            throw new RuntimeException(e);
+        }
+        revision = next;
+        saveEntries();
+    }
+
+    private void saveEntries() {
         try {
             String json = MAPPER.writeValueAsString(entries);
             prefs.put(PREF_KEY, json);
@@ -176,23 +204,25 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
         }
     }
 
+    /** The one read of the store per call — key, head and body have to come from the same state. */
+    private List<WorkspaceGuideline> snapshot() {
+        return List.copyOf(entries);
+    }
+
     /**
-     * Revision of the block: entry count plus the fingerprint of the first entry. {@link #dedupKey()}
-     * and the head of {@link #render()} must carry this exact string — the dedup check matches the key
-     * against the start line of the injected block, so anything else re-injects every turn.
-     * The first entry is part of it because {@code memoryAdd} drops the oldest entry at the cap: same
-     * count, every number shifted (ADR-0090, org.sterl.llmpeon.core/docs/context-architecture.md R1).
-     * Callers check {@code entries.isEmpty()} first — an empty memory carries no block.
+     * Counted revision, carried by {@link #dedupKey()} and the head of {@link #render()} as one string —
+     * the dedup check matches the key against the start line of the injected block. Counted, never
+     * derived: a count plus an entry fingerprint collides after remove-then-add (ADR-0090,
+     * org.sterl.llmpeon.core/docs/context-architecture.md R1).
      */
-    private String revision() {
-        var current = List.copyOf(entries);
-        return "workspace-memory#" + current.size() + "~" + Integer.toHexString(current.get(0).hashCode());
+    private static String blockName(long revision) {
+        return "workspace-memory#" + revision;
     }
 
     @Override
     public String dedupKey() {
-        if (entries.isEmpty()) return null;
-        return TaggedInput.PREFIX + ContextInput.headFor(revision());
+        if (snapshot().isEmpty()) return null;
+        return TaggedInput.PREFIX + ContextInput.headFor(blockName(revision));
     }
 
     @Override
@@ -202,17 +232,19 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
 
     @Override
     public ContextInput render() {
-        if (entries.isEmpty()) return null;
+        var current = snapshot();
+        if (current.isEmpty()) return null;
+        var name = blockName(revision);
         var ls = System.lineSeparator();
 
         StringBuilder sb = new StringBuilder();
         sb.append("Your memory of rules and guidelines and informations for your work:").append(ls).append(ls);
 
-        for (int i = 0; i < entries.size(); i++) {
-            sb.append(entryLine(i + 1, entries.get(i))).append(ls);
+        for (int i = 0; i < current.size(); i++) {
+            sb.append(entryLine(i + 1, current.get(i))).append(ls);
         }
 
-        return new ContextInput(revision(), sb.toString().trim());
+        return new ContextInput(name, sb.toString().trim());
     }
 
     /**

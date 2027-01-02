@@ -2579,8 +2579,9 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
     }
 
     /**
-     * BDD 2 (ADR-0032): geänderter Memory-Inhalt → neuer dedupKey-Hash → neuer Snapshot wird
-     * injiziert; der alte Snapshot bleibt bis Compact in der History (append-only).
+     * BDD 2 (ADR-0032, R1 in context-architecture.md): memoryAdd erhöht die Revision → der
+     * dedupKey wird neu → ein neuer Snapshot wird injiziert; der alte Snapshot bleibt bis Compact in der
+     * History (append-only).
      */
     @Test
     public void test_memoryChange_reinjectsNewSnapshot_keepsOld() {
@@ -2611,7 +2612,7 @@ public class PeonAiServiceTest extends AbstractIntegrationTest {
             svc.getActiveAgent().getMemory().add(UserMessage.from("turn after change"));
             svc.getActiveAgent().call((String) null, null);
 
-            // THEN: neue Message mit E2 (neuer Hash) AND alte Message mit E1 noch vorhanden
+            // THEN: neue Message mit E2 (Revision gestiegen) AND alte Message mit E1 noch vorhanden
             var memory = svc.getActiveAgent().getMemory().getCopy();
             assertHasUserMessageWith(memory, e2);
             assertHasUserMessageWith(memory, e1);

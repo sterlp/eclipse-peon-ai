@@ -157,8 +157,8 @@ public class AgentContextComponent {
             result.add(codegraph);
         }
 
-        // Shared memory live per turn (ADR-0032): the dedupKey carries an entries-hash, so an
-        // unchanged memory is skipped (already in history) while a change reinjects a fresh snapshot.
+        // Shared memory live per turn (ADR-0032): the dedupKey carries the counted revision (ADR-0090),
+        // so a text edit is skipped (no number moved) while add/remove/reset reinjects a fresh snapshot.
         result.add(workspaceMemoryTool);
 
         return result;

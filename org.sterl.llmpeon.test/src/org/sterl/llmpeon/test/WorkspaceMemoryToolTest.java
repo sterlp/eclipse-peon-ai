@@ -94,9 +94,10 @@ public class WorkspaceMemoryToolTest {
     }
 
     /**
-     * R1 (issue #199): GIVEN an already injected snapshot WHEN memoryReplace rewrites the text of one
-     * entry WHILE the count stays the same THEN key and head do not change — no numbers moved, so the
-     * block the agent holds is still the one it needs (ADR-0090).
+     * R1 (issue #199), the core case: GIVEN an already injected snapshot WHEN memoryReplace rewrites the
+     * text of an entry WHILE no number moves THEN key and head do not change — the revision stays, so the
+     * block the agent holds stays the one it works with (ADR-0090). Key equals head-prefix, so "key
+     * unchanged" is exactly "revision did not rise".
      */
     @Test
     public void dedupKey_ignoresATextReplacementThatKeepsTheCount() {
@@ -106,19 +107,46 @@ public class WorkspaceMemoryToolTest {
         var key = wmt.dedupKey();
         var head = wmt.render().head();
 
-        // WHEN entry 2 gets another text, the count stays 2
+        // WHEN entry 2 gets another text, no number moves
         wmt.memoryReplace(2, "second entry after the edit");
 
         // THEN the store carries the new text while key and head stayed — the old block is not re-injected
         assertEquals(List.of("first entry", "second entry after the edit"), storedTexts());
         assertEquals(key, wmt.dedupKey());
         assertEquals(head, wmt.render().head());
+
+        // AND the first slot is a replacement like any other: no number moves, no new block
+        wmt.memoryReplace(1, "first entry after the edit");
+        assertEquals(key, wmt.dedupKey());
+    }
+
+    /**
+     * R1 (issue #199), review finding B1: GIVEN the entries A and B with the block of "1 A / 2 B" injected
+     * WHEN number 2 is removed and another entry takes a slot THEN count and first entry are back to the
+     * A/B state while number 2 shows different text, and the key still differs — a derived key would fall
+     * back onto the old block in the history and the agent would address 2 blind (ADR-0090).
+     */
+    @Test
+    public void dedupKey_changesWhenARemovedNumberIsRefilled() {
+        // GIVEN A and B, key read
+        wmt.memoryAdd("A stays first");
+        wmt.memoryAdd("B gets removed");
+        var keyOfAB = wmt.dedupKey();
+
+        // WHEN
+        wmt.memoryRemove(2);
+        wmt.memoryAdd("C arrives later");
+
+        // THEN count and first entry are the A/B state again — and the key moved anyway
+        assertEquals(2, wmt.guidelines().size());
+        assertEquals("A stays first", wmt.guidelines().get(0).text());
+        assertNotEquals("the block naming B must not win the dedup again", keyOfAB, wmt.dedupKey());
     }
 
     /**
      * R1 (issue #199), the cap case: GIVEN a full memory with its key read WHEN memoryAdd drops the
-     * oldest entry and appends a new one THEN the count is unchanged and still the key differs — the
-     * first entry is the fingerprint that uncovers the one count that lies (ADR-0090).
+     * oldest entry and appends a new one THEN the count is unchanged and still the key differs — every
+     * number slid by one, and a counted revision does not care that the count stayed (ADR-0090).
      */
     @Test
     public void dedupKey_changesWhenAnAddAtTheCapShiftsEveryNumber() {
@@ -137,12 +165,12 @@ public class WorkspaceMemoryToolTest {
     }
 
     /**
-     * R1 (issue #199): GIVEN a memory key WHEN memoryRemove drops the last entry THEN the key differs —
-     * the count alone is what moves a number, so a smaller memory has to reach the agent.
+     * R1 (issue #199): GIVEN a memory key WHEN memoryRemove drops an entry THEN the key differs —
+     * removing is its own numbering change and has to reach the agent (ADR-0090).
      */
     @Test
     public void dedupKey_changesWhenAnEntryIsRemoved() {
-        // GIVEN two entries; only the count will change (the first entry keeps its fingerprint)
+        // GIVEN two entries; only the last one leaves the store
         wmt.memoryAdd("first entry");
         wmt.memoryAdd("last entry");
         var key = wmt.dedupKey();
@@ -153,6 +181,31 @@ public class WorkspaceMemoryToolTest {
         // THEN
         assertEquals(List.of("first entry"), storedTexts());
         assertNotEquals(key, wmt.dedupKey());
+    }
+
+    /**
+     * R1 (issue #199): GIVEN a stored memory WHEN the tool is built again from the same preferences
+     * THEN the new instance reads the same revision, and a structural write through it does not move the
+     * first instance's key — the number lives in the store, neither in one instance's RAM nor in a shared
+     * static counter (ADR-0090).
+     */
+    @Test
+    public void dedupKey_survivesRebuildingTheToolFromTheSamePreferences() {
+        // GIVEN one stored entry, refined by a replacement that must not raise the revision
+        wmt.memoryAdd("entry to refine later");
+        wmt.memoryReplace(1, "entry after the edit");
+        var keyOfA = wmt.dedupKey();
+
+        // WHEN a second tool instance is built over the same store
+        var rebuilt = new WorkspaceMemoryTool();
+
+        // THEN it reads the revision from the store ...
+        assertEquals(keyOfA, rebuilt.dedupKey());
+
+        // ... and only its own structural change moves ahead, leaving the untouched instance behind
+        rebuilt.memoryAdd("entry added by the rebuilt tool");
+        assertNotEquals(keyOfA, rebuilt.dedupKey());
+        assertEquals(keyOfA, wmt.dedupKey());
     }
 
     /**
@@ -173,7 +226,7 @@ public class WorkspaceMemoryToolTest {
 
     /**
      * UC-AMD-1: the dialog's operation. Removes the slot and says nothing — a monitor belongs to the
-     * round that set it and the dialog has none (ADR-0086).
+     * round that last set it and the dialog has none (ADR-0086).
      */
     // UC-AMD-1
     @Test
@@ -232,17 +285,19 @@ public class WorkspaceMemoryToolTest {
     // UC-AMD-1
     @Test
     public void forgetSlot_outsideTheStoredSlots_forgetsNothing() {
-        // GIVEN two stored guidelines
+        // GIVEN two stored guidelines and their key
         wmt.memoryAdd("first");
         wmt.memoryAdd("second");
+        var key = wmt.dedupKey();
 
         // WHEN the slot below the first, the one past the last and a negative one are forgotten
         wmt.forgetSlot(0);
         wmt.forgetSlot(3);
         wmt.forgetSlot(-7);
 
-        // THEN the store stands untouched, in order
+        // THEN the store stands untouched, in order, and a forget that removed nothing raised no revision
         assertEquals(List.of("first", "second"), storedTexts());
+        assertEquals(key, wmt.dedupKey());
     }
 
 
