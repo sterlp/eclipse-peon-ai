@@ -177,14 +177,22 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
     }
 
     /**
-     * Content-hash suffix (ADR-0032): unchanged entries keep the key (already in history -> skipped,
-     * no duplicate), changed entries produce a new key -> a fresh snapshot is injected while the old
-     * one stays in the history until compact.
+     * Revision of the block: entry count plus the fingerprint of the first entry. {@link #dedupKey()}
+     * and the head of {@link #render()} must carry this exact string — the dedup check matches the key
+     * against the start line of the injected block, so anything else re-injects every turn.
+     * The first entry is part of it because {@code memoryAdd} drops the oldest entry at the cap: same
+     * count, every number shifted (ADR-0090, org.sterl.llmpeon.core/docs/context-architecture.md R1).
+     * Callers check {@code entries.isEmpty()} first — an empty memory carries no block.
      */
+    private String revision() {
+        var current = List.copyOf(entries);
+        return "workspace-memory#" + current.size() + "~" + Integer.toHexString(current.get(0).hashCode());
+    }
+
     @Override
     public String dedupKey() {
         if (entries.isEmpty()) return null;
-        return TaggedInput.PREFIX + ContextInput.headFor("workspace-memory#" + Integer.toHexString(entries.hashCode()));
+        return TaggedInput.PREFIX + ContextInput.headFor(revision());
     }
 
     @Override
@@ -204,7 +212,7 @@ public class WorkspaceMemoryTool extends AbstractEclipseTool implements ContextI
             sb.append(entryLine(i + 1, entries.get(i))).append(ls);
         }
 
-        return new ContextInput("workspace-memory#" + Integer.toHexString(entries.hashCode()), sb.toString().trim());
+        return new ContextInput(revision(), sb.toString().trim());
     }
 
     /**
