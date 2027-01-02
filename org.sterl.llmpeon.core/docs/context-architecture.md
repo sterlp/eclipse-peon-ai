@@ -61,23 +61,26 @@ Code-Umsetzung durch den User). Ein einmal gesendeter Block bleibt bis zum Compa
 ein weiterer folgt, entscheidet allein der dedupKey (R1).
 
 - **R1 (Revision 2027-01-02, Issue #199):** `WorkspaceMemoryTool` ist ein `ContextItem` und rendert den
-  aktuellen Memory-Stand. Der dedupKey zählt die Menge statt des Inhalts:
-  `"workspace-memory#" + Anzahl der Einträge + "~" + Hash des ersten Eintrags`; der Head des gerenderten
-  Blocks trägt dasselbe, sonst vergleichen Key und Block verschiedene Dinge. Geprüft wird allein
-  gegen den Key (`UserMessageBuilder.contextInputs()` → `memory.containsUserMessage(key)`).
+  aktuellen Memory-Stand. Der dedupKey ist eine mitgeführte **Revision**, nicht der Inhalt:
+  `"workspace-memory#" + Revisionszahl`. Die Zahl liegt in derselben Ablage wie die Einträge und steigt
+  nur, wenn eine Nummer wandern kann — `memoryAdd`, `memoryRemove`, `memoryReset`; `memoryReplace` lässt
+  sie stehen. Der Head des gerenderten Blocks trägt dieselbe Zeichenkette, sonst vergleichen Key und
+  Block verschiedene Dinge. Geprüft wird allein gegen den Key
+  (`UserMessageBuilder.contextInputs()` → `memory.containsUserMessage(key)`).
   - WEIL: der Agent einen Eintrag nur über seine Nummer adressiert (`memoryRemove`, `memoryReplace`)
-    und verschoben wird eine Nummer allein durch die Menge. Eine Pflege ohne Nummernwirkung — ein
-    ersetzter Text am gleichen Platz — kostet damit keinen vollen Block mehr; bisher stand bei jeder
-    Änderung der komplette Block neu in der History.
-  - Der erste Eintrag sitzt als Fingerabdruck im Key: am Cap (`MAX_ENTRIES`) entfernt `memoryAdd` den
-    ältesten Eintrag und hängt einen neuen an — gleiche Anzahl, alle Nummern trotzdem um eins
-    gerutscht. Umgekehrt gilt: ein `memoryReplace` **des ersten** Eintrags ändert über den
-    Fingerabdruck den Key und injiziert neu. Nummernsicher ist die Regel damit in jedem Fall, die
-    Kostenersparnis beginnt bei Eintrag 2.
+    und verschoben wird eine Nummer allein durch strukturelle Änderungen. Eine Pflege ohne
+    Nummernwirkung — ein ersetzter Text am gleichen Platz — kostet damit keinen vollen Block mehr;
+    bisher stand bei jeder Änderung der komplette Block neu in der History.
+  - Die Revision wird gezählt und niemals aus den Einträgen abgeleitet: `memoryRemove` auf Nummer 2 und
+    danach `memoryAdd` von etwas anderem ergeben wieder dieselbe Anzahl und denselben ersten Eintrag wie
+    vorher, Nummer 2 zeigt aber auf einen anderen Text. Ein abgeleiteter Key fiele in diesem Fall auf den
+    alten Block in der History zurück — `containsUserMessage` sucht als Teilzeichenkette — und der Agent
+    arbeitete mit einer falschen Nummer weiter. Am Cap (`MAX_ENTRIES`) entfernt `memoryAdd` obendrein
+    den ältesten Eintrag: gleiche Anzahl, alle Nummern verrutscht.
   - Bezahlt damit: ein ersetzter Text erreicht einen laufenden Agenten erst mit der nächsten
     Mengenänderung oder einem frischen Start. Verworfen waren der Content-Hash (jede Pflege =
     Vollblock) und ein pro-Agent-Merker, der an einer identischen Agent-Identität auf Injektions- und
-    Werkzeugseite gehangen hätte ([ADR-0090](../../docs/adr/0090-memory-block-zaehlt-nur-die-menge.md)).
+    Werkzeugseite gehangen hätte ([ADR-0090](../../docs/adr/0090-memory-block-traegt-gezaehlte-revision.md)).
   - Gilt nur für dieses Plugin-Werkzeug: dem Core-Gedächtnis gehört
     [memory-tool.md](memory-tool.md) R-MEM-4, und das sendet bei jeder Abweichung neu (UC-MEM-3).
 - **R2:** Der `turnContextSupplier` (`PeonAiService.get()`) hängt das Item an jeden Turn des
@@ -105,7 +108,7 @@ THEN der aktuelle Memory-Snapshot (inkl. E1) ist als ContextItem in dieser Nachr
 GIVEN ein früherer Turn hat einen Memory-Snapshot injiziert
 AND Jon hat seitdem Eintrag E2 hinzugefügt
 WHEN der nächste Turn beginnt
-THEN ein neuer Snapshot inkl. E2 wird injiziert (der Key trägt die neue Anzahl)
+THEN ein neuer Snapshot inkl. E2 wird injiziert (die Revision ist gestiegen)
 AND der alte Snapshot bleibt in der History bis zum Compact
 
 GIVEN ein früherer Turn hat einen Memory-Snapshot mit 12 Einträgen injiziert
@@ -114,10 +117,15 @@ WHEN der nächste Turn beginnt
 THEN wird kein neuer Snapshot injiziert
 AND die Nummern des alten Snapshots zeigen weiter auf dieselben Einträge
 
+GIVEN ein früherer Turn hat einen Memory-Snapshot mit den Einträgen A und B injiziert
+AND Jon entfernt Nummer 2 und fügt danach Eintrag C hinzu, die Anzahl ist wieder 2
+WHEN der nächste Turn beginnt
+THEN wird ein neuer Snapshot injiziert, obwohl Anzahl und erster Eintrag gleich sind
+
 GIVEN das Memory ist am Cap und ein Snapshot wurde injiziert
 AND memoryAdd entfernt den ältesten Eintrag und hängt einen neuen an, die Anzahl bleibt gleich
 WHEN der nächste Turn beginnt
-THEN wird ein neuer Snapshot injiziert, weil sich der erste Eintrag geändert hat
+THEN wird ein neuer Snapshot injiziert, obwohl die Anzahl gleich geblieben ist
 
 GIVEN Jon delegiert an Plan (buildWithDev/talkPlan)
 WHEN die Orders-Erstnachricht des Slaven gebaut wird

@@ -17,9 +17,11 @@
   `ToolService.COMPACT_HINT` ist dabei entfernt, wird aber in `HandleToolLoopCompactComponent.java:177`
   und `:183` noch benutzt → core compiliert gerade nicht. Heißt für jeden Build von mir: rote
   Kern-Tests aus Pauls Bereich, nicht aus #199. Diese Dateien rühre ich nicht an und commite sie nicht.
-- #199 ist entschieden und in den Docs: dedupKey des Plugin-Memory-Blocks zählt die Menge statt des
-  Inhalts, plus Fingerabdruck des ersten Eintrags (Cap-Fall) — R1 in `context-architecture.md`
-  (revidiert, inkl. zweier neuer BDD-Szenarien) und [ADR-0090](adr/0090-memory-block-zaehlt-nur-die-menge.md).
+- #199 ist entschieden und in den Docs: der dedupKey des Plugin-Memory-Blocks ist eine mitgeführte
+  gezählte Revision statt eines Content-Hashs — R1 in `context-architecture.md` (revidiert, vier
+  BDD-Szenarien) und [ADR-0090](adr/0090-memory-block-traegt-gezaehlte-revision.md). Pauls erste
+  Formel „Anzahl der Einträge" ist nach dem Review verworfen (remove + add = gleiche Anzahl, falsche
+  Nummer 2) und steht als verworfene Variante im ADR.
   ⏳-Annahme von Jon: der Fingerabdruck im Key (siehe open-points.md) — Paul kann mit einem Wort
   zurück auf „nur Anzahl". Kein Konflikt mit `memory-tool.md` R-MEM-4 ✅: die Regel gehört dem
   Core-Gedächtnis und bleibt unverändert; UC-MEM-3 (change back wird gesendet) wäre mit der

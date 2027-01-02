@@ -182,8 +182,6 @@ Stack; LLM erfährt nichts, Header hängt ([header-state-leak.md](../../org.ster
 - **WARUM liefert der Compressor leeren Text?** (Think-only-Response? Cancel?) — R-CC-3-Log +
   Compact-Model-Config. Paul.
 - **R-CC-7 Retry-Zählschutz** (s. o.) — nur Paul.
-- **Workspace-Memory-Snapshot Vollkopien je `memoryAdd`** (ADR-0032-Hash-Key) — ❓
-  [open-points.md](../../docs/open-points.md).
 - **AGENTS-`<agent>.md`-Kopien** im Slave-Memory: Code-Pfad liefert keine Mehrfach-Erzeugung;
   Evidenz fehlt.
 

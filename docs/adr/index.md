@@ -102,4 +102,4 @@ isn't clear from a rule/BDD.
 
 
 
-| [0090](0090-memory-block-zaehlt-nur-die-menge.md) | Der dedupKey des Plugin-Memory-Blocks zählt die Menge plus den ersten Eintrag statt des Inhalts: eine Pflege ohne Nummernwirkung kostet keinen Vollblock mehr; vorenthaltener Text ist der bezahlte Preis und heilt bei der nächsten Mengenänderung | Accepted (2027-01-02, Paul + Jon) |
+| [0090](0090-memory-block-traegt-gezaehlte-revision.md) | Der dedupKey des Plugin-Memory-Blocks ist eine gezählte Revision in der Ablage (nur strukturelle Änderungen zählen, `memoryReplace` nicht) statt eines Content-Hashs; die günstigere Variante „Anzahl + erster Eintrag" ist verworfen — sie fällt nach entfernen+neu auf den alten Block zurück und lässt den Agenten auf einer falschen Nummer arbeiten | Accepted (2027-01-02, Paul + Jon) |

@@ -5,14 +5,16 @@ Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.
 
 ## 2027-01-02 — Memory-Key: was er abdecken muss, was nicht (Jon, #199)
 
-- ⏳ **Am Cap trägt der Key zusätzlich den ersten Eintrag** (Jon 02.01., Rückversicherung steht aus):
-  `memoryAdd` entfernt bei `MAX_ENTRIES` den ältesten Eintrag und hängt einen neuen an — die Anzahl
-  bleibt gleich, alle Nummern rutschen trotzdem um eins. Ein reiner Zahlen-Key wäre in genau dem Fall
-  stumm, in dem der Agent mit einer verrutschten Nummer schreibt. Herleitung: R1 in
-  [context-architecture.md](../org.sterl.llmpeon.core/docs/context-architecture.md), Entscheidung:
-  [ADR-0090](adr/0090-memory-block-zaehlt-nur-die-menge.md). Anders entschieden ⇒ Key nur
-  `workspace-memory#` + Anzahl, und der Cap-Fall wird bewusst in Kauf genommen — dann gehört das
-  stille Löschen am Cap selbst auf den Prüfstand (O-MEM-1).
+- ⏳ **Pauls Formel „Anzahl der Einträge" hat ein Loch — der Key trägt eine gezählte Revision**
+  (Jon 02.01., Rückversicherung steht aus): `memoryRemove(2)` und danach ein `memoryAdd` ergeben wieder
+  dieselbe Anzahl und denselben ersten Eintrag; ein abgeleiteter Key fiele auf den alten Block in der
+  History zurück (`containsUserMessage` sucht als Teilzeichenkette), die Injektion würde übersprungen
+  und der Agent schriebe mit einer falschen Nummer weiter. Die Revision liegt mit in der Ablage und
+  steigt bei `memoryAdd`, `memoryRemove`, `memoryReset` — bei `memoryReplace` nicht, genau die Absicht
+  von Paul, nur nicht aus den Einträgen ableitbar. Anders entschieden ⇒ Key aus der Menge, und die
+  Nummern sind nach „entfernen + neu hinzufügen" still falsch. Herleitung: R1 in
+  [context-architecture.md](../org.sterl.llmpeon.core/docs/context-architecture.md), Entscheidung samt
+  verworfenen Varianten: [ADR-0090](adr/0090-memory-block-traegt-gezaehlte-revision.md).
 - ⏳ **#199 gilt nur für das Plugin-Werkzeug, `memory-tool.md` R-MEM-4 bleibt unangetastet**
   (Jon 02.01.): R-MEM-4 gehört dem Core-Gedächtnis und verlangt die Re-Injektion bei jeder Abweichung —
   UC-MEM-3 beweist genau das und wäre mit einer reinen Mengenregel nicht erfüllbar. Wer R-MEM-4 auf das
@@ -570,10 +572,6 @@ Logs nur mit searchAgent (`.metadata/.log`, GROSS). Passende offene Punkte:
   (`AgentContextComponent.java:130-140`, index.md wächst ungebremst), (c) Workspace-Memory-Snapshot
   ohne Cap. Frage: Caps an der Quelle oder bewusst offen, weil der Compact-Input budgetiert ist
   ([compact-input-budget.md](../org.sterl.llmpeon.core/docs/compact-input-budget.md))?
-- ❓ **Workspace-Memory-Snapshot Vollkopie je `memoryAdd` (2026-09-23):** Snapshot-Key = entries-Hash
-  (ADR-0032) — jede Mutation erzeugt eine frische Vollkopie aller Einträge bis zum Compact. By
-  design, skaliert aber schlecht. Eigener Design-Punkt (inkrementeller Snapshot / Dedup /
-  Compact-frequenter)?
 - ❓ **Der Compact zielt aufs Agent-Memory, nicht aufs Loop-Memory (Bug B, latent; 2026-12-28 gegen
   den Code geprüft):** das Tool berührt selbst kein Memory mehr — `CompactSessionTool` gibt die
   Anfrage an `ToolLoopRequest.requestCompact()` weiter, kompaktiert wird effektiv das Agent-Memory
