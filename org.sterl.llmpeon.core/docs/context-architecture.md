@@ -57,12 +57,29 @@ Siehe [ADR-0029](../../docs/adr/0029-file-context-in-history.md), [ADR-0031](../
 
 Das Memory lebt **ausschließlich** dynamisch — zuerst als zusätzliches Item neben dem statischen
 Snapshot (✅ gebaut 2026-08-23), dann per User-Revision **ohne** den Snapshot (nur noch dynamisch;
-Code-Umsetzung durch den User). AGENTS.md-Muster: gleicher dedupKey, geänderter Inhalt → neuer
-Snapshot in der History, alter bleibt bis zum Compact.
+Code-Umsetzung durch den User). Ein einmal gesendeter Block bleibt bis zum Compact in der History; ob
+ein weiterer folgt, entscheidet allein der dedupKey (R1).
 
-- **R1:** `WorkspaceMemoryTool` wird zum `ContextItem` (rendert den aktuellen Memory-Stand,
-  dedupKey = `"workspace-memory#" + hash(entries)` — renderTurnContext-Dedup geht nur auf den Key,
-  daher trägt der Hash die Änderungs-Erkennung).
+- **R1 (Revision 2027-01-02, Issue #199):** `WorkspaceMemoryTool` ist ein `ContextItem` und rendert den
+  aktuellen Memory-Stand. Der dedupKey zählt die Menge statt des Inhalts:
+  `"workspace-memory#" + Anzahl der Einträge + "~" + Hash des ersten Eintrags`; der Head des gerenderten
+  Blocks trägt dasselbe, sonst vergleichen Key und Block verschiedene Dinge. Geprüft wird allein
+  gegen den Key (`UserMessageBuilder.contextInputs()` → `memory.containsUserMessage(key)`).
+  - WEIL: der Agent einen Eintrag nur über seine Nummer adressiert (`memoryRemove`, `memoryReplace`)
+    und verschoben wird eine Nummer allein durch die Menge. Eine Pflege ohne Nummernwirkung — ein
+    ersetzter Text am gleichen Platz — kostet damit keinen vollen Block mehr; bisher stand bei jeder
+    Änderung der komplette Block neu in der History.
+  - Der erste Eintrag sitzt als Fingerabdruck im Key: am Cap (`MAX_ENTRIES`) entfernt `memoryAdd` den
+    ältesten Eintrag und hängt einen neuen an — gleiche Anzahl, alle Nummern trotzdem um eins
+    gerutscht. Umgekehrt gilt: ein `memoryReplace` **des ersten** Eintrags ändert über den
+    Fingerabdruck den Key und injiziert neu. Nummernsicher ist die Regel damit in jedem Fall, die
+    Kostenersparnis beginnt bei Eintrag 2.
+  - Bezahlt damit: ein ersetzter Text erreicht einen laufenden Agenten erst mit der nächsten
+    Mengenänderung oder einem frischen Start. Verworfen waren der Content-Hash (jede Pflege =
+    Vollblock) und ein pro-Agent-Merker, der an einer identischen Agent-Identität auf Injektions- und
+    Werkzeugseite gehangen hätte ([ADR-0090](../../docs/adr/0090-memory-block-zaehlt-nur-die-menge.md)).
+  - Gilt nur für dieses Plugin-Werkzeug: dem Core-Gedächtnis gehört
+    [memory-tool.md](memory-tool.md) R-MEM-4, und das sendet bei jeder Abweichung neu (UC-MEM-3).
 - **R2:** Der `turnContextSupplier` (`PeonAiService.get()`) hängt das Item an jeden Turn des
   aktiven Agenten.
 - **R3:** Die Sklaven (Plan/Dev) bekommen ihn über den Orders-Supplier des Delegate-Tools
@@ -76,6 +93,8 @@ Snapshot in der History, alter bleibt bis zum Compact.
 - **Nachteil bewusst akzeptiert:** mehr Context (Snapshots sammeln sich bis zum Compact); Vorteil:
   neue Einträge erreichen aktive Agenten UND Sub-Agenten ohne Re-Bake/Config-Change. Seit der
   Revision kein Doppel-Anteil mehr: Memory nur 1× im Kontext (Turn-Message), System-Prompt schlanker.
+  Seit R1 (2027-01-02) ein zweiter, bewusst akzeptierter Nachteil: ein nur im Text geänderter Eintrag
+  erreicht einen laufenden Agenten nicht mehr.
 
 **BDD:**
 ```
@@ -86,8 +105,19 @@ THEN der aktuelle Memory-Snapshot (inkl. E1) ist als ContextItem in dieser Nachr
 GIVEN ein früherer Turn hat einen Memory-Snapshot injiziert
 AND Jon hat seitdem Eintrag E2 hinzugefügt
 WHEN der nächste Turn beginnt
-THEN ein neuer Snapshot inkl. E2 wird injiziert (gleicher dedupKey)
+THEN ein neuer Snapshot inkl. E2 wird injiziert (der Key trägt die neue Anzahl)
 AND der alte Snapshot bleibt in der History bis zum Compact
+
+GIVEN ein früherer Turn hat einen Memory-Snapshot mit 12 Einträgen injiziert
+AND Jon hat den Text von Eintrag 5 ersetzt, die Anzahl bleibt 12
+WHEN der nächste Turn beginnt
+THEN wird kein neuer Snapshot injiziert
+AND die Nummern des alten Snapshots zeigen weiter auf dieselben Einträge
+
+GIVEN das Memory ist am Cap und ein Snapshot wurde injiziert
+AND memoryAdd entfernt den ältesten Eintrag und hängt einen neuen an, die Anzahl bleibt gleich
+WHEN der nächste Turn beginnt
+THEN wird ein neuer Snapshot injiziert, weil sich der erste Eintrag geändert hat
 
 GIVEN Jon delegiert an Plan (buildWithDev/talkPlan)
 WHEN die Orders-Erstnachricht des Slaven gebaut wird
@@ -111,7 +141,7 @@ mit contains-Check (`memory.containsUserMessage(rendered)`).
 | Active Skill | Aktiver Agent | One-time via `addOneTimeOrder()` (Core) |
 | AGENTS.md | Alle | `AgentsMdContextItem.itemsFor(agentName, project)` |
 | AGENTS-\<agent\>.md | Alle (falls existiert) | `AgentsMdContextItem.itemsFor(agentName, project)` |
-| Workspace-Memory (live, dedupKey = `workspace-memory#` + entries-hash) | Alle inkl. Jons Slaven | `PeonAiService.get()` / `PoDelegateTool`-Orders |
+| Workspace-Memory (live, dedupKey = `workspace-memory#` + Anzahl + Fingerabdruck des ersten Eintrags) | Alle inkl. Jons Slaven | `PeonAiService.get()` / `PoDelegateTool`-Orders |
 | docs/memory.md | Jon | `EclipseFileContextItem("docs/memory.md")` |
 | docs/index.md | Jon | `EclipseFileContextItem("docs/index.md")` |
 | Plan-Path (sticky) | Dev Slave | `PoDelegateTool` |

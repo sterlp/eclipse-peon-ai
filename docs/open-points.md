@@ -3,6 +3,21 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2027-01-02 — Memory-Key: was er abdecken muss, was nicht (Jon, #199)
+
+- ⏳ **Am Cap trägt der Key zusätzlich den ersten Eintrag** (Jon 02.01., Rückversicherung steht aus):
+  `memoryAdd` entfernt bei `MAX_ENTRIES` den ältesten Eintrag und hängt einen neuen an — die Anzahl
+  bleibt gleich, alle Nummern rutschen trotzdem um eins. Ein reiner Zahlen-Key wäre in genau dem Fall
+  stumm, in dem der Agent mit einer verrutschten Nummer schreibt. Herleitung: R1 in
+  [context-architecture.md](../org.sterl.llmpeon.core/docs/context-architecture.md), Entscheidung:
+  [ADR-0090](adr/0090-memory-block-zaehlt-nur-die-menge.md). Anders entschieden ⇒ Key nur
+  `workspace-memory#` + Anzahl, und der Cap-Fall wird bewusst in Kauf genommen — dann gehört das
+  stille Löschen am Cap selbst auf den Prüfstand (O-MEM-1).
+- ⏳ **#199 gilt nur für das Plugin-Werkzeug, `memory-tool.md` R-MEM-4 bleibt unangetastet**
+  (Jon 02.01.): R-MEM-4 gehört dem Core-Gedächtnis und verlangt die Re-Injektion bei jeder Abweichung —
+  UC-MEM-3 beweist genau das und wäre mit einer reinen Mengenregel nicht erfüllbar. Wer R-MEM-4 auf das
+  Plugin ziehen will (O-MEM-1), macht ADR-0090 rückgängig und braucht eine Antwort auf die Blockgröße.
+
 ## 2027-01-02 — CI-Lauf 928 rot auf dem festen Loopback-Port (Jon)
 
 - 🔒 **Der Test hängt nicht mehr an der Hafenbelegung des Laufers** (Paul 02.01: „im Test ein fester

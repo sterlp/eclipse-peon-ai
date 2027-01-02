@@ -5,7 +5,22 @@ All notable changes to Peon AI are documented here. Format loosely follows
 
 Releases before `2.12.4` are documented via [GitHub Releases](https://github.com/sterlp/eclipse-peon-ai/releases).
 
-## [Unreleased]
+## [2.22.0] - 02.01.2027
+
+### Added
+
+- **`diskDeleteFile` and `eclipseDeleteResource` name what stayed behind** — a recursive delete answers
+  how many entries it deleted, how many it found, which path blocked it and why. Fixing that path and
+  calling again is the intended way forward.
+  ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
+- **A delete refuses its own base** — a request that resolves to the working folder itself, to one of its
+  parents or to a filesystem root is refused before the first entry is touched, so nothing is ever
+  half-deleted. Anything outside that base stays allowed on purpose.
+  ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
+- **A write or delete says where it landed** — a relative request answers with the resolved path, a request
+  that already used the exact path answers with one short word, and a file reached through another
+  project's view of the same folder is named instead of left to guess.
+  ([docs](org.sterl.llmpeon/docs/workspace-nesting.md))
 
 ### Fixed
 
@@ -16,35 +31,20 @@ Releases before `2.12.4` are documented via [GitHub Releases](https://github.com
   widget carries, so only the dark theme ever applied our colour to the input field.
 - **Clear and microphone icons in the dark theme** — both shipped a light variant only and painted
   black on a dark strip, which reads as a missing or greyed-out button.
-- **A missing style or icon pair is named by a test** — a guard now fails when a control in the header
-  lacks the header's style class or one of our icons has no dark sibling, instead of waiting for a
-  smoke test in the other theme.
-  ([docs](org.sterl.llmpeon/docs/icons.md))
-- **`diskDeleteFile` stops at its blocker and says why** — a recursive delete no longer answers
-  `Deleted:` while entries stand there: it stops at the first entry it cannot remove and names how many
-  entries it deleted, how many it found, which path blocked it and the reason. Fixing that path and
-  calling again is the intended way forward.
-  ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
-- **A closing chat tab reports its cleanup once** — a lane directory that resists deletion leaves a
-  single warning in the error log naming what was deleted and which entry blocked the run, instead of one
-  log entry per remaining file.
-  ([docs](org.sterl.llmpeon/docs/tabs/chat-tabs.md))
 - **A link is an entry of the tree it stands in** — deleting a symbolic link whose target is gone no
   longer answers `not found`; the link is removed and its target stays untouched. An agent that was told
   the link did not exist would have stopped looking for it.
   ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
-- **The delete tool refuses its own base** — a request that resolves to the working folder itself, to one
-  of its parents or to a filesystem root is refused before the first entry is removed, so nothing is ever
-  half-deleted. Anything outside that base stays allowed on purpose.
-  ([docs](org.sterl.llmpeon.core/docs/shared-capabilities.md))
-- **A write says where it landed** — a relative request answers with the resolved path, a request that
-  already used the exact path answers with one short word, and a tool that reports a change keeps that
-  report. A write through another project's view of the same folder is named instead of left to guess.
-  ([docs](org.sterl.llmpeon/docs/workspace-nesting.md))
 - **A workspace path that is not there says so properly** — a missing entry now fails like every other
   refusal instead of returning a text the model can mistake for a result, and a project-relative miss
   names the project it searched in.
   ([docs](org.sterl.llmpeon/docs/eclipse-workspace-write-file-tool.md))
+- **Editing one memory entry no longer costs a whole memory block** — the agent's memory block is
+  re-injected when its numbering can move (an entry added or removed, or the oldest one dropped at the
+  200-entry cap), not when an entry's wording changes. The numbers an agent acts on stay correct either
+  way; a reworded entry reaches an agent that is already working with the next addition instead of with
+  every edit.
+  ([docs](org.sterl.llmpeon.core/docs/context-architecture.md))
 
 ## [2.21.1] - 29.12.2026
 

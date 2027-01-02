@@ -4,6 +4,30 @@
 > main nicht an (memory-Regel vom 28.12.); eine ausdrückliche Einzel-Freigabe davon gilt wörtlich und
 > nur für diesen einen Zyklus. Fachliches steht in den Docs, nicht hier.
 
+## Stand 2027-01-02 (Nummer 2) — #198 von Paul gestrichen, #199 in Arbeit
+
+- Paul 02.01.: „aus dem issue 198 bist du raus → du machst weiter an 199". Den Compact-Umbau macht er
+  selbst nicht („zu komplex", Kommentar `ToolLoopRequest.requestCompact`). Meine #198-Analyse war an
+  zwei Stellen falsch und ist zurückgezogen: bei `FAILED_EMPTY` wird das Memory **nicht** geleert
+  (`AgentCompaction.java:126-130` returnt vor `clear()`), es geht also nichts verloren — und ein
+  Handover unter 100 Zeichen ist nach R-CC-22 ausdrücklich kein Handover. `CompactHandoverLossTest`
+  damit hinfällig (Test 3 assertioniert gegen R-CC-18.5 ✅).
+- Am 02.01. um 13:38 ändert Paul im Arbeitsbaum am Compact-Code (`CompactConstants`,
+  `HandleToolLoopCompactComponent`, `ToolLoopRequest`, `ToolService`, `CompactSessionTool`).
+  `ToolService.COMPACT_HINT` ist dabei entfernt, wird aber in `HandleToolLoopCompactComponent.java:177`
+  und `:183` noch benutzt → core compiliert gerade nicht. Heißt für jeden Build von mir: rote
+  Kern-Tests aus Pauls Bereich, nicht aus #199. Diese Dateien rühre ich nicht an und commite sie nicht.
+- #199 ist entschieden und in den Docs: dedupKey des Plugin-Memory-Blocks zählt die Menge statt des
+  Inhalts, plus Fingerabdruck des ersten Eintrags (Cap-Fall) — R1 in `context-architecture.md`
+  (revidiert, inkl. zweier neuer BDD-Szenarien) und [ADR-0090](adr/0090-memory-block-zaehlt-nur-die-menge.md).
+  ⏳-Annahme von Jon: der Fingerabdruck im Key (siehe open-points.md) — Paul kann mit einem Wort
+  zurück auf „nur Anzahl". Kein Konflikt mit `memory-tool.md` R-MEM-4 ✅: die Regel gehört dem
+  Core-Gedächtnis und bleibt unverändert; UC-MEM-3 (change back wird gesendet) wäre mit der
+  Mengenregel nicht erfüllbar, deshalb gilt #199 nur für das Plugin-Werkzeug.
+- Offen vor dem Build: Pauls unbeantwortete Zweig-Frage (neuer Zweig `fix/199-memory-dedup-key` von
+  main? dann braucht sein Compact-Umbau einen stash) und ob die zwei #198-Reste im Arbeitsbaum
+  (Hint-Text `skills`→`plan file`, ungenutzte Konstante `TOOL_PARAM_NAME`) weg oder zu ihm gehören.
+
 ## Stand 2027-01-02 (später) — Loopback-Port-Naht gebaut, beide Zweige auf main
 
 - Pauls Auftrag „wenn alles fertig und von dir abgenommen ist: squash merge mit cycle-close-206 auf
@@ -25,7 +49,8 @@
   Lösch-Untergrenze, Auflösungs-Hinweis und Scope-Diagnose. Marker sind geflippt: R-SH-2, UC-SH-1,
   R-SH-3, UC-SH-2, R-SH-4, UC-SH-3, E5 und `diskDeleteFile`, R-WN-6, UC-WN-6, R-WN-7, UC-WN-7 ✅.
   R-SH-1 bleibt ❌ — die Capabilitätsliste wird Fähigkeit für Fähigkeit gezogen, nicht per Großputz.
-- CHANGELOG `## [Unreleased]` ist englisch und enthält den zweiten Slice (vier Punkte).
+- CHANGELOG: `## [2.22.0] - 02.01.2027` (englisch, 3 Added + 5 Fixed, nur was der Nutzer merkt). Eine
+  leere `[Unreleased]`-Sektion wird nicht geführt — sie kommt mit dem nächsten offenen Punkt.
 - Zahlen des Zyklus: core 2016 / 0 / 19, plugin 696 / 0 / 0. Lint mit Test-Wurzeln 49 Altfindings,
   docs-only 4 (`UC-WPV-1..4`).
 

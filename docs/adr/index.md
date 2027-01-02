@@ -100,3 +100,6 @@ isn't clear from a rule/BDD.
 
 | [0089](0089-kein-in-memory-standard-fuer-tempdir.md) | Kein In-Memory-Standard für `@TempDir`: 26 s echte Platte gegen 26 s Jimfs, 0 Gewinn, 117 rote Tests in 14 Klassen — der gefährliche Ausfall war der lautlose Skip einer Given-Schranke (grün, Abdeckung weg); wiederaufnehmen nur mit gemessenem Gewinn | Accepted (2027-01-01, Paul + Jon) |
 
+
+
+| [0090](0090-memory-block-zaehlt-nur-die-menge.md) | Der dedupKey des Plugin-Memory-Blocks zählt die Menge plus den ersten Eintrag statt des Inhalts: eine Pflege ohne Nummernwirkung kostet keinen Vollblock mehr; vorenthaltener Text ist der bezahlte Preis und heilt bei der nächsten Mengenänderung | Accepted (2027-01-02, Paul + Jon) |
