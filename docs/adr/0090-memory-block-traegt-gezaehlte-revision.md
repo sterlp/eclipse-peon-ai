@@ -41,6 +41,10 @@ Ablage wie die Einträge und steigt bei `memoryAdd`, `memoryRemove` und `memoryR
   etwas ändert oder die Instanz frisch startet. Das ist die einzige Klasse veralteter Information, die
   hier zugelassen wird, und sie ist begrenzt: die Nummern bleiben richtig, und der Stand heilt bei der
   nächsten strukturellen Änderung von selbst.
+- Key und Head entstehen aus zwei Lektüren desselben Zustands (erst der Dedup-Check, dann das Rendern).
+  Rutscht dazwischen eine Strukturänderung hinein, hinkt der Block eine Turn-Runde nach und wird im
+  nächsten Turn vollständig nachgeliefert — die Zählung fällt nie zurück, die Richtung ist also immer
+  die billige.
 - Kein Widerspruch zu [memory-tool.md](../../org.sterl.llmpeon.core/docs/memory-tool.md) R-MEM-4: die
   Regel gehört dem Core-Gedächtnis und sendet bei jeder Abweichung neu — UC-MEM-3 beweist genau das.
   Sie gilt für das Plugin erst mit O-MEM-1 (Umstieg auf den Core-`MemoryStore`); wer sie früher

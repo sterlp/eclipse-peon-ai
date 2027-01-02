@@ -17,18 +17,28 @@
   `ToolService.COMPACT_HINT` ist dabei entfernt, wird aber in `HandleToolLoopCompactComponent.java:177`
   und `:183` noch benutzt → core compiliert gerade nicht. Heißt für jeden Build von mir: rote
   Kern-Tests aus Pauls Bereich, nicht aus #199. Diese Dateien rühre ich nicht an und commite sie nicht.
-- #199 ist entschieden und in den Docs: der dedupKey des Plugin-Memory-Blocks ist eine mitgeführte
-  gezählte Revision statt eines Content-Hashs — R1 in `context-architecture.md` (revidiert, vier
-  BDD-Szenarien) und [ADR-0090](adr/0090-memory-block-traegt-gezaehlte-revision.md). Pauls erste
+- #199 ist gebaut und nachgearbeitet, wartet auf Pauls Review: der dedupKey des Plugin-Memory-Blocks ist
+  eine mitgeführte gezählte Revision statt eines Content-Hashs — R1 in `context-architecture.md`
+  (vier BDD-Szenarien) und [ADR-0090](adr/0090-memory-block-traegt-gezaehlte-revision.md). Pauls erste
   Formel „Anzahl der Einträge" ist nach dem Review verworfen (remove + add = gleiche Anzahl, falsche
   Nummer 2) und steht als verworfene Variante im ADR.
+  Commits auf `fix/198-199-compact-and-memory-context`: `d7d918ad` (erster Slice), `97bbe80e` +
+  `e4a1f581` (Docs), `7622f983` (Nacharbeit: `REVISION_KEY` in den Preferences, `saveStructure()` als
+  einziger Zählpunkt — `memoryAdd`, `removeAt`, `memoryReset`; `memoryReplace` zählt nicht).
+  Stand: Plugin-Suite 701/701, Lint 49 = Baseline, keine UC-Marker (R1-Doc hat kein `idPrefix`).
+  Nicht gepusht, nicht gemerged — mergen ist Pauls Schritt.
+- Rauchtest für Paul: einen Eintrag umformulieren → nächster Turn ohne neuen Memory-Block; danach einen
+  hinzufügen → Block kommt wieder. Kern-Beweis im Test `dedupKey_changesWhenARemovedNumberIsRefilled`
+  (auf `d7d918ad` rot).
   ⏳-Annahme von Jon: der Fingerabdruck im Key (siehe open-points.md) — Paul kann mit einem Wort
   zurück auf „nur Anzahl". Kein Konflikt mit `memory-tool.md` R-MEM-4 ✅: die Regel gehört dem
   Core-Gedächtnis und bleibt unverändert; UC-MEM-3 (change back wird gesendet) wäre mit der
   Mengenregel nicht erfüllbar, deshalb gilt #199 nur für das Plugin-Werkzeug.
-- Offen vor dem Build: Pauls unbeantwortete Zweig-Frage (neuer Zweig `fix/199-memory-dedup-key` von
-  main? dann braucht sein Compact-Umbau einen stash) und ob die zwei #198-Reste im Arbeitsbaum
-  (Hint-Text `skills`→`plan file`, ungenutzte Konstante `TOOL_PARAM_NAME`) weg oder zu ihm gehören.
+- Gebaut auf dem bestehenden Zweig (Paul 02.01.: „meine änderungen gerne auf dem branch mit committen,
+  sonst ignorieren"): seine Compact-Dateien sind unberührt und uncommittet geblieben, ebenso
+  `test_project/.classpath` (nie committen) und die ungetrackte `CompactHandoverLossTest` (#198,
+  Schicksal offen). Core-Suite in diesem Zyklus nicht gelaufen — Beweispfad war das Plugin-Modul, und
+  Pauls Umbau stellt den Core-Test-Compile laufend an und aus.
 
 ## Stand 2027-01-02 (später) — Loopback-Port-Naht gebaut, beide Zweige auf main
 

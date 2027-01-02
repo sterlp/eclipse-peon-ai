@@ -33,6 +33,14 @@ Alternatively, click the **Agent Memory button** in the chat view's tab bar to b
 
 ### How it works
 
+The stored guidelines reach the agent as a numbered block together with its conversation context, so
+the agent can act on one by its number ("forget entry 7").
+
+That block is re-sent whenever the numbering can move — an entry added, an entry removed, or the whole
+memory reset. Rewording an entry moves no number, so it no longer costs a fresh block: an agent that is
+already working keeps the block it has and picks the new wording up with the next addition, after a
+compact, or in a new conversation. Numbers it acts on stay correct either way.
+
 
 ## Chat history persistence
 
@@ -46,6 +54,8 @@ History files follow the agent's **display name**. Since the rename of the built
 
 The **Clear** button deletes only the active agent's chat history and queued messages. It does not delete Peon Memory guidelines; use the memory reset command for that.
 
-Guidelines are injected as a `Memory:` block at the start of every conversation. The AI sees them before processing your request and follows them whenever they apply.
+Guidelines reach the agent before it reads your request, and it follows them whenever they apply. The
+block is rebuilt in a new conversation, after a compact, and whenever the numbering moves — see
+How it works above.
 
 Storage is workspace-scoped — each Eclipse workspace maintains its own independent set of guidelines. A maximum of 200 entries is supported; when full, the oldest guideline is automatically removed.
