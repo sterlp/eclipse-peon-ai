@@ -16,7 +16,7 @@ Provide file write/edit operations on the real filesystem, scoped to a configura
 ### `diskWriteFile(filePath, content)`
 Write or overwrite a file. Creates parent directories. Returns "Created" or "Updated" — **with the absolute path** (workingDir resolved).
 
-### Erfolgsmeldung: der Pfad nur, wo er abweicht ❌ (E5, neu gefasst 01.01.)
+### Erfolgsmeldung: der Pfad nur, wo er abweicht ✅ done (02.01., E5 neu gefasst 01.01.)
 
 Ein schreibendes disk*-Werkzeug, dessen Meldung sonst nichts sagt, nennt den aufgelösten absoluten Pfad
 genau dann, wenn die Auflösung von der Eingabe des Modells abweicht; sonst bleibt es beim kurzen
@@ -48,7 +48,7 @@ Then nennt die Antwort "/ws/projekt/sub/b.txt"
 ```
 
 ### `diskDeleteFile(filePath)`
-Delete a file or directory **recursively** ❌. Works on both files and non-empty directories.
+Delete a file or directory **recursively**. Works on both files and non-empty directories.
 
 Die Löschung nutzt die eine Fähigkeit `shared.FileUtils.deleteRecursively`
 ([shared-capabilities.md](shared-capabilities.md) R-SH-2) und bricht beim ersten Eintrag ab, der nicht zu

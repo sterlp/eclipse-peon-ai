@@ -3,6 +3,22 @@
 Status je Punkt: ❓ offen · ⏳ selbst entschieden (Rückversicherung mit User steht aus) · 🔒 geklärt.
 Geklärte Punkte ohne eigenes Feature-Doc: [resolved-points.md](resolved-points.md).
 
+## 2027-01-02 — CI-Lauf 928 rot auf dem festen Loopback-Port (Jon)
+
+- ❓ Messung zum offenen Punkt vom 18.12. (unten, „Zwei Fragen zum Loopback-Login"): der erste Versuch
+  von `build and deploy` auf main war rot, genau die beiden Tests, die den Fallback-Zweig nehmen
+  (`McpLoginJobTest.fallbackReceivesCallbackOnFixedPort`, `abortedBrowserStillCompletesLogin`,
+  je `Bind Address already in use`); der zweite Versuch war grün. Kein Test hält den Port dauerhaft —
+  die beiden Tests binden 33418 nur nacheinander und schließen ihn wieder.
+  Gemessener Unterschied zur lokalen Maschine: 33418 liegt im Linux-Bereich für flüchtige Ports
+  (32768–60999), auf macOS beginnt der erst bei 49152 — dort kann der Port nie von einem ausgehenden
+  Socket belegt sein, im Runner schon. Produktsicht: lehnt der Login-Server die Registrierung ab, ist
+  der feste Port Absicht (`mcp-architektur.md`), und ein zweiter gleichzeitiger Fallback-Login oder
+  eine Entwickler-Instanz blockiert ihn. Vorschlag bleibt: genau einer gleichzeitig, die Meldung nennt
+  den Port; zusätzlich der Test-Weg, dem Login-Job seinen Port zu geben, damit die Suite nie von der
+  Hafenbelegung des Laufers abhängt. Paul entscheidet über die Reichweite (Produkt: nur Meldung, oder
+  wirklich seriell).
+
 ## 2027-01-01 — Smoke an den Lösch-Werkzeugen: was die Regeln jetzt sagen (Jon)
 
 - ⏳ „Projekt ist die Basis" — von Jon so aufgeschrieben, dass es die `eclipse*`-Familie meint: deren

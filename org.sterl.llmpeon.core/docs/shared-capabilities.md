@@ -6,12 +6,10 @@ idPrefix: SH
 Technical home: `org.sterl.llmpeon.core` — Package `org.sterl.llmpeon.shared` (die Klassen), dieses Doc
 (die Liste der Fähigkeiten).
 
-> Status: teilweise gebaut (01.01.). R-SH-2 ❌ — die Fähigkeit steht im Code, ihr Vertrag ist aber
-> überholt: best effort über den gesamten Walk mit Restliste war die erste Fassung, beschlossen ist
-> jetzt Abbruch beim ersten Blocker mit Grund. R-SH-1 ❌ — die Liste existiert, wird aber weiter
-> umgangen; sie wird nicht per Großputz ✅, sondern Fähigkeit für Fähigkeit. R-SH-3 ❌ und R-SH-4 ❌
-> kamen am 01.01. aus Pauls Smoke an den Lösch-Werkzeugen: ein Link ins Leere war unlöschbar, die eigene
-> Basis war lösbar.
+> Status: teilweise gebaut (02.01.). R-SH-2, R-SH-3 und R-SH-4 ✅ — die Löschfähigkeit bricht beim ersten
+> Blocker ab und nennt ihn, ein Eintrag wird über seinen Link beantwortet und nicht über dessen Ziel, und
+> was die Basis enthält, wird nicht gelöscht. R-SH-1 ❌ — die Liste existiert, wird aber weiter umgangen;
+> sie wird nicht per Großputz ✅, sondern Fähigkeit für Fähigkeit.
 > Anlass: `ChatTabbedPane.deleteRecursively()` fiel beim Review der Tabs auf — dieselbe Fähigkeit
 > existierte bereits im Core-Werkzeug, mit anderer Semantik.
 
@@ -37,7 +35,7 @@ bereits gelistete Fähigkeit ist kein Cleanup-Kandidat, sondern ein Befund, der 
 Gelistet wird die Fähigkeit (fachlich), nicht die Signatur — die Signatur steht im Code und würde
 driften. Eine Zeile ist maximal: Fähigkeit · Klasse · Stand.
 
-### R-SH-2 — Rekursives Löschen bricht beim ersten Blocker ab und nennt ihn ❌
+### R-SH-2 — Rekursives Löschen bricht beim ersten Blocker ab und nennt ihn ✅ done (02.01.)
 
 Eine Implementierung im Shared-Package. Sie liefert ein Ergebnis statt zu werfen: die Zahl der
 gelöschten Einträge, die Zahl der gefundenen, den Pfad des blockierenden Eintrags und die Cause des
@@ -82,7 +80,7 @@ Referenz für die Semantik, nicht als Abhängigkeit: `org.apache.commons.io.File
 (Fehlerliste, Abbruch, Rechte) — commons-io kommt wegen der Ursache selbst nicht ins Bundle: es
 verschluckt die erste Exception und eine Fremd-Bundle im p2-Repo ist genau der Issue-#142-Pfad.
 
-#### UC-SH-1: Ein Löschlauf nennt seinen Blocker mit Grund ❌
+#### UC-SH-1: Ein Löschlauf nennt seinen Blocker mit Grund ✅ done (02.01.)
 
 ```gherkin
 Given ein Verzeichnis "root" mit zwei Unterordnern "a" und "b" je einer Datei
@@ -102,7 +100,7 @@ der erste Kind-Ordner ist der Blocker. Auf einem Dateisystem ohne dieses Recht w
 andern legalen Fehlschlag gebaut oder der Bau meldet die Grenze; eine Klausel, die im Harness nicht
 herstellbar ist, wird nicht in einen Test verkleidet, der unter jeder Mutation grün bleibt.
 
-### R-SH-3 — Existenz fragt den Eintrag, nicht das Ziel seines Links ❌
+### R-SH-3 — Existenz fragt den Eintrag, nicht das Ziel seines Links ✅ done (02.01.)
 
 Die Frage „gibt es hier etwas" beantworten Vorprüfung und Fähigkeit mit demselben Link-Verhalten: ohne
 dem Link zu folgen. Ein symbolischer Link ist ein Eintrag des Baums, in dem er steht — ein Link ins Leere
@@ -115,7 +113,7 @@ WEIL (Paul 01.01., Smoke): die Frage war, ob das so gewollt war — sie war nie 
 heißt hier, die beiden Antworten auf eine zu machen, denn der Fall ist im Normalbetrieb unsichtbar:
 ein Link auf ein Ziel, das noch da ist, funktioniert in beiden Fassungen.
 
-#### UC-SH-2: Ein Link ins Leere ist ein Eintrag ❌
+#### UC-SH-2: Ein Link ins Leere ist ein Eintrag ✅ done (02.01.)
 
 ```gherkin
 Given ein Link "broken-link" zeigt auf einen Pfad, den es nicht gibt
@@ -129,7 +127,7 @@ Then ist der Link nicht mehr da
   And die Datei steht unverändert an ihrem Ort
 ```
 
-### R-SH-4 — Was die Basis enthält, wird nicht gelöscht ❌
+### R-SH-4 — Was die Basis enthält, wird nicht gelöscht ✅ done (02.01.)
 
 Ein Lösch-Aufruf wird abgelehnt, wenn sein aufgelöster Pfad die Basis des Werkzeugs ist oder ein
 Vorfahr davon — damit auch jeder Dateisystem-Root. `.` und `..` werden vor der Prüfung aufgelöst, nie
@@ -152,7 +150,7 @@ zulassen schützt die Basis nicht — ein Segment mehr löscht sie samt allem da
 Gilt für die Disk-Familie. Die Workspace-Familie hat keine einzelne Basis, ihr gehören die Projekte
 selbst; ihre Kante ist eine eigene Entscheidung und steht als offener Punkt.
 
-#### UC-SH-3: Die Basis und alles, was sie enthält, bleiben stehen ❌
+#### UC-SH-3: Die Basis und alles, was sie enthält, bleiben stehen ✅ done (02.01.)
 
 ```gherkin
 Given die Arbeitsbasis "/ws/projekt"
@@ -184,10 +182,10 @@ Then wird "bar" gelöscht
 
 | Fähigkeit | Klasse | Stand |
 |---|---|---|
-| Rekursiv löschen, Abbruch beim Blocker mit Grund | `shared.FileUtils.deleteRecursively` | ❌ gebaut ist die Vorläuferin (best effort, Restliste) — Verbraucher: Lösch-Werkzeug, Tab-Teardown, Test-Aufräumen |
+| Rekursiv löschen, Abbruch beim Blocker mit Grund | `shared.FileUtils.deleteRecursively` | ✅ gebaut — Verbraucher: Lösch-Werkzeug, Tab-Teardown, Test-Aufräumen |
 | Relativen Pfad auflösen (mit Bezug auf eine Basis) | `shared.FileUtils.resolve` | ✅ gebaut; der wirkungslose Existenztest in ihr ist weg — er konnte nie anders antworten (bewiesen durch `FileUtilsTest.resolveHandlesAbsoluteAndRelative`) |
-| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils.deviatesFromRequest` | ❌ gebaut auf `feature/shared-delete-capability`, wartet auf Merge — vergleicht Pfade, nie ihren Text; relativ ist immer eine Abweichung (E5) |
-| Ein Löschen vor seiner Basis bewachen (ohne I/O) | `shared.FileUtils.deleteRefusal` | ❌ gebaut auf demselben Branch — erst Wurzel, dann Basis; Verbraucher ist allein `diskDeleteFile` (R-SH-4) |
+| Pfad vergleichbar machen (absolut und normalisiert, ohne I/O) | `shared.FileUtils.deviatesFromRequest` | ✅ gebaut — vergleicht Pfade, nie ihren Text; relativ ist immer eine Abweichung (E5) |
+| Ein Löschen vor seiner Basis bewachen (ohne I/O) | `shared.FileUtils.deleteRefusal` | ✅ gebaut — erst Wurzel, dann Basis; Verbraucher ist allein `diskDeleteFile` (R-SH-4) |
 | Datei kopieren | `shared.FileUtils` | ✅ gebaut |
 | Ganzen Datei-Text lesen oder schreiben | `shared.FileUtils.readString` / `writeString` | ✅ gebaut, wird umgangen: mehrere Stellen entscheiden selbst über Encoding und fehlende Datei |
 | Datei-Text über die Workspace-API (Ressource, Monitor, Team-Provider) | Plugin `parts/shared/IoUtils` | ✅ gebaut — eigene Fähigkeit, nicht mit der Disk-Fähigkeit verwechseln |

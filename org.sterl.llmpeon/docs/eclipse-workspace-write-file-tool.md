@@ -23,10 +23,9 @@ den aufgelösten Eclipse-Pfad nur, wenn die Auflösung von der Eingabe abweicht 
 Erfolgswort — eine Konstante, denn eine `void`-Methode antwortet dem Modell genau mit diesem Wort. Wem die
 Meldung eine Änderung nennt — `eclipseEditFile` mit seinem Zähler, `eclipseCopyFile` und
 `eclipseRenameResource` mit `src -> dst` — behält sie; der Pfad kommt dort nur hinzu, wenn die Auflösung
-abwich (Paul 01.01., nach dem Review beschlossen). Nachzuziehen ❌: `eclipseWriteFile`, `eclipseReplaceLines` und
-`eclipseInsertLines` geben heute nichts zurück, das Modell liest das wörtliche `Success` ohne jeden
-Hinweis, und `eclipseRefreshProject` tippt das Wort handgeschrieben. Eine Absage wirft jedes
-Schreib-Werkzeug der Familie — auch `eclipseDeleteResource`, das einen Text zurückgibt.
+abwich (Paul 01.01., nach dem Review beschlossen). Eine Absage wirft jedes Schreib-Werkzeug der Familie,
+auch `eclipseDeleteResource`. Nachzuziehen ❌: `eclipseRefreshProject` tippt das Erfolgswort
+handgeschrieben statt über die Konstante.
 
 ### `eclipseDeleteResource(filePath)`
 
@@ -35,10 +34,8 @@ Löscht rekursiv im Workspace über `IResource.delete()` mit `KEEP_HISTORY`, bei
 (R-SH-2 in [shared-capabilities.md](../../org.sterl.llmpeon.core/docs/shared-capabilities.md)).
 
 Ihr Ergebnis nennt die Änderung: den aufgelösten Eclipse-Pfad mit `resolved via`, wenn die Auflösung von
-der Eingabe abweicht (R-WN-6 in
-[workspace-nesting.md](workspace-nesting.md)), sonst das kurze Erfolgswort. Nachzuziehen ❌: bisher
-antwortet sie dem Modell nur `Deleted`, der Pfad steht allein im Chat-Protokoll — ein über `src/` in
-einem anderen Projekt gelandeter Aufruf bleibt dem Modell unsichtbar.
+der Eingabe abweicht (R-WN-6 in [workspace-nesting.md](workspace-nesting.md)), sonst das kurze
+Erfolgswort. Der Pfad steht zusätzlich immer im Chat-Protokoll.
 
 Die Untergrenze der Disk-Familie (R-SH-4) gilt hier nicht: dieser Familie gehört kein einzelner
 Arbeitsordner, ihre Wurzel ist das Projekt selbst. `eclipseDeleteResource("/projekt")` löscht ein offenes
