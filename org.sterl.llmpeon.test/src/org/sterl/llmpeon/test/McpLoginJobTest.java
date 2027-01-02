@@ -1,16 +1,37 @@
 package org.sterl.llmpeon.test;
 
 import static org.junit.Assert.*;
+import java.io.IOException;
 import java.net.URI;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.*;
 import org.junit.Test;
+import org.sterl.llmpeon.mcp.oauth.LoopbackReceiver;
 import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
 import org.sterl.llmpeon.parts.config.McpLoginJob;
 
 public class McpLoginJobTest {
     private static final String REQUEST = "GET /?state=state&code=code HTTP/1.1\r\nHost: localhost\r\n\r\n";
+    /**
+     * The seam of {@link McpLoginJob}: every port the product asks for is recorded, every receiver binds the
+     * next free one. The fixed fallback port therefore never has to be free on the runner — what is proven
+     * about it is the number the product requested, never a socket on it. The uri is captured while the socket
+     * is bound, because a closed receiver no longer knows its own port.
+     */
+    private static final class Receivers implements McpLoginJob.Receivers {
+        final List<Integer> requested = new CopyOnWriteArrayList<>();
+        private final List<String> uris = new CopyOnWriteArrayList<>();
+        public LoopbackReceiver open(int port, Duration timeout) throws IOException {
+            requested.add(port);
+            var receiver = new LoopbackReceiver(0, timeout);
+            uris.add(receiver.redirectUri());
+            return receiver;
+        }
+        String lastUri() { return uris.get(uris.size() - 1); }
+    }
     private static class Flow implements McpLoginJob.LoginFlow {
         String redirect;
         String completed;
@@ -28,23 +49,26 @@ public class McpLoginJobTest {
     @Test public void fallbackReceivesCallbackOnFixedPort() throws Exception {
         var flow = new Flow();
         flow.fallback = true;
+        var receivers = new Receivers();
         var tab = new CompletableFuture[1];
-        try (var job = new McpLoginJob(flow, url -> tab[0] = readAnswer(flow.redirect))) {
+        try (var job = new McpLoginJob(flow, url -> tab[0] = readAnswer(receivers.lastUri()), receivers)) {
             job.login("arc1");
             tab[0].get(5, TimeUnit.SECONDS);
             assertEquals(McpOAuthLogins.FALLBACK_REDIRECT, flow.redirect);
-            assertEquals(flow.redirect + "?state=state&code=code", flow.completed);
+            assertEquals(List.of(0, McpOAuthLogins.FALLBACK_PORT), receivers.requested);
+            assertEquals(receivers.lastUri() + "?state=state&code=code", flow.completed);
         }
     }
     // R-MCP6: the tab closes before the confirmation page is written — only the received callback decides the login.
     @Test public void abortedBrowserStillCompletesLogin() throws Exception {
         var flow = new Flow();
         flow.fallback = true;
+        var receivers = new Receivers();
         var tab = new CompletableFuture[1];
-        try (var job = new McpLoginJob(flow, url -> tab[0] = closeWithoutReading(flow.redirect))) {
+        try (var job = new McpLoginJob(flow, url -> tab[0] = closeWithoutReading(receivers.lastUri()), receivers)) {
             job.login("arc1");
             tab[0].get(5, TimeUnit.SECONDS);
-            assertEquals(flow.redirect + "?state=state&code=code", flow.completed);
+            assertEquals(receivers.lastUri() + "?state=state&code=code", flow.completed);
         }
     }
     @Test public void cancellationReleasesReceiverAndEndsLogin() throws Exception {

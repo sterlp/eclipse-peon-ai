@@ -1,11 +1,13 @@
 package org.sterl.llmpeon.parts.config;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.function.Consumer;
 import org.sterl.llmpeon.mcp.oauth.LoopbackReceiver;
 import org.sterl.llmpeon.mcp.oauth.McpOAuthLogins;
 
 public final class McpLoginJob implements AutoCloseable {
+    private static final Duration TIMEOUT = Duration.ofMinutes(10);
     private volatile LoopbackReceiver active;
     private volatile boolean cancelled;
     @Override public void close() {
@@ -21,8 +23,18 @@ public final class McpLoginJob implements AutoCloseable {
         McpOAuthLogins.Start start(String server, String redirect);
         void complete(String server, String state, String callback);
     }
+    /**
+     * Builds the callback receiver of a login: the seam that lets a test bind its own socket instead of
+     * waiting for a fixed port to be free. Production always passes {@link LoopbackReceiver#new}, so which
+     * port the product asks for stays the product's decision — the test only records it.
+     */
+    @FunctionalInterface
+    public interface Receivers {
+        LoopbackReceiver open(int port, Duration timeout) throws IOException;
+    }
     private final LoginFlow logins;
     private final Consumer<String> browser;
+    private final Receivers receivers;
 
     public McpLoginJob(McpOAuthLogins logins, Consumer<String> browser) {
         this(new LoginFlow() {
@@ -31,19 +43,23 @@ public final class McpLoginJob implements AutoCloseable {
         }, browser);
     }
     public McpLoginJob(LoginFlow logins, Consumer<String> browser) {
+        this(logins, browser, LoopbackReceiver::new);
+    }
+    public McpLoginJob(LoginFlow logins, Consumer<String> browser, Receivers receivers) {
         this.logins = logins;
         this.browser = browser;
+        this.receivers = receivers;
     }
 
     public void login(String server) throws Exception {
-        try (var receiver = new LoopbackReceiver(0, Duration.ofMinutes(10))) {
+        try (var receiver = receivers.open(0, TIMEOUT)) {
             activate(receiver);
             var start = logins.start(server, receiver.redirectUri());
             if (start.redirectUri().equals(receiver.redirectUri())) {
                 receive(server, start, receiver);
             } else {
                 receiver.close();
-                try (var fallback = new LoopbackReceiver(McpOAuthLogins.FALLBACK_PORT, Duration.ofMinutes(10))) {
+                try (var fallback = receivers.open(McpOAuthLogins.FALLBACK_PORT, TIMEOUT)) {
                     activate(fallback);
                     receive(server, start, fallback);
                 }

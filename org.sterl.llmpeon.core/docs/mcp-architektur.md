@@ -67,6 +67,9 @@ sequenceDiagram
   Fabrik schon (R-MCS-4), der Core-Vertrag bleibt.
 * Rücksprung: zuerst ein freier Port; lehnt der Login-Server die Registrierung ab, derselbe feste Port wie die
   Fabrik (`33418`) — eine Konstante im Core.
+* Der Loopback-Receiver kommt aus einer Fabrik des Login-Jobs (`McpLoginJob.Receivers`, Produktion
+  `LoopbackReceiver::new`). Der feste Fallback-Port bleibt Produktentscheidung: im Test ist er die
+  erbetene Nummer, nie eine Bindung.
 * Refresh: `McpOAuthLogins.refreshDue()` im Core; den Takt gibt der Host (Plugin: Eclipse-`Job`, Fabrik:
   Scheduler). Ein neuer Token verbindet nur diesen Server neu.
 * Reihenfolge: erst das Core-Paket (Fabrik unberührt), dann die Fabrik auf den Core umstellen (ihre drei
